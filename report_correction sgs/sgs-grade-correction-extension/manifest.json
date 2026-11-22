@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "SGS Grade Correction Sync - พัฒนานิคม",
+  "version": "1.0.0",
+  "description": "ส่วนขยายสำหรับผู้ดูแลระบบช่วยกรอกแก้ผลการเรียน 0, ร, มส, มผ ในระบบ SGS พร้อมตรวจสอบความถูกต้องอัตโนมัติ",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://sgs.bopp-obec.info/*",
+    "http://sgs.bopp-obec.info/*",
+    "https://*.bopp-obec.info/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*",
+    "https://docs.google.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://sgs.bopp-obec.info/sgs/TblTranscripts/Edit-TblTranscripts-TableAll.aspx*",
+        "http://sgs.bopp-obec.info/sgs/TblTranscripts/Edit-TblTranscripts-TableAll.aspx*",
+        "https://*.bopp-obec.info/sgs/TblTranscripts/Edit-TblTranscripts-TableAll.aspx*"
+      ],
+      "js": [
+        "sgs_grade_sync.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    }
+  ],
+  "action": {
+    "default_title": "SGS Grade Correction Sync",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  }
+}

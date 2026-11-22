@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>แบบประเมินการใช้งานระบบช่วยงานวัดผล - AssessmentHub</title>
+  <!-- Google Fonts: Noto Sans Thai -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Thai"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans Thai', sans-serif;
+    }
+    /* Hide native radio / checkbox visuals when using custom styled labels */
+    .custom-radio:checked + label {
+      border-color: #4f46e5;
+      background-color: #eef2ff;
+      color: #4338ca;
+      font-weight: 600;
+    }
+    .custom-scale:checked + label {
+      border-color: #4f46e5;
+      background-color: #4f46e5;
+      color: #ffffff;
+      font-weight: 700;
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen py-6 px-4 sm:px-6 lg:px-8">
+
+  <div class="max-w-3xl mx-auto">
+    <!-- Header Banner -->
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8 mb-6 relative overflow-hidden">
+      <div class="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500"></div>
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-lg shadow-xs">
+          📊
+        </div>
+        <div>
+          <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100">AssessmentHub & NextSGS</span>
+        </div>
+      </div>
+      <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-tight">
+        แบบประเมินการใช้งานระบบช่วยงานวัดผล
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-2 leading-relaxed">
+        เพื่อประเมินประสิทธิภาพ การลดภาระงาน และนำข้อมูลเชิงประจักษ์ไปพัฒนาระบบต่อยอดในภาคเรียนถัดไป
+      </p>
+    </header>
+
+    <!-- Form Container -->
+    <form id="surveyForm" onsubmit="handleSubmit(event)" class="space-y-6">
+
+      <!-- ================= ตอนที่ 1 ================= -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-7">
+        <div class="flex items-center gap-2 mb-5 pb-3 border-b border-slate-100">
+          <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">1</span>
+          <h2 class="text-base font-bold text-slate-900">ตอนที่ 1: ข้อมูลทั่วไป</h2>
+        </div>
+
+        <!-- 1. กลุ่มสาระการเรียนรู้ -->
+        <div class="mb-5">
+          <label class="block text-sm font-semibold text-slate-700 mb-2">1. กลุ่มสาระการเรียนรู้ <span class="text-red-500">*</span></label>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="department" value="ภาษาไทย" required class="text-indigo-600 focus:ring-indigo-500 mr-2">
+              ภาษาไทย
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="department" value="คณิตศาสตร์" class="text-indigo-600 focus:ring-indigo-500 mr-2">
+              คณิตศาสตร์
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="department" value="วิทยาศาสตร์ฯ" class="text-indigo-600 focus:ring-indigo-500 mr-2">
+              วิทยาศาสตร์ฯ
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="department" value="สังคมศึกษาฯ" class="text-indigo-600 focus:ring-indigo-500 mr-2">
+              สังคมศึกษาฯ
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="department" value="ภาษาต่างประเทศ" class="text-indigo-600 focus:ring-indigo-500 mr-2">
+              ภาษาต่างประเทศ
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="department" value="ศิลปะ" class="text-indigo-600 focus:ring-indigo-500 mr-2">
+              ศิลปะ
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="department" value="สุขศึกษาฯ" class="text-indigo-600 focus:ring-indigo-500 mr-2">
+              สุขศึกษาฯ
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="department" value="การงานอาชีพ" class="text-indigo-600 focus:ring-indigo-500 mr-2">
+              การงานอาชีพ
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="department" value="กิจกรรมพัฒนาผู้เรียน" class="text-indigo-600 focus:ring-indigo-500 mr-2">
+              กิจกรรมพัฒนาผู้เรียน
+            </label>
+          </div>
+        </div>
+
+        <!-- 2. ระดับชั้นที่สอน -->
+        <div class="mb-5">
+          <label class="block text-sm font-semibold text-slate-700 mb-2">2. ระดับชั้นที่สอน <span class="text-red-500">*</span></label>
+          <div class="grid grid-cols-3 gap-2.5">
+            <label class="flex items-center justify-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm text-center">
+              <input type="radio" name="gradeLevel" value="ม.ต้น" required class="text-indigo-600 focus:ring-indigo-500 mr-2">
+              ม.ต้น
+            </label>
+            <label class="flex items-center justify-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm text-center">
+              <input type="radio" name="gradeLevel" value="ม.ปลาย" class="text-indigo-600 focus:ring-indigo-500 mr-2">
+              ม.ปลาย
+            </label>
+            <label class="flex items-center justify-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm text-center">
+              <input type="radio" name="gradeLevel" value="ทั้ง ม.ต้น และ ม.ปลาย" class="text-indigo-600 focus:ring-indigo-500 mr-2">
+              ทั้ง ม.ต้น และ ม.ปลาย
+            </label>
+          </div>
+        </div>
+
+        <!-- 3. เครื่องมือที่เคยใช้งาน -->
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">
+            3. เครื่องมือที่เคยใช้งานในภาคเรียนนี้ <span class="text-xs font-normal text-slate-500">(เลือกได้มากกว่า 1 ข้อ)</span>
+          </label>
+          <div class="space-y-2 mt-2">
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200/90 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="checkbox" name="tools" value="ส่วนเสริม NextSGS" class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 mr-3">
+              ส่วนเสริม NextSGS
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200/90 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="checkbox" name="tools" value="ระบบตรวจสอบคะแนนและไฟล์ ปพ.5 (SGS NEXTSCHOOL)" class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 mr-3">
+              ระบบตรวจสอบคะแนนและไฟล์ ปพ.5 (SGS NEXTSCHOOL)
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200/90 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="checkbox" name="tools" value="ระบบจัดทำแผนวัดผล (วผ.19)" class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 mr-3">
+              ระบบจัดทำแผนวัดผล (วผ.19)
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200/90 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="checkbox" name="tools" value="ระบบสร้างใบปะหน้าข้อสอบ" class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 mr-3">
+              ระบบสร้างใบปะหน้าข้อสอบ
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200/90 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="checkbox" name="tools" value="ระบบประเมินข้อสอบ (IOC)" class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 mr-3">
+              ระบบประเมินข้อสอบ (IOC)
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200/90 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="checkbox" name="tools" value="ระบบยื่นคำร้องขอแก้ไขผลการเรียน (0, ร, มส.)" class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 mr-3">
+              ระบบยื่นคำร้องขอแก้ไขผลการเรียน (0, ร, มส.)
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200/90 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="checkbox" name="tools" value="ระบบตรวจสอบนักเรียน มส. (MoreSor)" class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 mr-3">
+              ระบบตรวจสอบนักเรียน มส. (MoreSor)
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200/90 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="checkbox" name="tools" value="ระบบวิเคราะห์ผลการเรียน ต.2ก" class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 mr-3">
+              ระบบวิเคราะห์ผลการเรียน ต.2ก
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ตอนที่ 2 ================= -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-7">
+        <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">2</span>
+            <h2 class="text-base font-bold text-slate-900">ตอนที่ 2: ความพึงพอใจต่อระบบ</h2>
+          </div>
+          <span class="text-xs text-slate-400">5 = มากที่สุด, 1 = น้อยที่สุด</span>
+        </div>
+
+        <div class="space-y-5">
+          <!-- หมวดที่ 1 -->
+          <div class="bg-indigo-50/50 rounded-xl p-3 text-xs font-bold text-indigo-900">
+            ด้านการใช้งานและความเร็ว
+          </div>
+          <div id="q1_container"></div>
+          <div id="q2_container"></div>
+          <div id="q3_container"></div>
+          <div id="q4_container"></div>
+
+          <!-- หมวดที่ 2 -->
+          <div class="bg-indigo-50/50 rounded-xl p-3 text-xs font-bold text-indigo-900 mt-6">
+            ด้านการลดภาระงาน
+          </div>
+          <div id="q5_container"></div>
+          <div id="q6_container"></div>
+          <div id="q7_container"></div>
+          <div id="q8_container"></div>
+
+          <!-- หมวดที่ 3 -->
+          <div class="bg-indigo-50/50 rounded-xl p-3 text-xs font-bold text-indigo-900 mt-6">
+            ด้านความมั่นใจและการใช้งานต่อ
+          </div>
+          <div id="q9_container"></div>
+          <div id="q10_container"></div>
+          <div id="q11_container"></div>
+        </div>
+      </section>
+
+      <!-- ================= ตอนที่ 3 ================= -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-7">
+        <div class="flex items-center gap-2 mb-5 pb-3 border-b border-slate-100">
+          <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">3</span>
+          <h2 class="text-base font-bold text-slate-900">ตอนที่ 3: เวลาและความถูกต้องในการทำงาน (ภาพรวม)</h2>
+        </div>
+
+        <!-- 1. เวลาเฉลี่ย -->
+        <div class="mb-6">
+          <label class="block text-sm font-semibold text-slate-800 mb-2">
+            1. เวลาเฉลี่ยที่ใช้จัดการคะแนนและเอกสาร (ต่อ 1 ห้องเรียน) <span class="text-red-500">*</span>
+          </label>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+            <!-- ก่อนใช้ -->
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <span class="block text-xs font-bold text-slate-600 mb-2">🕒 ก่อนใช้นวัตกรรม</span>
+              <div class="space-y-1.5">
+                <label class="flex items-center text-xs sm:text-sm cursor-pointer"><input type="radio" name="timeBefore" value="มากกว่า 60 นาที" required class="text-indigo-600 mr-2"> มากกว่า 60 นาที</label>
+                <label class="flex items-center text-xs sm:text-sm cursor-pointer"><input type="radio" name="timeBefore" value="30–60 นาที" class="text-indigo-600 mr-2"> 30–60 นาที</label>
+                <label class="flex items-center text-xs sm:text-sm cursor-pointer"><input type="radio" name="timeBefore" value="15–30 นาที" class="text-indigo-600 mr-2"> 15–30 นาที</label>
+                <label class="flex items-center text-xs sm:text-sm cursor-pointer"><input type="radio" name="timeBefore" value="น้อยกว่า 15 นาที" class="text-indigo-600 mr-2"> น้อยกว่า 15 นาที</label>
+              </div>
+            </div>
+            <!-- หลังใช้ -->
+            <div class="bg-emerald-50/50 p-4 rounded-xl border border-emerald-200/80">
+              <span class="block text-xs font-bold text-emerald-800 mb-2">⚡ หลังใช้นวัตกรรม</span>
+              <div class="space-y-1.5">
+                <label class="flex items-center text-xs sm:text-sm cursor-pointer"><input type="radio" name="timeAfter" value="มากกว่า 60 นาที" required class="text-emerald-600 mr-2"> มากกว่า 60 นาที</label>
+                <label class="flex items-center text-xs sm:text-sm cursor-pointer"><input type="radio" name="timeAfter" value="30–60 นาที" class="text-emerald-600 mr-2"> 30–60 นาที</label>
+                <label class="flex items-center text-xs sm:text-sm cursor-pointer"><input type="radio" name="timeAfter" value="15–30 นาที" class="text-emerald-600 mr-2"> 15–30 นาที</label>
+                <label class="flex items-center text-xs sm:text-sm cursor-pointer"><input type="radio" name="timeAfter" value="5–15 นาที" class="text-emerald-600 mr-2"> 5–15 นาที</label>
+                <label class="flex items-center text-xs sm:text-sm cursor-pointer"><input type="radio" name="timeAfter" value="น้อยกว่า 5 นาที" class="text-emerald-600 mr-2 font-semibold text-emerald-700"> น้อยกว่า 5 นาที (เร็วมาก)</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. ความถูกต้อง -->
+        <div class="mb-6">
+          <label class="block text-sm font-semibold text-slate-800 mb-2">
+            2. ความถูกต้องของข้อมูลและเอกสารที่ได้รับ <span class="text-red-500">*</span>
+          </label>
+          <div class="space-y-2">
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="accuracy" value="ถูกต้อง 100% (ไม่ต้องแก้ไขซ้ำ)" required class="text-indigo-600 mr-2.5">
+              ถูกต้อง 100% (ไม่ต้องแก้ไขซ้ำ)
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="accuracy" value="ถูกต้องดี (มีแก้เล็กน้อย)" class="text-indigo-600 mr-2.5">
+              ถูกต้องดี (มีแก้เล็กน้อย)
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="accuracy" value="ต้องแก้ไขใหม่หลายจุด" class="text-indigo-600 mr-2.5">
+              ต้องแก้ไขใหม่หลายจุด
+            </label>
+          </div>
+        </div>
+
+        <!-- 3. ข้อผิดพลาดที่ต้องแก้ -->
+        <div>
+          <label class="block text-sm font-semibold text-slate-800 mb-2">
+            3. ข้อผิดพลาดที่ต้องส่งกลับมาแก้ไขใหม่ <span class="text-red-500">*</span>
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="errorRate" value="ลดลงอย่างมาก (แทบไม่พบข้อผิดพลาด)" required class="text-indigo-600 mr-2">
+              ลดลงอย่างมาก
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="errorRate" value="ลดลงบางส่วน" class="text-indigo-600 mr-2">
+              ลดลงบางส่วน
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="radio" name="errorRate" value="เท่าเดิม" class="text-indigo-600 mr-2">
+              เท่าเดิม
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ตอนที่ 4 ================= -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-7">
+        <div class="flex items-center gap-2 mb-5 pb-3 border-b border-slate-100">
+          <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">4</span>
+          <h2 class="text-base font-bold text-slate-900">ตอนที่ 4: ปัญหาและแนวทางพัฒนาต่อยอด</h2>
+        </div>
+
+        <!-- 1. เหตุผลหลักที่ยังไม่ได้ใช้ -->
+        <div class="mb-5">
+          <label class="block text-sm font-semibold text-slate-800 mb-1">
+            1. เหตุผลหลักที่ท่านยังไม่ได้ใช้งานเครื่องมือบางตัวในระบบ <span class="text-xs font-normal text-slate-500">(เลือกได้มากกว่า 1 ข้อ)</span>
+          </label>
+          <div class="space-y-2 mt-2">
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="checkbox" name="unusedReasons" value="ยังไม่ทราบว่ามีเครื่องมือนี้อยู่" class="w-4 h-4 text-indigo-600 rounded mr-2.5">
+              ยังไม่ทราบว่ามีเครื่องมือนี้อยู่
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="checkbox" name="unusedReasons" value="ยังใช้งานไม่เป็น / อยากได้คลิปวิดีโอหรือคู่มือสั้น ๆ" class="w-4 h-4 text-indigo-600 rounded mr-2.5">
+              ยังใช้งานไม่เป็น / อยากได้คลิปวิดีโอหรือคู่มือสั้น ๆ
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="checkbox" name="unusedReasons" value="ลักษณะวิชาที่สอนไม่จำเป็นต้องใช้" class="w-4 h-4 text-indigo-600 rounded mr-2.5">
+              ลักษณะวิชาที่สอนไม่จำเป็นต้องใช้
+            </label>
+            <label class="flex items-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm">
+              <input type="checkbox" name="unusedReasons" value="กังวลเรื่องความถูกต้อง / กลัวระบบทำข้อมูลผิดพลาด" class="w-4 h-4 text-indigo-600 rounded mr-2.5">
+              กังวลเรื่องความถูกต้อง / กลัวระบบทำข้อมูลผิดพลาด
+            </label>
+          </div>
+        </div>
+
+        <!-- 2. ปัญหาหรือจุดที่ติดขัด -->
+        <div class="mb-5">
+          <label class="block text-sm font-semibold text-slate-800 mb-1">
+            2. ปัญหาหรือจุดที่ติดขัดระหว่างใช้งาน (ถ้ามี)
+          </label>
+          <textarea name="issues" rows="3" placeholder="ระบุปัญหา เช่น การเชื่อมต่อ, เบราว์เซอร์, ไฟล์ Excel ฯลฯ"
+                    class="w-full text-xs sm:text-sm p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"></textarea>
+        </div>
+
+        <!-- 3. ฟังก์ชันที่อยากให้เพิ่ม -->
+        <div>
+          <label class="block text-sm font-semibold text-slate-800 mb-1">
+            3. ฟังก์ชันหรือสิ่งที่อยากให้ระบบพัฒนาเพิ่มเติมในภาคเรียนหน้า
+          </label>
+          <textarea name="suggestions" rows="3" placeholder="ระบุสิ่งที่ยังต้องทำมือและอยากให้มีระบบช่วยทำอัตโนมัติ..."
+                    class="w-full text-xs sm:text-sm p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"></textarea>
+        </div>
+      </section>
+
+      <!-- Submit Button -->
+      <div class="pt-2 pb-8">
+        <button type="submit" id="submitBtn"
+                class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 px-6 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer text-sm sm:text-base">
+          <span>ส่งแบบประเมิน</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+        </button>
+      </div>
+
+    </form>
+
+    <!-- Success Modal -->
+    <div id="successModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 hidden">
+      <div class="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 text-center shadow-xl transform transition-all">
+        <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
+          ✓
+        </div>
+        <h3 class="text-xl font-bold text-slate-900 mb-2">บันทึกข้อมูลเรียบร้อยแล้ว</h3>
+        <p class="text-sm text-slate-600 mb-6 leading-relaxed">
+          ขอบพระคุณสำหรับข้อมูลและความคิดเห็นอันมีค่ายิ่ง<br>
+          ข้อมูลนี้จะนำไปพัฒนาระบบเพื่อช่วยลดภาระงานครูต่อไปครับ
+        </p>
+        <button onclick="window.location.reload()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold py-2.5 px-4 rounded-xl text-sm transition">
+          ปิดหน้าต่าง
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Data for Likert Scale Questions
+    const likertQuestions = [
+      { id: 'q1', text: '1. ติดตั้งและเข้าใช้งานง่าย ไม่ซับซ้อน' },
+      { id: 'q2', text: '2. ระบบทำงานลื่นไหลและประมวลผลรวดเร็ว' },
+      { id: 'q3', text: '3. หน้าตาโปรแกรมชัดเจน เมนูเข้าใจง่าย' },
+      { id: 'q4', text: '4. มีระบบช่วยเตือนและป้องกันการกรอกคะแนนผิด' },
+      { id: 'q5', text: '5. ช่วยลดขั้นตอนทำงานที่ซ้ำซ้อน' },
+      { id: 'q6', text: '6. ช่วยลดข้อผิดพลาดในการกรอกข้อมูล' },
+      { id: 'q7', text: '7. ส่งและตรวจทานคะแนนเสร็จเร็วกว่าเดิม' },
+      { id: 'q8', text: '8. ช่วยลดความเหนื่อยล้าในการทำงานเอกสาร' },
+      { id: 'q9', text: '9. มั่นใจในความถูกต้องของข้อมูลที่ระบบคำนวณ' },
+      { id: 'q10', text: '10. ต้องการใช้งานระบบนี้ต่อเนื่องในภาคเรียนหน้า' },
+      { id: 'q11', text: '11. พร้อมแนะนำให้เพื่อนครูใช้งาน' }
+    ];
+
+    // Render Likert Scales
+    likertQuestions.forEach(item => {
+      const el = document.getElementById(item.id + '_container');
+      if (el) {
+        el.className = 'py-3 border-b border-slate-100 last:border-0';
+        el.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <span class="text-xs sm:text-sm text-slate-800 font-medium">${item.text} <span class="text-red-500">*</span></span>
+            <div class="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2">
+              ${[1, 2, 3, 4, 5].map(score => `
+                <div class="relative">
+                  <input type="radio" id="${item.id}_${score}" name="${item.id}" value="${score}" required class="sr-only custom-scale">
+                  <label for="${item.id}_${score}" 
+                         class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200 bg-white text-slate-700 flex items-center justify-center font-semibold text-xs sm:text-sm cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/50 transition-all select-none">
+                    ${score}
+                  </label>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+    });
+
+    // Form Submit Handler
+    function handleSubmit(e) {
+      e.preventDefault();
+
+      const form = document.getElementById('surveyForm');
+      const submitBtn = document.getElementById('submitBtn');
+      const formData = new FormData(form);
+
+      // Extract form values
+      const payload = {
+        department: formData.get('department'),
+        gradeLevel: formData.get('gradeLevel'),
+        tools: formData.getAll('tools'),
+        q1: formData.get('q1'),
+        q2: formData.get('q2'),
+        q3: formData.get('q3'),
+        q4: formData.get('q4'),
+        q5: formData.get('q5'),
+        q6: formData.get('q6'),
+        q7: formData.get('q7'),
+        q8: formData.get('q8'),
+        q9: formData.get('q9'),
+        q10: formData.get('q10'),
+        q11: formData.get('q11'),
+        timeBefore: formData.get('timeBefore'),
+        timeAfter: formData.get('timeAfter'),
+        accuracy: formData.get('accuracy'),
+        errorRate: formData.get('errorRate'),
+        unusedReasons: formData.getAll('unusedReasons'),
+        issues: formData.get('issues'),
+        suggestions: formData.get('suggestions')
+      };
+
+      // Loading state
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `
+        <svg class="animate-spin -ml-1 mr-2 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <span>กำลังบันทึกข้อมูล...</span>
+      `;
+
+      // Call Google Apps Script function if running inside GAS
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function(res) {
+            submitBtn.disabled = false;
+            if (res && res.success) {
+              document.getElementById('successModal').classList.remove('hidden');
+            } else {
+              alert(res ? res.message : 'เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+            }
+          })
+          .withFailureHandler(function(err) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<span>ส่งแบบประเมินอีกครั้ง</span>';
+            alert('เกิดข้อผิดพลาด: ' + err);
+          })
+          .submitSurvey(payload);
+      } else {
+        // Fallback for local testing/preview
+        console.log('Survey Payload:', payload);
+        setTimeout(() => {
+          submitBtn.disabled = false;
+          document.getElementById('successModal').classList.remove('hidden');
+        }, 800);
+      }
+    }
+  </script>
+</body>
+</html>
