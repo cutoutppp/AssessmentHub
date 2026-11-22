@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>SGS Grade Correction Sync</title>
+  <style>
+    body {
+      width: 320px;
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Prompt', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #334155;
+    }
+    .badge {
+      background: #4f46e5;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      display: inline-block;
+      margin-top: 2px;
+    }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      transition: all 0.15s ease;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.45);
+    }
+    .btn-primary:hover {
+      opacity: 0.95;
+      transform: translateY(-1px);
+    }
+    .btn-secondary {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+    }
+    .btn-secondary:hover {
+      background: #334155;
+    }
+    .note {
+      font-size: 11px;
+      color: #94a3b8;
+      line-height: 1.5;
+      margin-top: 8px;
+      background: #1e293b;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div style="font-size: 28px;">🤖</div>
+    <div>
+      <div style="font-size: 14px; font-weight: 800;">SGS Auto-Sync & Re-check</div>
+      <span class="badge">เฉพาะผู้ดูแลระบบ (แก้ 0, ร, มส, มผ)</span>
+    </div>
+  </div>
+
+  <button id="btnOpenSyncModal" class="btn btn-primary">
+    <span>🚀 เปิดแผงซิงค์แก้ 0, ร, มส บนหน้านี้</span>
+  </button>
+
+  <button id="btnGoToSgsPage" class="btn btn-secondary">
+    <span>🌐 เปิดหน้าแก้ผลการเรียน SGS</span>
+  </button>
+
+  <div class="note">
+    <b>ขั้นตอนทำงานอัตโนมัติ:</b><br>
+    1. ดึงรายการ <b>"พร้อมทำงาน"</b> จากชีต StudentRecords<br>
+    2. แยกช่องกรอก <b>มส ➡️ RepeatGr</b> / <b>0,ร,มผ ➡️ ReGr</b><br>
+    3. กดบันทึกและ <b>รีเช็คคอลัมน์ที่ 8 (Grade)</b><br>
+    4. อัปเดตสถานะเป็น <b>"ซิงค์แล้ว"</b> + บันทึก <b>SGS_Log</b>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

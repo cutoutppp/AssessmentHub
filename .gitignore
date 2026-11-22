@@ -33,3 +33,12 @@ build/
 _archive/
 code_review/
 scratch/
+
+# Browser profiles (cookies / login sessions) - never commit
+sgs_browser_profile/
+*_browser_profile/
+
+# Local backups and exported documents
+*_backup.js
+/*.docx
+report_correction sgs/*.docx

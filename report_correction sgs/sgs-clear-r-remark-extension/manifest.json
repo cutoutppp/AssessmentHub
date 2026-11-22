@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "SGS Clear ร Remark - พัฒนานิคม",
+  "version": "1.0.0",
+  "description": "ส่วนขยายดึงรายชื่อนักเรียนติด ร จาก Google Sheets (นักเรียนติด_ร) เพื่อเข้าไปลบช่อง Remark ออกอย่างเดียวในระบบ SGS พร้อมรีเช็คอัตโนมัติ",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://sgs.bopp-obec.info/*",
+    "http://sgs.bopp-obec.info/*",
+    "https://*.bopp-obec.info/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*",
+    "https://docs.google.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://sgs.bopp-obec.info/sgs/TblTranscripts/Edit-TblTranscripts-TableAll.aspx*",
+        "http://sgs.bopp-obec.info/sgs/TblTranscripts/Edit-TblTranscripts-TableAll.aspx*",
+        "https://*.bopp-obec.info/sgs/TblTranscripts/Edit-TblTranscripts-TableAll.aspx*"
+      ],
+      "js": [
+        "sgs_clear_remark.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    }
+  ],
+  "action": {
+    "default_title": "SGS Clear ร (ลบ Remark)",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  }
+}
