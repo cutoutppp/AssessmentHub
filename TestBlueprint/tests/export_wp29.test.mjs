@@ -97,13 +97,17 @@ test('buildDocumentXml includes all course teachers when teacher_name is blank o
   const xmlFallback = exporter.buildDocumentXml(TEMPLATE_XML, blankDraft, multiTeacherCourse);
   for (const t of multiTeacherCourse.teachers) {
     assert.ok(xmlFallback.includes(t), `Expected exported XML to include teacher "${t}"`);
+    assert.ok(xmlFallback.includes(`(  ${t}  )`), `Expected signature line for teacher "${t}"`);
   }
+  const sigCount = (xmlFallback.match(/ผู้ออกข้อสอบ/g) || []).length;
+  assert.equal(sigCount, multiTeacherCourse.teachers.length, `Expected ${multiTeacherCourse.teachers.length} signature lines, got ${sigCount}`);
 
   // Explicit multi-teacher string renders every teacher cleanly
   const explicitDraft = structuredClone(blankDraft);
   explicitDraft.teacher_name = multiTeacherCourse.teachers.join(', ');
   const xmlExplicit = exporter.buildDocumentXml(TEMPLATE_XML, explicitDraft, multiTeacherCourse);
   assert.ok(xmlExplicit.includes(multiTeacherCourse.teachers.join(', ')));
+  assert.equal((xmlExplicit.match(/ผู้ออกข้อสอบ/g) || []).length, multiTeacherCourse.teachers.length);
 });
 
 test('exportFilename follows วผ29_<code >_<exam>_<term>-<year>.docx format', () => {

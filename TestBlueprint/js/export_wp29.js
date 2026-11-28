@@ -90,6 +90,41 @@
     });
   }
 
+  function parseTeacherNames(rawTeacherName, course) {
+    const fromDraft = String(rawTeacherName || '')
+      .split(/[,،/\n]+/)
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (fromDraft.length > 0) return fromDraft;
+    if (typeof validCourseTeachers === 'function') {
+      const fromCourse = validCourseTeachers(course);
+      if (fromCourse.length > 0) return fromCourse;
+    }
+    return [];
+  }
+
+  function buildAuthorSignatureXml(teacherNames) {
+    const names = Array.isArray(teacherNames) && teacherNames.length > 0 ? teacherNames : [''];
+    const rPr =
+      '<w:rPr><w:rFonts w:ascii="TH SarabunPSK" w:hAnsi="TH SarabunPSK" w:cs="TH SarabunPSK" w:hint="cs"/>' +
+      '<w:sz w:val="32"/><w:szCs w:val="32"/><w:cs/></w:rPr>';
+    return names
+      .map((name, idx) => {
+        const before = idx === 0 ? '0' : '80';
+        const inner = name ? `  ${escapeXml(name)}  ` : '\u00A0'.repeat(46);
+        const signLine =
+          `<w:p><w:pPr><w:keepNext/><w:spacing w:before="${before}" w:after="0" w:line="240" w:lineRule="auto"/>` +
+          `<w:rPr><w:rFonts w:ascii="TH SarabunPSK" w:hAnsi="TH SarabunPSK" w:cs="TH SarabunPSK"/><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:pPr>` +
+          `<w:r>${rPr}<w:t xml:space="preserve">ลงชื่อ ............................................................................................................................ ผู้ออกข้อสอบ</w:t></w:r></w:p>`;
+        const parenLine =
+          `<w:p><w:pPr><w:spacing w:after="40" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/>` +
+          `<w:rPr><w:rFonts w:ascii="TH SarabunPSK" w:hAnsi="TH SarabunPSK" w:cs="TH SarabunPSK"/><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:pPr>` +
+          `<w:r>${rPr}<w:t xml:space="preserve">(${inner})</w:t></w:r></w:p>`;
+        return signLine + parenLine;
+      })
+      .join('');
+  }
+
   /**
    * Build the filled word/document.xml string from wp29_template.docx XML.
    * Pure function — works identically in Browser and Node.js.
@@ -103,10 +138,8 @@
     const indicatorSummary = summarizeIndicatorsFromRows(draft, course);
     const standardText = String(draft?.standard_text || '').trim() || blankDots;
     const indicatorText = String(draft?.indicator_text || '').trim() || indicatorSummary || blankDots;
-    const courseTeachersText = typeof validCourseTeachers === 'function'
-      ? validCourseTeachers(course).join(', ')
-      : '';
-    const teacherName = String(draft?.teacher_name || '').trim() || courseTeachersText || '\u00A0'.repeat(40);
+    const teacherList = parseTeacherNames(draft?.teacher_name, course);
+    const teacherName = teacherList.length > 0 ? teacherList.join(', ') : '\u00A0'.repeat(40);
 
     const globals = {
       learning_area: draft?.learning_area || course?.learning_area || '',
@@ -172,6 +205,13 @@
     let outXml = templateDocXml.replace(templateRowXml, renderedRows.join(''));
     for (const [key, val] of Object.entries(globals)) {
       outXml = outXml.split(`{{${key}}}`).join(escapeXml(val));
+    }
+
+    // Replace single ผู้ออกข้อสอบ signature + blank parentheses block with one per teacher
+    const sigBlockRe =
+      /<w:p\b[^>]*>(?:(?!<\/w:p>)[\s\S])*?ลงชื่อ[\s\S]*?ผู้ออกข้อสอบ(?:(?!<\/w:p>)[\s\S])*?<\/w:p>\s*<w:p\b[^>]*>(?:(?!<\/w:p>)[\s\S])*?\((?:(?!<\/w:p>)[\s\S])*?\)(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/;
+    if (sigBlockRe.test(outXml)) {
+      outXml = outXml.replace(sigBlockRe, buildAuthorSignatureXml(teacherList));
     }
 
     return outXml;
