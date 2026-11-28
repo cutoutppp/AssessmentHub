@@ -123,6 +123,8 @@
     validatorBadge: document.getElementById('validatorBadge'),
     validatorList: document.getElementById('validatorList'),
     saveStatusBadge: document.getElementById('saveStatusBadge'),
+    cloudStatusBadge: document.getElementById('cloudStatusBadge'),
+    saveCloudBtn: document.getElementById('saveCloudBtn'),
     clearDraftBtn: document.getElementById('clearDraftBtn'),
     downloadDocxBtn: document.getElementById('downloadDocxBtn'),
     confirmModal: document.getElementById('confirmModal'),
@@ -457,6 +459,85 @@
     updateAssessmentPlanLinks();
     renderAll();
     saveDraft();
+    syncFromCloud(course, examType);
+  }
+
+  let cloudLoadSeq = 0;
+
+  function setCloudStatus(text, tone = 'slate') {
+    if (!els.cloudStatusBadge) return;
+    const toneClasses = {
+      slate: 'bg-slate-100 text-slate-600',
+      blue: 'bg-blue-50 text-blue-700 border border-blue-200',
+      emerald: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+      amber: 'bg-amber-50 text-amber-800 border border-amber-200',
+      rose: 'bg-rose-50 text-rose-800 border border-rose-200',
+    };
+    els.cloudStatusBadge.className = `text-xs px-2.5 py-1 rounded-full font-medium ${toneClasses[tone] || toneClasses.slate}`;
+    els.cloudStatusBadge.textContent = text;
+  }
+
+  function formatThaiTime(isoStr) {
+    try {
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleString('th-TH', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function draftHasAssignedItems(draft) {
+    return Array.isArray(draft?.rows) && draft.rows.some(r => String(r?.obj_items || '').trim() || String(r?.subj_items || '').trim());
+  }
+
+  async function syncFromCloud(course, examType) {
+    if (!course || !WP29.cloud || !WP29.cloud.isAvailable()) {
+      setCloudStatus('☁ โหมดออฟไลน์ (บันทึกในเครื่อง)', 'slate');
+      return;
+    }
+    const seq = ++cloudLoadSeq;
+    setCloudStatus('☁ กำลังตรวจข้อมูลใน test_blueprints...', 'blue');
+    const res = await WP29.cloud.loadBlueprint(
+      course.course_code,
+      examType,
+      currentDraft?.term || WP29.DEFAULT_TERM,
+      currentDraft?.year || WP29.DEFAULT_YEAR
+    );
+    if (seq !== cloudLoadSeq) return;
+    if (!currentCourse || currentCourse.course_code !== course.course_code || currentDraft.exam_type !== examType) return;
+
+    if (!res.ok) {
+      if (res.code === 'permission-denied') {
+        setCloudStatus('⚠ ยังไม่ได้เปิดสิทธิ์ collection test_blueprints ใน Firestore Rules', 'amber');
+      } else {
+        setCloudStatus('☁ เชื่อมฐานข้อมูลไม่สำเร็จ (ใช้ข้อมูลในเครื่อง)', 'amber');
+      }
+      return;
+    }
+
+    if (!res.exists || !res.data) {
+      setCloudStatus('☁ ยังไม่เคยบันทึกขึ้นฐานข้อมูล (test_blueprints)', 'slate');
+      return;
+    }
+
+    const cloudData = res.data;
+    const cloudTime = Date.parse(cloudData.updated_at || '') || 0;
+    const localTime = Date.parse(currentDraft?.updated_at || '') || 0;
+    const localEmpty = !draftHasAssignedItems(currentDraft);
+    const timeLabel = formatThaiTime(cloudData.updated_at);
+
+    if (localEmpty || cloudTime > localTime) {
+      currentDraft = normalizeDraftShape(cloudData, course, examType);
+      if (!String(currentDraft.teacher_name || '').trim()) {
+        currentDraft.teacher_name = defaultTeachersForCourse(course, els.filterTeacherSelect.value);
+      }
+      renderAll();
+      saveDraft();
+      setCloudStatus(`☁ โหลดจากฐานข้อมูลแล้ว${timeLabel ? ` (${timeLabel})` : ''}`, 'emerald');
+    } else {
+      setCloudStatus(`☁ มีข้อมูลในฐานข้อมูล${timeLabel ? ` (${timeLabel})` : ''} · เครื่องนี้ใหม่กว่า`, 'blue');
+    }
   }
 
   function renderCourseStructurePreview() {
@@ -1209,14 +1290,48 @@
         currentDraft.subjective = { count: presets[0].subjective.count, points: [...presets[0].subjective.points] };
       }
       currentDraft.rows = buildStructureRows(currentCourse, currentDraft.exam_type);
-      const selectedTeacher = els.filterTeacherSelect.value || WP29.validCourseTeachers(currentCourse)[0] || '';
-      if (selectedTeacher) currentDraft.teacher_name = selectedTeacher;
+      currentDraft.teacher_name = defaultTeachersForCourse(currentCourse, els.filterTeacherSelect.value);
+      currentDraft.teacher_custom = false;
     } else {
       currentDraft = WP29.createDefaultDraft(null, currentDraft.exam_type);
     }
     renderAll();
     saveDraft();
   });
+
+  if (els.saveCloudBtn) {
+    els.saveCloudBtn.addEventListener('click', async () => {
+      if (!currentCourse) {
+        alert('กรุณาเลือกรายวิชาก่อนบันทึกขึ้นฐานข้อมูล');
+        return;
+      }
+      if (!WP29.cloud || !WP29.cloud.isAvailable()) {
+        setCloudStatus('⚠ ไม่สามารถเชื่อมต่อ Firebase ได้ในขณะนี้', 'amber');
+        return;
+      }
+      try {
+        els.saveCloudBtn.disabled = true;
+        els.saveCloudBtn.textContent = 'กำลังบันทึก...';
+        setCloudStatus('☁ กำลังบันทึกขึ้น test_blueprints...', 'blue');
+        const res = await WP29.cloud.saveBlueprint(currentDraft, currentCourse);
+        if (res.ok) {
+          currentDraft.updated_at = res.updated_at;
+          saveDraft();
+          const t = formatThaiTime(res.updated_at);
+          setCloudStatus(`☁ บันทึกขึ้นฐานข้อมูลแล้ว${t ? ` (${t})` : ''}`, 'emerald');
+        } else if (res.code === 'permission-denied') {
+          setCloudStatus('⚠ ยังไม่ได้เปิดสิทธิ์ collection test_blueprints ใน Firestore Rules', 'rose');
+          alert('บันทึกไม่สำเร็จ: กรุณา Publish กฎ collection test_blueprints ใน Firebase Console (firestore.rules) ก่อนครับ');
+        } else {
+          setCloudStatus(`⚠ บันทึกไม่สำเร็จ: ${res.error}`, 'rose');
+          alert(`บันทึกขึ้นฐานข้อมูลไม่สำเร็จ: ${res.error}`);
+        }
+      } finally {
+        els.saveCloudBtn.disabled = false;
+        els.saveCloudBtn.textContent = '☁ บันทึกขึ้นฐานข้อมูล';
+      }
+    });
+  }
 
   async function executeDocxDownload() {
     try {
