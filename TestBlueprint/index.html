@@ -30,6 +30,9 @@
   <!-- JSZip 3.10.1 & FileSaver 2.0.5 (matched to assessment-plan) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+  <!-- Firebase Compat SDK 10.9.0 (matched to assessment-plan) -->
+  <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore-compat.js"></script>
 
   <style>
     html, body {
@@ -352,19 +355,28 @@
     </section>
 
     <!-- Step 5: Actions -->
-    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-2.5">
       <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3">
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button id="clearDraftBtn" type="button"
             class="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-sm font-semibold transition-colors">
             ล้างฟอร์ม
           </button>
+          <span id="cloudStatusBadge" class="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium">
+            ☁ ฐานข้อมูล: test_blueprints
+          </span>
         </div>
 
-        <button id="downloadDocxBtn" type="button"
-          class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold shadow-sm transition-colors">
-          ดาวน์โหลด วผ.29 (.docx)
-        </button>
+        <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2">
+          <button id="saveCloudBtn" type="button"
+            class="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm sm:text-base font-bold shadow-sm transition-colors disabled:opacity-50">
+            ☁ บันทึกขึ้นฐานข้อมูล
+          </button>
+          <button id="downloadDocxBtn" type="button"
+            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold shadow-sm transition-colors">
+            ดาวน์โหลด วผ.29 (.docx)
+          </button>
+        </div>
       </div>
     </section>
   </main>
@@ -397,6 +409,7 @@
   <script src="js/config.js"></script>
   <script src="js/courses.js"></script>
   <script src="js/model.js"></script>
+  <script src="js/cloud.js"></script>
   <script src="js/export_wp29.js"></script>
   <script src="js/app.js"></script>
 </body>
