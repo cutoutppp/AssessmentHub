@@ -406,24 +406,44 @@
     els.courseDropdown.classList.remove('hidden');
   }
 
+  function parseTeacherList(str) {
+    return String(str || '')
+      .split(/[,،/\n]+/)
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+
+  function defaultTeachersForCourse(course, preferredTeacher) {
+    const courseTeachers = course ? WP29.validCourseTeachers(course) : [];
+    if (courseTeachers.length > 0) {
+      return courseTeachers.join(', ');
+    }
+    const confirmedBy = course && !WP29.isPlaceholderTeacher(course.confirmed_by)
+      ? String(course.confirmed_by).trim()
+      : '';
+    if (confirmedBy) return confirmedBy;
+    return String(preferredTeacher || '').trim();
+  }
+
   function selectCourse(course, examTypeOverride, teacherOverride) {
     currentCourse = course;
     const examType = examTypeOverride || (currentDraft ? currentDraft.exam_type : 'MID');
     currentDraft = loadDraft(course, examType);
-    teacherManuallyEdited = Boolean(String(currentDraft.teacher_name || '').trim());
+    teacherManuallyEdited = Boolean(currentDraft.teacher_custom);
 
-    // Link teacher name from filter or from course's confirmed_by / assessment-plan teachers when blank
+    // Default to ALL teachers of the selected course; also upgrade legacy single-teacher
+    // auto-filled drafts (unless user explicitly customized teacher_name)
     const preferredTeacher = teacherOverride || els.filterTeacherSelect.value;
-    if (preferredTeacher && !String(currentDraft.teacher_name || '').trim()) {
-      currentDraft.teacher_name = preferredTeacher;
-    } else if (course && !String(currentDraft.teacher_name || '').trim()) {
-      const confirmedBy = !WP29.isPlaceholderTeacher(course.confirmed_by) ? String(course.confirmed_by).trim() : '';
-      const courseTeachers = WP29.validCourseTeachers(course);
-      if (confirmedBy) {
-        currentDraft.teacher_name = confirmedBy;
-      } else if (courseTeachers.length > 0) {
-        currentDraft.teacher_name = courseTeachers[0];
-      }
+    const courseTeachers = course ? WP29.validCourseTeachers(course) : [];
+    const currentNames = parseTeacherList(currentDraft.teacher_name);
+    const isLegacySingleAuto =
+      !currentDraft.teacher_custom &&
+      courseTeachers.length > 1 &&
+      currentNames.length === 1 &&
+      courseTeachers.includes(currentNames[0]);
+
+    if (!String(currentDraft.teacher_name || '').trim() || isLegacySingleAuto) {
+      currentDraft.teacher_name = defaultTeachersForCourse(course, preferredTeacher);
     }
 
     if (course) {
@@ -565,8 +585,18 @@
       const courseTeachers = WP29.validCourseTeachers(currentCourse);
       if (courseTeachers.length > 0) {
         els.courseTeachersBar.classList.remove('hidden');
-        els.courseTeacherChips.innerHTML = courseTeachers.map(t => {
-          const active = currentDraft.teacher_name === t;
+        const selectedSet = new Set(parseTeacherList(currentDraft.teacher_name));
+        const allSelected = courseTeachers.every(t => selectedSet.has(t));
+        const allBtn = courseTeachers.length > 1
+          ? `<button type="button" data-pick-all-teachers="1"
+              class="px-2.5 py-0.5 rounded-full border text-xs font-semibold transition-colors ${
+                allSelected
+                  ? 'bg-emerald-700 text-white border-emerald-700'
+                  : 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+              }">เลือกทุกคน (${courseTeachers.length} คน)</button>`
+          : '';
+        els.courseTeacherChips.innerHTML = allBtn + courseTeachers.map(t => {
+          const active = selectedSet.has(t);
           return `<button type="button" data-pick-teacher="${escapeHtml(t)}"
             class="px-2.5 py-0.5 rounded-full border text-xs font-medium transition-colors ${
               active
@@ -608,12 +638,9 @@
     const targetTotal = courseTotal || 15;
     currentPresets = WP29.suggestRatioPresets(targetTotal);
 
-    const objTarget = WP29.formatNumber((targetTotal * WP29.RATIO.objective) / 100);
-    const subjTarget = WP29.formatNumber((targetTotal * WP29.RATIO.subjective) / 100);
-
     const heading = courseTotal
-      ? `ไกด์แบ่งสัดส่วน ${WP29.RATIO.objective} : ${WP29.RATIO.subjective} สำหรับวิชานี้ (เต็ม ${WP29.formatNumber(courseTotal)} คะแนน → ปรนัย ${objTarget} + อัตนัย ${subjTarget} คะแนน)`
-      : `ไกด์แบ่งสัดส่วน ${WP29.RATIO.objective} : ${WP29.RATIO.subjective} (ตัวอย่างเต็ม 15 คะแนน → ปรนัย 10.5 + อัตนัย 4.5 คะแนน)`;
+      ? `ตัวอย่างการแบ่งข้อสอบสำหรับวิชานี้ (เต็ม ${WP29.formatNumber(courseTotal)} คะแนน · ปรนัยมากกว่าอัตนัย)`
+      : `ตัวอย่างการแบ่งข้อสอบ (เต็ม 15 คะแนน · ปรนัยมากกว่าอัตนัย)`;
 
     const curObjCount = Number(currentDraft.objective.count);
     const curObjEach = Number(currentDraft.objective.points_each);
@@ -681,7 +708,7 @@
 
     const courseTotal = WP29.getCourseExamTotal(currentCourse, currentDraft.exam_type);
     const totalMatch = courseTotal == null || Math.abs(s.grandTotal - courseTotal) <= 1e-6;
-    const ratioMatch = s.grandTotal > 0 && Math.abs(s.objPct - WP29.RATIO.objective) <= WP29.RATIO_TOLERANCE;
+    const ratioMatch = s.totalItems > 0 && s.objCount > s.subjCount;
 
     const totalChip = courseTotal != null
       ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold ${totalMatch ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
@@ -692,7 +719,9 @@
          </span>`;
 
     const ratioChip = `<span class="px-2.5 py-1 rounded-full text-xs font-bold ${ratioMatch ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-      สัดส่วน ${fmt(s.objPct)} : ${fmt(s.subjPct)} (เกณฑ์ ${WP29.RATIO.objective} : ${WP29.RATIO.subjective})
+      ${ratioMatch
+        ? `ปรนัย ${s.objCount} ข้อ > อัตนัย ${s.subjCount} ข้อ (${fmt(s.objPct)} : ${fmt(s.subjPct)}) ✓`
+        : `ปรนัย ${s.objCount} ข้อ ≤ อัตนัย ${s.subjCount} ข้อ (ปรนัยต้องมากกว่าอัตนัย)`}
     </span>`;
 
     els.liveSummaryBar.innerHTML = `
@@ -921,7 +950,7 @@
         populateTeacherDropdown(area);
         els.filterTeacherSelect.value = teacherName;
       }
-      if (currentDraft) {
+      if (currentDraft && !currentCourse) {
         currentDraft.teacher_name = teacherName;
         els.teacherNameInput.value = teacherName;
         saveDraft();
@@ -951,9 +980,31 @@
   });
 
   els.courseTeacherChips.addEventListener('click', e => {
+    const allBtn = e.target.closest('button[data-pick-all-teachers]');
+    if (allBtn && currentCourse) {
+      currentDraft.teacher_name = WP29.validCourseTeachers(currentCourse).join(', ');
+      currentDraft.teacher_custom = false;
+      renderHeaderAndCourseMeta();
+      saveDraft();
+      return;
+    }
     const btn = e.target.closest('button[data-pick-teacher]');
     if (!btn) return;
-    currentDraft.teacher_name = btn.dataset.pickTeacher;
+    const clicked = btn.dataset.pickTeacher;
+    const courseTeachers = currentCourse ? WP29.validCourseTeachers(currentCourse) : [];
+    const currentList = parseTeacherList(currentDraft.teacher_name);
+    let nextList;
+    if (currentList.includes(clicked)) {
+      nextList = currentList.filter(t => t !== clicked);
+    } else {
+      const merged = new Set([...currentList, clicked]);
+      nextList = [
+        ...courseTeachers.filter(t => merged.has(t)),
+        ...Array.from(merged).filter(t => !courseTeachers.includes(t)),
+      ];
+    }
+    currentDraft.teacher_name = nextList.join(', ');
+    currentDraft.teacher_custom = true;
     renderHeaderAndCourseMeta();
     saveDraft();
   });
@@ -1021,6 +1072,7 @@
 
   els.teacherNameInput.addEventListener('input', () => {
     teacherManuallyEdited = true;
+    currentDraft.teacher_custom = true;
     currentDraft.teacher_name = els.teacherNameInput.value;
     updateAssessmentPlanLinks();
     saveDraft();

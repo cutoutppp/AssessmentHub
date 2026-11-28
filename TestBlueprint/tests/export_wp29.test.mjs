@@ -83,6 +83,29 @@ test('buildDocumentXml fills all placeholders cleanly with XML escaping and vMer
   assert.ok(continues.length >= 8, `Expected >=8 vMerge continues, got ${continues.length}`);
 });
 
+test('buildDocumentXml includes all course teachers when teacher_name is blank or lists multiple teachers', () => {
+  const mathDraft = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'tests/fixtures/math_k21101_mid.json'), 'utf8')
+  );
+  const multiTeacherCourse = COURSES['ค21102']; // has 2 teachers
+  assert.ok(Array.isArray(multiTeacherCourse.teachers) && multiTeacherCourse.teachers.length >= 2);
+
+  // Blank teacher_name falls back to all valid course teachers joined by ", "
+  const blankDraft = structuredClone(mathDraft);
+  blankDraft.course_code = 'ค21102';
+  blankDraft.teacher_name = '';
+  const xmlFallback = exporter.buildDocumentXml(TEMPLATE_XML, blankDraft, multiTeacherCourse);
+  for (const t of multiTeacherCourse.teachers) {
+    assert.ok(xmlFallback.includes(t), `Expected exported XML to include teacher "${t}"`);
+  }
+
+  // Explicit multi-teacher string renders every teacher cleanly
+  const explicitDraft = structuredClone(blankDraft);
+  explicitDraft.teacher_name = multiTeacherCourse.teachers.join(', ');
+  const xmlExplicit = exporter.buildDocumentXml(TEMPLATE_XML, explicitDraft, multiTeacherCourse);
+  assert.ok(xmlExplicit.includes(multiTeacherCourse.teachers.join(', ')));
+});
+
 test('exportFilename follows วผ29_<code >_<exam>_<term>-<year>.docx format', () => {
   assert.equal(
     exporter.exportFilename({ course_code: 'ค21101', exam_type: 'MID', term: '2', year: '2569' }, COURSES['ค21101']),

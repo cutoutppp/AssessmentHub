@@ -194,50 +194,76 @@
   }
 
   /**
-   * Generate ready-to-use 70:30 presets for any exam full score (e.g. 10, 15, 20, 30).
+   * Generate practical exam format presets for any exam full score (e.g. 10, 15, 20, 30)
+   * where objective item count > subjective item count and total score matches targetTotal.
    */
-  function suggestRatioPresets(targetTotal, ratio = RATIO) {
+  function suggestRatioPresets(targetTotal) {
     const total = Number(targetTotal);
     if (!Number.isFinite(total) || total <= 0) return [];
 
-    const objTarget = round2((total * ratio.objective) / 100);
-    const subjTarget = round2(total - objTarget);
+    const presets = [];
+    const seen = new Set();
 
-    const objOptions = [];
-    for (const each of [0.5, 1, 0.25, 0.75]) {
-      const count = round2(objTarget / each);
-      if (Number.isInteger(count) && count >= 4 && count <= 60) {
-        objOptions.push({ count, points_each: each });
+    const pushPreset = (objCount, objEach, subjPts) => {
+      if (!Number.isInteger(objCount) || objCount < 2) return;
+      if (!Array.isArray(subjPts) || subjPts.length === 0) return;
+      if (objCount <= subjPts.length) return;
+      const objSum = round2(objCount * objEach);
+      const subjSum = round2(subjPts.reduce((a, b) => a + b, 0));
+      if (Math.abs(round2(objSum + subjSum) - round2(total)) > 1e-6) return;
+      const key = `${objCount}x${objEach}|${subjPts.join(',')}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      presets.push({
+        objTarget: objSum,
+        subjTarget: subjSum,
+        objective: { count: objCount, points_each: objEach },
+        subjective: { count: subjPts.length, points: subjPts },
+      });
+    };
+
+    const pickCleanSubjSplit = (subjTarget) => {
+      const t = round2(subjTarget);
+      if (t <= 0) return [];
+      if (t <= 3 && Number.isInteger(t)) return [[t], ...(t >= 2 ? [[Math.floor(t / 2), round2(t - Math.floor(t / 2))]] : [])];
+      if (Number.isInteger(t)) {
+        const a = Math.floor(t / 2);
+        const b = t - a;
+        const out = [[a, b]];
+        if (t % 2 === 1) {
+          out.push([round2(t / 2), round2(t / 2)]);
+        }
+        return out;
+      }
+      return buildSubjectiveSplits(t);
+    };
+
+    // Candidate clean objective score totals (~65% - 80% of total, preferring integers)
+    const objTargets = [];
+    for (const frac of [2 / 3, 0.75, 0.8, 0.7, 0.6]) {
+      const roundedInt = Math.round(total * frac);
+      if (roundedInt > 0 && roundedInt < total && !objTargets.includes(roundedInt)) {
+        objTargets.push(roundedInt);
       }
     }
-    // Prefer item counts around 10..35
-    objOptions.sort((a, b) => {
-      const scoreA = (a.count >= 10 && a.count <= 35 ? 0 : 100) + Math.abs(a.count - 20);
-      const scoreB = (b.count >= 10 && b.count <= 35 ? 0 : 100) + Math.abs(b.count - 20);
-      return scoreA - scoreB;
-    });
 
-    const subjSplits = buildSubjectiveSplits(subjTarget);
-    const presets = [];
+    for (const objTarget of objTargets) {
+      const subjTarget = round2(total - objTarget);
+      if (subjTarget <= 0) continue;
+      const splits = pickCleanSubjSplit(subjTarget);
+      if (splits.length === 0) continue;
 
-    if (objOptions.length > 0 && subjSplits.length > 0) {
-      const primaryObj = objOptions[0];
-      for (const pts of subjSplits.slice(0, 3)) {
-        presets.push({
-          objTarget,
-          subjTarget,
-          objective: { ...primaryObj },
-          subjective: { count: pts.length, points: pts },
-        });
+      for (const each of [0.5, 1]) {
+        const count = round2(objTarget / each);
+        if (Number.isInteger(count) && count >= 4 && count <= 50) {
+          pushPreset(count, each, splits[0]);
+          if (splits.length > 1 && presets.length < 4) {
+            pushPreset(count, each, splits[1]);
+          }
+        }
+        if (presets.length >= 4) break;
       }
-      if (objOptions.length > 1) {
-        presets.push({
-          objTarget,
-          subjTarget,
-          objective: { ...objOptions[1] },
-          subjective: { count: subjSplits[0].length, points: subjSplits[0] },
-        });
-      }
+      if (presets.length >= 4) break;
     }
 
     return presets.slice(0, 4);
@@ -535,11 +561,11 @@
       });
     }
 
-    if (summary.grandTotal > 0 && Math.abs(summary.objPct - RATIO.objective) > RATIO_TOLERANCE) {
+    if (summary.totalItems > 0 && summary.objCount <= summary.subjCount) {
       issues.push({
         level: 'warn',
         code: 'RATIO',
-        msg: `ปรนัยร้อยละ ${formatNumber(summary.objPct)} / อัตนัย ${formatNumber(summary.subjPct)} (เกณฑ์ ${RATIO.objective} : ${RATIO.subjective})`,
+        msg: `จำนวนข้อปรนัย (${summary.objCount} ข้อ) ต้องมากกว่าข้ออัตนัย (${summary.subjCount} ข้อ)`,
       });
     }
 
