@@ -134,17 +134,27 @@ test('validate triggers and clears every error/warn code in section 4', () => {
     assert.equal(hasCode(baseDraft, baseCourse, 'TOTAL_VS_COURSE'), false);
   }
 
-  // RATIO
+  // RATIO (objective item count must be greater than subjective item count)
   {
     const d = structuredClone(baseDraft);
-    // Keep total = 15 (9 obj + 6 subj -> 60:40)
-    d.objective = { count: 9, points_each: 1 };
-    d.subjective = { count: 2, points: [3, 3] };
-    d.rows[0].obj_items = '1-5';
-    d.rows[0].subj_items = '10';
-    d.rows[1].obj_items = '6-9';
-    d.rows[1].subj_items = '11';
+    // Keep total = 15 but objCount (2) <= subjCount (3) -> should warn RATIO
+    d.objective = { count: 2, points_each: 3 };
+    d.subjective = { count: 3, points: [3, 3, 3] };
+    d.rows[0].obj_items = '1';
+    d.rows[0].subj_items = '3';
+    d.rows[1].obj_items = '2';
+    d.rows[1].subj_items = '4-5';
     assert.equal(hasCode(d, baseCourse, 'RATIO'), true);
+
+    // Non-70:30 score ratio (e.g. 60:40 = 9 obj + 6 subj) with objCount > subjCount should PASS cleanly
+    const d60 = structuredClone(baseDraft);
+    d60.objective = { count: 9, points_each: 1 };
+    d60.subjective = { count: 2, points: [3, 3] };
+    d60.rows[0].obj_items = '1-5';
+    d60.rows[0].subj_items = '10';
+    d60.rows[1].obj_items = '6-9';
+    d60.rows[1].subj_items = '11';
+    assert.equal(hasCode(d60, baseCourse, 'RATIO'), false);
     assert.equal(hasCode(baseDraft, baseCourse, 'RATIO'), false);
   }
 
@@ -172,7 +182,7 @@ test('validate triggers and clears every error/warn code in section 4', () => {
   }
 });
 
-test('suggestRatioPresets generates exact 70:30 combinations for 10, 15, and 20 point exams', () => {
+test('suggestRatioPresets generates valid combinations (objCount > subjCount) matching exam total', () => {
   for (const total of [10, 15, 20, 30]) {
     const presets = model.suggestRatioPresets(total);
     assert.ok(presets.length >= 2, `Expected >= 2 presets for ${total}`);
@@ -180,8 +190,7 @@ test('suggestRatioPresets generates exact 70:30 combinations for 10, 15, and 20 
       const objSum = model.round2(p.objective.count * p.objective.points_each);
       const subjSum = model.round2(p.subjective.points.reduce((a, b) => a + b, 0));
       assert.equal(model.round2(objSum + subjSum), total);
-      assert.equal(model.round2((objSum / total) * 100), 70);
-      assert.equal(model.round2((subjSum / total) * 100), 30);
+      assert.ok(p.objective.count > p.subjective.count, `Expected objCount (${p.objective.count}) > subjCount (${p.subjective.count})`);
     }
   }
 });

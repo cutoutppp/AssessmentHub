@@ -18,7 +18,7 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (configMod, coursesMod, modelMod) {
   const { DEFAULT_TERM, DEFAULT_YEAR, formatBloom } = configMod;
-  const { cleanIndicatorText, indicatorShortLabel } = coursesMod;
+  const { cleanIndicatorText, indicatorShortLabel, validCourseTeachers } = coursesMod;
   const { formatNumber, formatItemRange, calcRowMetrics, calcDraftSummary } = modelMod;
 
   function escapeXml(str) {
@@ -103,7 +103,10 @@
     const indicatorSummary = summarizeIndicatorsFromRows(draft, course);
     const standardText = String(draft?.standard_text || '').trim() || blankDots;
     const indicatorText = String(draft?.indicator_text || '').trim() || indicatorSummary || blankDots;
-    const teacherName = String(draft?.teacher_name || '').trim() || '\u00A0'.repeat(40);
+    const courseTeachersText = typeof validCourseTeachers === 'function'
+      ? validCourseTeachers(course).join(', ')
+      : '';
+    const teacherName = String(draft?.teacher_name || '').trim() || courseTeachersText || '\u00A0'.repeat(40);
 
     const globals = {
       learning_area: draft?.learning_area || course?.learning_area || '',
