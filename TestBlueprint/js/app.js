@@ -112,7 +112,6 @@
     objCountInput: document.getElementById('objCountInput'),
     objEachInput: document.getElementById('objEachInput'),
     objSummaryBadge: document.getElementById('objSummaryBadge'),
-    ratioGuideBox: document.getElementById('ratioGuideBox'),
     subjCountInput: document.getElementById('subjCountInput'),
     subjPointsContainer: document.getElementById('subjPointsContainer'),
     subjSummaryBadge: document.getElementById('subjSummaryBadge'),
@@ -619,63 +618,11 @@
     updateAssessmentPlanLinks();
   }
 
-  let currentPresets = [];
-
-  function formatPresetLabel(p, idx) {
-    const fmt = WP29.formatNumber;
-    const pts = p.subjective.points;
-    const allEq = pts.every(x => Math.abs(x - pts[0]) < 1e-6);
-    const subjText = allEq
-      ? `ข้อละ ${fmt(pts[0])}`
-      : pts.map(fmt).join(', ');
-    const tag = idx === 0 ? ' (แนะนำ)' : '';
-    return `ปรนัย ${p.objective.count} ข้อ × ${fmt(p.objective.points_each)} · อัตนัย ${p.subjective.count} ข้อ (${subjText})${tag}`;
-  }
-
-  function renderRatioGuide() {
-    if (!els.ratioGuideBox) return;
-    const courseTotal = WP29.getCourseExamTotal(currentCourse, currentDraft.exam_type);
-    const targetTotal = courseTotal || 15;
-    currentPresets = WP29.suggestRatioPresets(targetTotal);
-
-    const heading = courseTotal
-      ? `ตัวอย่างการแบ่งข้อสอบสำหรับวิชานี้ (เต็ม ${WP29.formatNumber(courseTotal)} คะแนน · ปรนัยมากกว่าอัตนัย)`
-      : `ตัวอย่างการแบ่งข้อสอบ (เต็ม 15 คะแนน · ปรนัยมากกว่าอัตนัย)`;
-
-    const curObjCount = Number(currentDraft.objective.count);
-    const curObjEach = Number(currentDraft.objective.points_each);
-    const curPts = (currentDraft.subjective.points || []).join(',');
-
-    els.ratioGuideBox.innerHTML = `
-      <div class="text-xs font-bold text-emerald-900">💡 ${escapeHtml(heading)} — คลิกเลือกเพื่อเติมอัตโนมัติ:</div>
-      <div class="flex flex-wrap gap-1.5">
-        ${currentPresets
-          .map((p, idx) => {
-            const isActive =
-              curObjCount === p.objective.count &&
-              Math.abs(curObjEach - p.objective.points_each) < 1e-6 &&
-              curPts === p.subjective.points.join(',');
-            return `
-              <button type="button" data-preset-idx="${idx}"
-                class="px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors ${
-                  isActive
-                    ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
-                    : 'bg-white text-emerald-900 border-emerald-300 hover:bg-emerald-100'
-                }">
-                ${escapeHtml(formatPresetLabel(p, idx))}
-              </button>`;
-          })
-          .join('')}
-      </div>
-    `;
-  }
-
   function renderTestFormatInputs() {
     els.objCountInput.value = currentDraft.objective.count;
     els.objEachInput.value = currentDraft.objective.points_each;
     els.subjCountInput.value = currentDraft.subjective.count;
     renderSubjPointsInputs();
-    renderRatioGuide();
     updateSummaries();
   }
 
@@ -762,7 +709,6 @@
       <span>รวมในตาราง: ${assignedCount} ข้อ</span>
       <span>รวมคะแนนในตาราง: ${fmt(assignedScore)} คะแนน</span>
     `;
-    renderRatioGuide();
   }
 
   function formatIndicatorOptionLabel(indText, idx) {
@@ -1249,19 +1195,6 @@
     rowEl.classList.remove('row-highlight');
     void rowEl.offsetWidth;
     rowEl.classList.add('row-highlight');
-  });
-
-  els.ratioGuideBox.addEventListener('click', e => {
-    const btn = e.target.closest('button[data-preset-idx]');
-    if (!btn) return;
-    const p = currentPresets[Number(btn.dataset.presetIdx)];
-    if (!p) return;
-    currentDraft.objective = { ...p.objective };
-    currentDraft.subjective = { count: p.subjective.count, points: [...p.subjective.points] };
-    renderTestFormatInputs();
-    Array.from(els.rowsContainer.children).forEach((el, idx) => updateSingleRowMetricsDom(el, idx));
-    saveDraft();
-    renderValidation();
   });
 
   els.clearDraftBtn.addEventListener('click', () => {
