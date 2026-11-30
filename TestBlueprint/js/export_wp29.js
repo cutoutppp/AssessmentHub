@@ -19,7 +19,27 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (configMod, coursesMod, modelMod) {
   const { DEFAULT_TERM, DEFAULT_YEAR, formatBloom } = configMod;
   const { cleanIndicatorText, indicatorShortLabel, validCourseTeachers } = coursesMod;
-  const { formatNumber, formatItemRange, calcRowMetrics, calcDraftSummary } = modelMod;
+  const { formatNumber, formatItemRange, calcRowMetrics, calcDraftSummary, calcBloomSummary } = modelMod;
+
+  /** ย่อหน้าสรุปร้อยละระดับ Bloom 6 ระดับ (แทนย่อหน้า {{bloom_summary}} ในแม่แบบ) */
+  function buildBloomSummaryXml(draft) {
+    const bs = calcBloomSummary(draft);
+    const rPr = (bold) =>
+      '<w:rPr><w:rFonts w:ascii="TH SarabunPSK" w:hAnsi="TH SarabunPSK" w:cs="TH SarabunPSK" w:hint="cs"/>' +
+      (bold ? '<w:b/><w:bCs/>' : '') + '<w:sz w:val="32"/><w:szCs w:val="32"/><w:cs/></w:rPr>';
+    const para = (runs, before) =>
+      `<w:p><w:pPr><w:keepNext/><w:tabs><w:tab w:val="left" w:pos="3402"/><w:tab w:val="left" w:pos="6521"/></w:tabs>` +
+      `<w:spacing w:before="${before}" w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:left="284"/></w:pPr>${runs}</w:p>`;
+    const run = (text, bold) => `<w:r>${rPr(bold)}<w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r>`;
+    const tab = `<w:r>${rPr(false)}<w:tab/></w:r>`;
+    const cell = (lv) => run(`${lv.level}) ${lv.name} ${lv.count} ข้อ (${formatNumber(lv.pct)}%)`, false);
+    const L = bs.levels;
+    return (
+      para(run(`สรุประดับการวัดตามทฤษฎีของบลูม (จากข้อสอบทั้งฉบับ ${bs.base} ข้อ)`, true), 120) +
+      para(cell(L[0]) + tab + cell(L[1]) + tab + cell(L[2]), 0) +
+      para(cell(L[3]) + tab + cell(L[4]) + tab + cell(L[5]), 0)
+    );
+  }
 
   function escapeXml(str) {
     return String(str == null ? '' : str)
@@ -110,7 +130,7 @@
       '<w:sz w:val="32"/><w:szCs w:val="32"/><w:cs/></w:rPr>';
     return names
       .map((name, idx) => {
-        const before = idx === 0 ? '0' : '80';
+        const before = idx === 0 ? '360' : '80';
         const inner = name ? `  ${escapeXml(name)}  ` : '\u00A0'.repeat(46);
         const signLine =
           `<w:p><w:pPr><w:keepNext/><w:spacing w:before="${before}" w:after="0" w:line="240" w:lineRule="auto"/>` +
@@ -203,6 +223,10 @@
     });
 
     let outXml = templateDocXml.replace(templateRowXml, renderedRows.join(''));
+    outXml = outXml.replace(
+      /<w:p\b(?:(?!<\/w:p>)[\s\S])*?\{\{bloom_summary\}\}[\s\S]*?<\/w:p>/,
+      () => buildBloomSummaryXml(draft)
+    );
     for (const [key, val] of Object.entries(globals)) {
       outXml = outXml.split(`{{${key}}}`).join(escapeXml(val));
     }

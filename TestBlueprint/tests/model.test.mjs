@@ -55,6 +55,9 @@ test('validate passes cleanly on all 3 realistic fixtures', () => {
 test('validate triggers and clears every error/warn code in section 4', () => {
   const baseCourse = COURSES['ค21101'];
   const baseDraft = loadFixture('math_k21101_mid.json');
+  // ใช้โครง 2 แถวเดิม (ตัดแถวระดับความจำที่เพิ่มเพื่อเกณฑ์ Bloom ออก) เพื่อให้ดัชนีแถวในเทสต์นี้คงเดิม
+  baseDraft.rows.shift();
+  baseDraft.rows[0].obj_items = '1-11';
 
   const hasCode = (draft, course, code) =>
     model.validate(draft, course).some(i => i.code === code);
@@ -193,4 +196,33 @@ test('suggestRatioPresets generates valid combinations (objCount > subjCount) ma
       assert.ok(p.objective.count > p.subjective.count, `Expected objCount (${p.objective.count}) > subjCount (${p.subjective.count})`);
     }
   }
+});
+
+test('Bloom rules: remember <= 30% of whole exam and levels 1-3 required; summary sums to 100%', () => {
+  const course = COURSES['ค21101'];
+  const base = loadFixture('math_k21101_mid.json'); // 23 ข้อ: จำ 4 / เข้าใจ 8 / ประยุกต์ 11
+  const codes = d => model.validate(d, course).map(i => i.code);
+
+  const bs = model.calcBloomSummary(base);
+  assert.equal(bs.base, 23);
+  assert.deepEqual(bs.levels.map(l => l.count), [4, 8, 11, 0, 0, 0]);
+  assert.ok(Math.abs(bs.levels.reduce((s, l) => s + l.pct, 0) - 100) < 0.05);
+  assert.ok(!codes(base).includes('BLOOM_REMEMBER_MAX'));
+  assert.ok(!codes(base).includes('BLOOM_LEVEL_MISSING'));
+
+  // 7/23 = 30.4% > 30 -> error ; 6/23 = 26.1% -> ok
+  const over = structuredClone(base);
+  over.rows[0].obj_items = '1-7';
+  over.rows[1].obj_items = '8-11';
+  assert.ok(codes(over).includes('BLOOM_REMEMBER_MAX'));
+  const ok = structuredClone(base);
+  ok.rows[0].obj_items = '1-6';
+  ok.rows[1].obj_items = '7-11';
+  assert.ok(!codes(ok).includes('BLOOM_REMEMBER_MAX'));
+
+  // no level 3 -> missing
+  const miss = structuredClone(base);
+  miss.rows[2].bloom = 4;
+  const m = model.validate(miss, course).find(i => i.code === 'BLOOM_LEVEL_MISSING');
+  assert.ok(m && m.msg.includes('ประยุกต์ใช้'));
 });

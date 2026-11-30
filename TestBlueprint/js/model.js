@@ -368,6 +368,33 @@
   }
 
   /**
+   * สรุปจำนวนข้อและร้อยละแยกตามระดับ Bloom 1–6 (คิดจากจำนวนข้อทั้งฉบับ)
+   * levels: [{level, name, count, pct}] ครบ 6 ระดับเสมอ
+   */
+  function calcBloomSummary(draft) {
+    const names = (configMod && configMod.BLOOM_LEVELS) || {};
+    const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+    const rows = Array.isArray(draft?.rows) ? draft.rows : [];
+    let assigned = 0;
+    for (const row of rows) {
+      const lv = Number(row?.bloom);
+      if (!counts.hasOwnProperty(lv)) continue;
+      const n = calcRowMetrics(row, draft).totalCount;
+      counts[lv] += n;
+      assigned += n;
+    }
+    const declared = calcDraftSummary(draft).totalItems;
+    const base = declared > 0 ? declared : assigned;
+    const levels = [1, 2, 3, 4, 5, 6].map(level => ({
+      level,
+      name: names[level] || '',
+      count: counts[level],
+      pct: base > 0 ? round2((counts[level] / base) * 100) : 0,
+    }));
+    return { levels, base, assigned };
+  }
+
+  /**
    * Validate draft against course metadata and spec rules.
    * Returns array of { level: 'error'|'warn', code, msg, rowIndex? }.
    */
@@ -569,6 +596,29 @@
       });
     }
 
+    // 5b. เกณฑ์ระดับการวัด Bloom (คิดจากจำนวนข้อทั้งฉบับ)
+    const bloomRules = configMod && configMod.BLOOM_RULES;
+    if (bloomRules && summary.totalItems > 0) {
+      const bs = calcBloomSummary(draft);
+      const remember = bs.levels[0];
+      if (remember.pct > bloomRules.rememberMaxPct + 1e-6) {
+        const maxItems = Math.floor((bloomRules.rememberMaxPct / 100) * bs.base);
+        issues.push({
+          level: 'error',
+          code: 'BLOOM_REMEMBER_MAX',
+          msg: `ระดับความจำ ${remember.count} ข้อ (ร้อยละ ${formatNumber(remember.pct)}) เกินร้อยละ ${bloomRules.rememberMaxPct} ของข้อสอบทั้งฉบับ — ฉบับนี้ ${bs.base} ข้อ ความจำได้ไม่เกิน ${maxItems} ข้อ`,
+        });
+      }
+      const missingLv = bloomRules.requiredLevels.filter(lv => bs.levels[lv - 1].count === 0);
+      if (missingLv.length > 0) {
+        issues.push({
+          level: 'error',
+          code: 'BLOOM_LEVEL_MISSING',
+          msg: `ต้องมีข้อสอบอย่างน้อย 3 ระดับ (ความจำ / ความเข้าใจ / ประยุกต์ใช้) — ยังไม่มีระดับ: ${missingLv.map(lv => bs.levels[lv - 1].name).join(', ')}`,
+        });
+      }
+    }
+
     // 6. Unused unit-bound indicators in exam range
     if (course) {
       const units = unitsInRange(course, draft.exam_type);
@@ -619,6 +669,7 @@
     suggestRatioPresets,
     calcRowMetrics,
     calcDraftSummary,
+    calcBloomSummary,
     validate,
   };
 });

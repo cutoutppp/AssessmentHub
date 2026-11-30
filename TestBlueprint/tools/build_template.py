@@ -304,6 +304,34 @@ def build():
         lambda m: m.group(1) + sig_inner + m.group(2), post_tbl, flags=re.S)
     assert n_sig >= 1, "signature text box not found"
     print("Rebuilt signature box:", n_sig)
+    # จัดลำดับหลังตาราง (ผู้ใช้สั่ง 30 พ.ย. 2569):
+    # ตาราง -> สรุประดับ Bloom ({{bloom_summary}}) -> ครูลงชื่อ -> ผลการประเมินแบบทดสอบ -> กรอบลงนาม -> หมายเหตุ
+    def take_para(pid):
+        nonlocal post_tbl
+        m = re.search(rf'<w:p w14:paraId="{pid}"(?:(?!<w:p[ >]).)*?</w:p>', post_tbl, flags=re.S)
+        assert m, f"paragraph {pid} not found"
+        post_tbl = post_tbl[:m.start()] + post_tbl[m.end():]
+        return m.group(0)
+
+    sign_p = take_para("74BE9BBC")      # ลงชื่อ ... ผู้ออกข้อสอบ
+    paren_p = take_para("6FB41C46")     # (   ชื่อครู   )
+    # ".2.1 แบบทดสอบแบบปรนัย จำนวนข้อ คะแนน" หลงมาจากต้นฉบับ — ลบเฉพาะข้อความ คงย่อหน้าไว้เป็นที่ว่างใต้กรอบลงนาม (กรอบเป็น text box ลอย)
+    stray = take_para("22C6E4AB")
+    stray = re.sub(r'<w:r\b(?:(?!</w:r>).)*?<w:t[^>]*>[^<]*</w:t></w:r>', '', stray, flags=re.S)
+    anchor_end = post_tbl.find('</w:p>', post_tbl.find('<w:p w14:paraId="607438BB"')) + len('</w:p>')
+    post_tbl = post_tbl[:anchor_end] + stray + post_tbl[anchor_end:]
+    # หัวข้อ "หมายเหตุ" + เนื้อหา ให้อยู่หน้าเดียวกัน
+    for pid in ("78D80F3F", "2C5D5DB5", "4DB413CB"):
+        # ตามลำดับ schema: pStyle ต้องมาก่อน keepNext
+        post_tbl = re.sub(rf'(<w:p w14:paraId="{pid}"[^>]*><w:pPr>(?:<w:pStyle [^>]*/>)?)', r'\1<w:keepNext/>', post_tbl)
+    bloom_p = (
+        '<w:p><w:pPr><w:spacing w:before="120" w:after="0"/></w:pPr>'
+        '<w:r><w:rPr><w:rFonts w:ascii="TH SarabunPSK" w:hAnsi="TH SarabunPSK" w:cs="TH SarabunPSK"/>'
+        '<w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr><w:t>{{bloom_summary}}</w:t></w:r></w:p>'
+    )
+    eval_start = post_tbl.find('<w:p w14:paraId="5FFA38C8"')
+    assert eval_start >= 0, "ผลการประเมินแบบทดสอบ paragraph not found"
+    post_tbl = post_tbl[:eval_start] + bloom_p + sign_p + paren_p + post_tbl[eval_start:]
     new_doc_xml = f"{head}{new_pre_tbl}{new_tbl}{post_tbl}"
 
     with zipfile.ZipFile(OUT_DOCX, "w", zipfile.ZIP_DEFLATED) as zout:

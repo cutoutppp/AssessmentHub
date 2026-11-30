@@ -12,7 +12,11 @@
   },
   "subjective": {
     "count": 3,
-    "points": [1.5, 1.5, 1.5]
+    "points": [
+      1.5,
+      1.5,
+      1.5
+    ]
   },
   "standard_text": "ผลการเรียนรู้รายวิชา ภูมิศาสตร์ประเทศไทย",
   "indicator_text": "",
@@ -22,8 +26,17 @@
       "unit_name": "ภูมิศาสตร์ประเทศไทย",
       "indicator": "1. อธิบายลักษณะทางกายภาพ ที่ตั้ง รูปร่าง และอาณาเขตของประเทศไทยได้",
       "indicator_custom": false,
+      "bloom": 1,
+      "obj_items": "1-4",
+      "subj_items": ""
+    },
+    {
+      "unit_no": "1",
+      "unit_name": "ภูมิศาสตร์ประเทศไทย",
+      "indicator": "1. อธิบายลักษณะทางกายภาพ ที่ตั้ง รูปร่าง และอาณาเขตของประเทศไทยได้",
+      "indicator_custom": false,
       "bloom": 2,
-      "obj_items": "1-7",
+      "obj_items": "5-7",
       "subj_items": "22"
     },
     {
