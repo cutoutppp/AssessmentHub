@@ -21,6 +21,12 @@
     6: 'ความคิดสร้างสรรค์',
   });
 
+  // เกณฑ์ระดับการวัด (ผู้ใช้กำหนด 30 พ.ย. 2569) — คิดจากจำนวนข้อทั้งฉบับ
+  const BLOOM_RULES = Object.freeze({
+    rememberMaxPct: 30,          // ระดับ 1 ความจำ ไม่เกินร้อยละ 30 (เป้าหมาย 25–30)
+    requiredLevels: [1, 2, 3],   // อย่างน้อยต้องมี จำ / เข้าใจ / ประยุกต์ใช้
+  });
+
   /** Format Bloom level number (1-6) as "ระดับ n: ชื่อระดับ". */
   function formatBloom(level) {
     const n = Number(level);
@@ -34,6 +40,7 @@
     DEFAULT_TERM,
     DEFAULT_YEAR,
     BLOOM_LEVELS,
+    BLOOM_RULES,
     formatBloom,
   };
 });

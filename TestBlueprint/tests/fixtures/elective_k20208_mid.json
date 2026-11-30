@@ -12,7 +12,11 @@
   },
   "subjective": {
     "count": 3,
-    "points": [1, 1.5, 2]
+    "points": [
+      1,
+      1.5,
+      2
+    ]
   },
   "standard_text": "ผลการเรียนรู้ ข้อ 1–4",
   "indicator_text": "",
@@ -22,8 +26,17 @@
       "unit_name": "เศษส่วนและ การเปรียบเทียบเศษส่วน",
       "indicator": "1. เปรียบเทียบทศนิยมและเศษส่วนได้",
       "indicator_custom": false,
+      "bloom": 1,
+      "obj_items": "1-4",
+      "subj_items": ""
+    },
+    {
+      "unit_no": "1",
+      "unit_name": "เศษส่วนและ การเปรียบเทียบเศษส่วน",
+      "indicator": "1. เปรียบเทียบทศนิยมและเศษส่วนได้",
+      "indicator_custom": false,
       "bloom": 2,
-      "obj_items": "1-6",
+      "obj_items": "5-6",
       "subj_items": ""
     },
     {
