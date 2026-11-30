@@ -331,7 +331,10 @@ def build():
     )
     eval_start = post_tbl.find('<w:p w14:paraId="5FFA38C8"')
     assert eval_start >= 0, "ผลการประเมินแบบทดสอบ paragraph not found"
-    post_tbl = post_tbl[:eval_start] + bloom_p + sign_p + paren_p + post_tbl[eval_start:]
+    # สรุป Bloom อยู่ในหัวข้อ "ผลการประเมินแบบทดสอบ" (ต่อจากหัวข้อทันที) — ผู้ใช้สั่ง 30 พ.ย. 2569
+    eval_head_end = post_tbl.find('</w:p>', eval_start) + len('</w:p>')
+    post_tbl = (post_tbl[:eval_start] + sign_p + paren_p
+                + post_tbl[eval_start:eval_head_end] + bloom_p + post_tbl[eval_head_end:])
     new_doc_xml = f"{head}{new_pre_tbl}{new_tbl}{post_tbl}"
 
     with zipfile.ZipFile(OUT_DOCX, "w", zipfile.ZIP_DEFLATED) as zout:
