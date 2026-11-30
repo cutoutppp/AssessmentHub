@@ -276,6 +276,34 @@ def build():
     post_tbl = re.sub(r'<w:p w14:paraId="3DB0F588"[^>]*>.*?</w:p>', '', post_tbl, flags=re.S)
     # Remove trailing empty whitespace-only paragraph before <w:sectPr to avoid blank trailing page
     post_tbl = re.sub(r'<w:p w14:paraId="57925384".*?</w:p>(?=<w:sectPr)', '', post_tbl, flags=re.S)
+    # กรอบลงนาม (ผู้ใช้สั่ง 30 พ.ย. 2569): ตัด "หัวหน้างานวัดผลและประเมินผลกลุ่มสาระฯ" ออก แล้วจัด 5 ช่องที่เหลือใหม่
+    # ให้ไม่มีที่ว่าง + แก้ "วิขาการ" -> "วิชาการ"
+    # กล่องลงนามมี 2 ชุด (mc:Choice + mc:Fallback) จึงแทนเนื้อหา txbxContent ทุกชุดที่มี "ผู้ตรวจ"
+    SIG_RPR = ('<w:rPr><w:rFonts w:ascii="TH SarabunPSK" w:hAnsi="TH SarabunPSK" w:cs="TH SarabunPSK"/>'
+               '<w:sz w:val="28"/><w:szCs w:val="28"/><w:cs/></w:rPr>')
+    SIG_PPR = ('<w:pPr><w:tabs><w:tab w:val="left" w:pos="5245"/></w:tabs>'
+               '<w:spacing w:after="160"/>' + SIG_RPR + '</w:pPr>')
+    DOTS = "………………………………………"
+
+    def sig_run(text):
+        return f'<w:r>{SIG_RPR}<w:t xml:space="preserve">{text}</w:t></w:r>'
+
+    def sig_para(left, right=None):
+        inner = sig_run(f"ลงชื่อ{DOTS}{left}")
+        if right:
+            inner += f'<w:r>{SIG_RPR}<w:tab/></w:r>' + sig_run(f"ลงชื่อ{DOTS}{right}")
+        return f"<w:p>{SIG_PPR}{inner}</w:p>"
+
+    sig_inner = (
+        sig_para("ผู้ตรวจ/ ทาน", "หัวหน้ากลุ่มสาระฯ")
+        + sig_para("หัวหน้างานวัดผลและประเมินผลฯ", "หัวหน้ากลุ่มบริหารวิชาการ")
+        + sig_para("รองผู้อำนวยการกลุ่มบริหารวิชาการ")
+    )
+    post_tbl, n_sig = re.subn(
+        r'(<w:txbxContent>)(?:(?!</w:txbxContent>).)*?ผู้ตรวจ.*?(</w:txbxContent>)',
+        lambda m: m.group(1) + sig_inner + m.group(2), post_tbl, flags=re.S)
+    assert n_sig >= 1, "signature text box not found"
+    print("Rebuilt signature box:", n_sig)
     new_doc_xml = f"{head}{new_pre_tbl}{new_tbl}{post_tbl}"
 
     with zipfile.ZipFile(OUT_DOCX, "w", zipfile.ZIP_DEFLATED) as zout:
