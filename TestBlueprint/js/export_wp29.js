@@ -35,7 +35,7 @@
     const cell = (lv) => run(`${lv.level}) ${lv.name} ${lv.count} ข้อ (${formatNumber(lv.pct)}%)`, false);
     const L = bs.levels;
     return (
-      para(run(`สรุประดับการวัดตามทฤษฎีของบลูม (จากข้อสอบทั้งฉบับ ${bs.base} ข้อ)`, true), 120) +
+      para(run(`ระดับการวัดตามทฤษฎีของบลูม (จากข้อสอบทั้งฉบับ ${bs.base} ข้อ)`, false), 0) +
       para(cell(L[0]) + tab + cell(L[1]) + tab + cell(L[2]), 0) +
       para(cell(L[3]) + tab + cell(L[4]) + tab + cell(L[5]), 0)
     );
