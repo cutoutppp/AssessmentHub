@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>นำเข้าข้อมูลจัดสอบ — งานวัดผล โรงเรียนพัฒนานิคม</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="../assessment-plan/data/teacher_directory.js"></script>
+<script src="exam-core.js"></script>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+          --ok:#059669; --warn:#b45309; --err:#dc2626; --accent:#4f46e5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Sarabun,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#1e1b4b; color:#fff; padding:14px 20px; }
+  header h1 { margin:0; font-size:20px; } header p { margin:2px 0 0; color:#c7d2fe; font-size:14px; }
+  main { max-width:1200px; margin:0 auto; padding:16px; display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+  .muted, .card p { overflow-wrap:anywhere; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .card h2 { margin:0 0 10px; font-size:17px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  button, label.btn { font:inherit; border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 14px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  input[type=text] { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:8px; width:90px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .stat { border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .stat b { display:block; font-size:26px; } .stat span { color:var(--muted); font-size:13px; }
+  .stat.err b { color:var(--err); } .stat.warn b { color:var(--warn); } .stat.ok b { color:var(--ok); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; vertical-align:top; }
+  th { background:#f1f5f9; position:sticky; top:0; }
+  .scroll { max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  .tag { display:inline-block; border-radius:6px; padding:1px 6px; font-size:12px; font-weight:600; }
+  .tag.err { background:#fee2e2; color:var(--err); } .tag.warn { background:#fef3c7; color:var(--warn); }
+  code { font-size:12px; background:#f1f5f9; padding:1px 4px; border-radius:4px; }
+  .muted { color:var(--muted); font-size:13px; }
+  #filter { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+  #filter button.on { background:#eef2ff; border-color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>นำเข้าข้อมูลจัดสอบ (ข้อมูลกลาง)</h1>
+  <p>งานวัดผล · ใช้ครั้งเดียวต่อภาค · ระบบใบปะหน้า / ติดตามซอง / จอกองกลาง อ่านข้อมูลชุดนี้</p>
+</header>
+<main>
+  <section class="card">
+    <h2>1. เลือกข้อมูล</h2>
+    <div class="row">
+      <span>ภาค (ปี 2 หลัก + ภาค):</span><input type="text" id="term" value="692">
+      <label class="btn">📄 เลือกไฟล์ Excel / CSV ตาม template<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label>
+      <button id="loadSample">ใช้ข้อมูลตัวอย่าง ภาค 1/2569</button>
+      <button id="dlTemplate">⬇ ดาวน์โหลด template</button>
+    </div>
+    <p class="muted">Template: 1 แถว = ห้องสอบ × คาบ × วิชา · คอลัมน์ <code>date</code> (YYYY-MM-DD) <code>start</code> <code>end</code> <code>room</code> <code>class_name</code> <code>subj_code</code> <code>subj_name</code> <code>teachers</code> <code>proctors</code> (ชื่อหรือรหัสครู คั่นด้วย ; )</p>
+    <p class="muted" id="source"></p>
+  </section>
+
+  <section class="card" id="resultCard" hidden>
+    <h2>2. ผลตรวจ</h2>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="card" id="issueCard" hidden>
+    <h2>3. ปัญหาที่ต้องแก้ก่อนใช้งาน</h2>
+    <div id="filter"></div>
+    <div class="scroll"><table><thead><tr><th>ระดับ</th><th>ประเภท</th><th>รายละเอียด</th></tr></thead><tbody id="issues"></tbody></table></div>
+  </section>
+
+  <section class="card" id="previewCard" hidden>
+    <h2>4. ตัวอย่างซองที่จะสร้าง</h2>
+    <div class="scroll"><table><thead><tr><th>รหัสซอง (QR)</th><th>วัน/เวลา</th><th>ห้อง</th><th>ชั้น</th><th>วิชา</th><th>ครูผู้สอน</th><th>กรรมการ</th></tr></thead><tbody id="packets"></tbody></table></div>
+    <div class="row" style="margin-top:10px">
+      <button id="dlJson">⬇ ดาวน์โหลดข้อมูลกลาง (JSON)</button>
+      <button id="upload" class="primary" disabled>☁ ส่งขึ้นฐานข้อมูล</button>
+      <span class="muted" id="uploadNote">ส่งขึ้นฐานข้อมูลได้เมื่อไม่มีปัญหาระดับ "ต้องแก้" และล็อกอิน AssessmentHub ในฐานะแอดมิน</span>
+    </div>
+  </section>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let result = null, issueFilter = 'all';
+
+  function show(rows, sourceLabel) {
+    $('source').textContent = sourceLabel;
+    result = ExamCore.build(rows, $('term').value.trim(), window.TEACHER_CODE_MAP || {});
+    const s = result.summary;
+    $('stats').innerHTML = [
+      ['ok', s.rows, 'แถวที่อ่านได้'], ['ok', s.packets, 'ซองรายห้อง'], ['ok', s.bundles, 'มัดรายวิชา'],
+      ['ok', s.rooms, 'ห้องสอบ'], [s.errors ? 'err' : 'ok', s.errors, 'ต้องแก้'], [s.warnings ? 'warn' : 'ok', s.warnings, 'ควรตรวจ'],
+    ].map(([c, n, l]) => `<div class="stat ${c}"><b>${n}</b><span>${l}</span></div>`).join('');
+    const kinds = [...new Set(result.issues.map(i => i.kind))];
+    $('filter').innerHTML = ['all', ...kinds].map(k =>
+      `<button data-k="${esc(k)}" class="${k === issueFilter ? 'on' : ''}">${k === 'all' ? 'ทั้งหมด' : esc(k)} (${k === 'all' ? result.issues.length : result.issues.filter(i => i.kind === k).length})</button>`).join('');
+    renderIssues();
+    $('packets').innerHTML = result.packets.slice(0, 300).map(p => `<tr>
+      <td><code>${esc(p.id)}</code></td><td>${esc(p.date)} ${esc(p.start)}–${esc(p.end)}</td>
+      <td>${esc(p.room_label)}</td><td>${esc(p.class_name)}</td><td>${esc(p.subj_code)} ${esc(p.subj_name)}</td>
+      <td>${esc(p.teacher_names.join(', '))}</td><td>${esc(p.proctor_names.join(', '))}</td></tr>`).join('')
+      + (result.packets.length > 300 ? `<tr><td colspan="7" class="muted">… และอีก ${result.packets.length - 300} ซอง</td></tr>` : '');
+    ['resultCard', 'issueCard', 'previewCard'].forEach(id => $(id).hidden = false);
+    $('issueCard').hidden = result.issues.length === 0;
+    $('upload').disabled = s.errors > 0;
+  }
+
+  function renderIssues() {
+    const list = result.issues.filter(i => issueFilter === 'all' || i.kind === issueFilter);
+    $('issues').innerHTML = list.map(i => `<tr><td><span class="tag ${i.level}">${i.level === 'err' ? 'ต้องแก้' : 'ควรตรวจ'}</span></td>
+      <td>${esc(i.kind)}</td><td>${esc(i.msg)}</td></tr>`).join('');
+  }
+  $('filter').addEventListener('click', e => {
+    const k = e.target.dataset.k; if (!k) return;
+    issueFilter = k;
+    $('filter').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+    renderIssues();
+  });
+
+  $('file').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const wb = XLSX.read(await f.arrayBuffer(), { cellDates: true });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: false, dateNF: 'yyyy-mm-dd' });
+    issueFilter = 'all'; show(rows, `ไฟล์: ${f.name} (ชีต ${wb.SheetNames[0]})`);
+  });
+
+  $('loadSample').addEventListener('click', async () => {
+    const html = await (await fetch('record.html')).text();
+    const m = html.match(/const examDb = (\[[\s\S]*?\]);/);
+    if (!m) return alert('ไม่พบข้อมูลตัวอย่างใน record.html');
+    $('term').value = '691'; issueFilter = 'all';
+    show(ExamCore.fromLegacyExamDb(JSON.parse(m[1])), 'ข้อมูลตัวอย่าง: examDb ภาค 1/2569 จาก record.html');
+  });
+
+  $('dlTemplate').addEventListener('click', () => {
+    const ws = XLSX.utils.json_to_sheet(result ? ExamCore.toTemplateRows(result.packets) : [
+      { date: '2569-12-21', start: '08:30', end: '09:30', room: '3208', class_name: 'ม.1/1', subj_code: 'ว21102', subj_name: 'วิทยาศาสตร์ 2', teachers: '', proctors: '' }]);
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'ตารางสอบ');
+    XLSX.writeFile(wb, `template_ตารางสอบ_${$('term').value}.xlsx`);
+  });
+
+  $('dlJson').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(ExamCore.toSessionDoc(result), null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `exam_session_${result.term}.json`; a.click();
+  });
+
+  $('upload').addEventListener('click', async () => {
+    $('uploadNote').textContent = 'กำลังส่ง…';
+    try { const n = await ExamCore.upload(result); $('uploadNote').textContent = `ส่งขึ้นฐานข้อมูลแล้ว ${n} รายการ`; }
+    catch (err) { $('uploadNote').textContent = 'ส่งไม่สำเร็จ: ' + err.message; }
+  });
+})();
+</script>
+</body>
+</html>

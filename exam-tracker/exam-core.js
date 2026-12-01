@@ -1,0 +1,235 @@
+/* ExamCore — ตรรกะข้อมูลกลางระบบจัดสอบ (SPEC_EXAM_R1)
+ * ใช้ได้ทั้งในเบราว์เซอร์ (window.ExamCore) และ Node (require) เพื่อเทสต์
+ */
+(function (root) {
+  'use strict';
+
+  // ตัวอักษรนำหน้ารหัสวิชา → ASCII (เครื่องสแกนแบบคีย์บอร์ดอ่านไทยไม่ได้)
+  const SUBJ_PREFIX = { 'ท': 'TH', 'ค': 'MA', 'ว': 'SC', 'ส': 'SO', 'พ': 'PE', 'ศ': 'AR', 'ง': 'OC',
+    'อ': 'EN', 'จ': 'CN', 'ญ': 'JP', 'ก': 'KR', 'ฝ': 'FR', 'ร': 'RU', 'I': 'IS' };
+  // ห้องพิเศษที่ไม่ใช่รหัส 4 หลัก
+  const SPECIAL_ROOMS = { 'ชค': { code: 'CK', building: 'ชค' }, 'ฝ': { code: 'FW', building: 'ฝ' } };
+  const KNOWN_BUILDINGS = ['1', '2', '3', '4'];
+  const STATES = ['PENDING', 'SUBMITTED', 'DISPATCHED', 'ARRIVED_ROOM', 'RETURNED_CENTER',
+    'VERIFIED_CENTER', 'STORED_CABINET', 'DELIVERED_TEACHER'];
+  const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม',
+    'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+  const norm = s => String(s ?? '').replace(/[ \s]+/g, ' ').trim();
+  const nameKey = s => norm(s).replace(/[\s​-‍﻿.]/g, '');
+  const thaiDigits = s => String(s ?? '').replace(/[๐-๙]/g, d => '๐๑๒๓๔๕๖๗๘๙'.indexOf(d));
+
+  function subjAscii(code) {
+    const c = norm(code).replace(/\s/g, '');
+    if (!c) return '';
+    const p = SUBJ_PREFIX[c[0]];
+    return (p || 'X' + c.charCodeAt(0).toString(16).toUpperCase()) + c.slice(1).replace(/[^A-Za-z0-9]/g, '');
+  }
+
+  // คืน {ok, code(ASCII ใช้ใน ID), label(แสดงผล), building, floor}
+  function parseRoom(raw) {
+    const r = thaiDigits(norm(raw)).replace(/\s/g, '');
+    let m = r.match(/^(\d)(\d)(\d{2})$/);
+    if (m) return { ok: KNOWN_BUILDINGS.includes(m[1]), code: r, label: r, building: m[1], floor: m[2] };
+    m = r.match(/^(\d)(\d)(\d{2})[–\-+\/,](\d{1,2})$/);          // ห้องรวม 2103–4
+    if (m) return { ok: KNOWN_BUILDINGS.includes(m[1]), code: `${m[1]}${m[2]}${m[3]}_${m[4]}`, label: r.replace(/[\-+\/,]/, '–'), building: m[1], floor: m[2] };
+    m = r.match(/^(ชค|ฝ)\.?(\d+)$/);
+    if (m) { const sp = SPECIAL_ROOMS[m[1]]; return { ok: true, code: sp.code + m[2], label: `${m[1]}.${m[2]}`, building: sp.building, floor: '1' }; }
+    return { ok: false, code: '', label: r, building: '', floor: '' };
+  }
+
+  function toMin(t) {
+    const m = thaiDigits(norm(t)).match(/^(\d{1,2})[.:](\d{2})/);
+    return m ? (+m[1]) * 60 + (+m[2]) : NaN;
+  }
+  const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+  // รับ 'YYYY-MM-DD' (พ.ศ. หรือ ค.ศ.) หรือ Date → 'YYYY-MM-DD' ค.ศ.
+  function normDate(v) {
+    if (v instanceof Date && !isNaN(v)) return v.toISOString().slice(0, 10);
+    const m = thaiDigits(norm(v)).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (!m) return '';
+    let y = +m[1]; if (y > 2400) y -= 543;
+    return `${y}-${String(+m[2]).padStart(2, '0')}-${String(+m[3]).padStart(2, '0')}`;
+  }
+
+  function splitPeople(v) {
+    return norm(v).split(/[;\n]|,(?!\d)/).map(norm).filter(Boolean);
+  }
+
+  // แปลง examDb เดิม (1/2569) → แถวตาม template
+  function fromLegacyExamDb(db) {
+    return db.map(x => {
+      const mi = THAI_MONTHS.indexOf(norm(x.date_m)) + 1;
+      return {
+        date: `${x.date_y}-${String(mi).padStart(2, '0')}-${String(x.date_d).padStart(2, '0')}`,
+        start: x.start_time, end: x.end_time, room: x.room, class_name: x.class_name,
+        subj_code: x.subj_code, subj_name: x.subj_name, teachers: x.teacher_name,
+        proctors: [x.proctor1, x.proctor2].filter(Boolean).join('; '),
+      };
+    });
+  }
+
+  function build(rows, term, directory) {
+    const issues = [];
+    const add = (level, kind, msg) => issues.push({ level, kind, msg });
+    const byName = {}, byCode = {};
+    Object.values(directory || {}).forEach(t => { byName[nameKey(t.name)] = t; byCode[String(t.code)] = t; });
+
+    function resolvePerson(v, ctx) {
+      const k = norm(v);
+      if (byCode[k]) return { code: byCode[k].code, name: byCode[k].name };
+      const t = byName[nameKey(k)];
+      if (t) return { code: t.code, name: t.name };
+      add('warn', 'ไม่พบชื่อครูในทะเบียน', `"${k}" (${ctx}) — จะเก็บเป็นชื่อแทนรหัส`);
+      return { code: 'N:' + nameKey(k), name: k };
+    }
+
+    const packets = [];
+    const seenId = new Set();
+    rows.forEach((r, i) => {
+      const line = `แถว ${i + 2}`;
+      const date = normDate(r.date), s = toMin(r.start), e = toMin(r.end);
+      const room = parseRoom(r.room);
+      const subj = norm(r.subj_code).replace(/\s/g, '');
+      if (!date) return add('err', 'วันที่ไม่ถูกต้อง', `${line}: "${r.date}"`);
+      if (isNaN(s) || isNaN(e) || e <= s) return add('err', 'เวลาไม่ถูกต้อง', `${line}: "${r.start}"–"${r.end}"`);
+      if (!subj) return add('err', 'ไม่มีรหัสวิชา', line);
+      if (!room.ok) add('err', 'รหัสห้องไม่ถูกต้อง', `${line}: ห้อง "${room.label || '(ว่าง)'}" ${subj} ${norm(r.class_name)} — ต้องเป็นรหัส 4 หลักในอาคาร 1–4 หรือห้องพิเศษ (ชค./ฝ.)`);
+      const ctx = `${subj} ${norm(r.class_name)} ห้อง ${room.label}`;
+      const teachers = splitPeople(r.teachers).map(p => resolvePerson(p, ctx));
+      const proctors = splitPeople(r.proctors).map(p => resolvePerson(p, ctx));
+      if (!proctors.length) add('err', 'ไม่มีกรรมการคุมสอบ', `${line}: ${ctx}`);
+      packets.push({
+        row: i + 2, date, start: hhmm(s), end: hhmm(e), start_min: s, end_min: e,
+        room: room.code, room_label: room.label, building: room.building, floor: room.floor,
+        class_name: norm(r.class_name), subj_code: subj, subj_ascii: subjAscii(subj), subj_name: norm(r.subj_name),
+        teacher_codes: teachers.map(t => t.code), teacher_names: teachers.map(t => t.name),
+        proctor_codes: proctors.map(t => t.code), proctor_names: proctors.map(t => t.name),
+      });
+    });
+
+    // คาบ: A, B, C… ตามลำดับเวลาเริ่มในแต่ละวัน
+    const slotsByDate = {};
+    packets.forEach(p => (slotsByDate[p.date] ||= new Set()).add(p.start_min));
+    const slotLetter = {};
+    Object.entries(slotsByDate).forEach(([d, set]) =>
+      [...set].sort((a, b) => a - b).forEach((m, i) => slotLetter[d + '|' + m] = String.fromCharCode(65 + i)));
+
+    packets.forEach(p => {
+      p.slot = slotLetter[p.date + '|' + p.start_min];
+      p.bundle_id = `B${term}-${p.subj_ascii}`;
+      p.id = `P${term}-${p.date.slice(8)}${p.slot}-${p.room || 'XXXX'}-${p.subj_ascii}`;
+      if (seenId.has(p.id)) add('warn', 'ซองซ้ำ', `${p.id} (แถว ${p.row}) — ห้อง/คาบ/วิชาเดียวกันมากกว่า 1 แถว (เช่น หลายห้องเรียนสอบรวม) จะรวมเป็นซองเดียว`);
+      seenId.add(p.id);
+      p.state = 'PENDING';
+    });
+    const overlap = (a, b) => a.date === b.date && a.start_min < b.end_min && b.start_min < a.end_min;
+
+    // ตรวจชน: กรรมการคุมสองห้องเวลาเดียวกัน
+    const byProctor = {};
+    packets.forEach(p => p.proctor_codes.forEach((c, i) => (byProctor[c] ||= []).push({ p, name: p.proctor_names[i] })));
+    Object.values(byProctor).forEach(list => {
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        const a = list[i].p, b = list[j].p;
+        if (a.room !== b.room && overlap(a, b))
+          add('err', 'กรรมการชนเวลา', `${list[i].name}: ${a.date} ${a.start}–${a.end} ห้อง ${a.room_label} ชนกับ ห้อง ${b.room_label} ${b.start}–${b.end}`);
+      }
+    });
+    // ห้องเดียวกันเวลาซ้อน แต่วิชาต่างกัน
+    const byRoom = {};
+    packets.forEach(p => p.room && (byRoom[p.room] ||= []).push(p));
+    Object.values(byRoom).forEach(list => {
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        const a = list[i], b = list[j];
+        if (overlap(a, b) && (a.start_min !== b.start_min || a.end_min !== b.end_min))
+          add('warn', 'ห้องเวลาซ้อน', `ห้อง ${a.room_label} ${a.date}: ${a.subj_code} ${a.start}–${a.end} กับ ${b.subj_code} ${b.start}–${b.end}`);
+      }
+    });
+    // กรรมการคุมวิชาที่ตนสอน
+    packets.forEach(p => p.proctor_codes.forEach((c, i) => {
+      if (p.teacher_codes.includes(c)) add('warn', 'คุมวิชาที่ตนสอน', `${p.proctor_names[i]} คุม ${p.subj_code} ห้อง ${p.room_label} ${p.date} ${p.start}`);
+    }));
+
+    // รวมซองซ้ำ + สร้างมัดรายวิชา
+    const merged = {};
+    packets.forEach(p => {
+      const m = merged[p.id];
+      if (!m) return merged[p.id] = { ...p, class_names: [p.class_name] };
+      m.class_names.push(p.class_name);
+      m.teacher_codes = [...new Set([...m.teacher_codes, ...p.teacher_codes])];
+      m.teacher_names = [...new Set([...m.teacher_names, ...p.teacher_names])];
+      m.proctor_codes = [...new Set([...m.proctor_codes, ...p.proctor_codes])];
+      m.proctor_names = [...new Set([...m.proctor_names, ...p.proctor_names])];
+    });
+    const finalPackets = Object.values(merged).map(p => ({ ...p, class_name: p.class_names.join(', ') }))
+      .sort((a, b) => (a.date + a.start + a.room).localeCompare(b.date + b.start + b.room));
+    const bundles = {};
+    finalPackets.forEach(p => {
+      const b = bundles[p.bundle_id] ||= { id: p.bundle_id, subj_code: p.subj_code, subj_name: p.subj_name,
+        teacher_codes: [], teacher_names: [], packet_count: 0, state: 'PENDING' };
+      b.packet_count++;
+      p.teacher_codes.forEach((c, i) => { if (!b.teacher_codes.includes(c)) { b.teacher_codes.push(c); b.teacher_names.push(p.teacher_names[i]); } });
+    });
+
+    const errors = issues.filter(i => i.level === 'err').length;
+    return {
+      term, issues, packets: finalPackets, bundles: Object.values(bundles),
+      summary: { rows: rows.length, packets: finalPackets.length, bundles: Object.keys(bundles).length,
+        rooms: new Set(finalPackets.map(p => p.room).filter(Boolean)).size, errors, warnings: issues.length - errors },
+    };
+  }
+
+  function toTemplateRows(packets) {
+    return packets.map(p => ({ date: p.date, start: p.start, end: p.end, room: p.room_label, class_name: p.class_name,
+      subj_code: p.subj_code, subj_name: p.subj_name, teachers: p.teacher_names.join('; '), proctors: p.proctor_names.join('; ') }));
+  }
+
+  function toSessionDoc(res) {
+    const strip = ({ row, start_min, end_min, class_names, subj_ascii, ...rest }) => rest;
+    return { term: res.term, generated_at: new Date().toISOString(), states: STATES,
+      dates: [...new Set(res.packets.map(p => p.date))], bundles: res.bundles, packets: res.packets.map(strip) };
+  }
+
+  // เปิดจาก localhost → ใช้ Firebase Emulator + Backend ในเครื่อง (ไม่แตะข้อมูลจริง)
+  const LOCAL = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const BACKEND = LOCAL ? 'http://127.0.0.1:8000' : 'https://teacherhub-backend-324760995892.asia-southeast1.run.app';
+  const FB_CONFIG = LOCAL
+    ? { apiKey: 'demo-key', projectId: 'demo-ptnk-exam' }
+    : { apiKey: 'AIzaSyCGjC6w1a795yZ858-V3q9-wD2_8zH1770', authDomain: 'tradesimschool.firebaseapp.com', projectId: 'tradesimschool' };
+
+  // ส่งขึ้น Firestore: ต้องมี sgs_token (ล็อกอิน AssessmentHub) และ Backend ออก custom token ให้
+  async function upload(res) {
+    const sgs = root.localStorage && localStorage.getItem('sgs_token');
+    if (!sgs) throw new Error('ยังไม่ได้ล็อกอิน AssessmentHub');
+    const tr = await fetch(BACKEND + '/api/exam/firebase-token', { method: 'POST', headers: { Authorization: 'Bearer ' + sgs } });
+    if (!tr.ok) throw new Error('ขอสิทธิ์ไม่สำเร็จ (' + tr.status + ')');
+    const tok = await tr.json();
+    if (tok.exam_role !== 'admin') throw new Error('ต้องเป็นแอดมินงานวัดผล');
+    const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js');
+    const { getAuth, signInWithCustomToken, connectAuthEmulator } = await import('https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js');
+    const fs = await import('https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js');
+    let app = getApps().find(a => a.name === 'exam');
+    const fresh = !app;
+    if (fresh) app = initializeApp(FB_CONFIG, 'exam');
+    const auth = getAuth(app), db = fs.getFirestore(app);
+    if (fresh && LOCAL) {
+      connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      fs.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+    }
+    await signInWithCustomToken(auth, tok.firebase_token);
+    const doc = toSessionDoc(res);
+    const writes = [[['exam_sessions', res.term], { term: res.term, dates: doc.dates, states: STATES, imported_at: fs.serverTimestamp(), imported_by: tok.teaccode }]];
+    doc.bundles.forEach(b => writes.push([['exam_sessions', res.term, 'bundles', b.id], b]));
+    doc.packets.forEach(p => writes.push([['exam_sessions', res.term, 'packets', p.id], p]));
+    for (let i = 0; i < writes.length; i += 400) {
+      const batch = fs.writeBatch(db);
+      writes.slice(i, i + 400).forEach(([path, data]) => batch.set(fs.doc(db, ...path), data));
+      await batch.commit();
+    }
+    return writes.length;
+  }
+
+  const api = { LOCAL, SUBJ_PREFIX, STATES, subjAscii, parseRoom, normDate, fromLegacyExamDb, build, toTemplateRows, toSessionDoc, upload };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ExamCore = api;
+})(typeof window !== 'undefined' ? window : globalThis);
