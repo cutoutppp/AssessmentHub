@@ -41,50 +41,65 @@ function move(db, code, target, to, evId = 'ev' + Math.random().toString(36).sli
   return b.commit();
 }
 
+const setState = s => env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), `exam_sessions/${T}/packets/${PKT}`), { state: s, updated_by: '000' }));
+
 test('ใครก็อ่านสถานะซองได้ (จอกองกลาง)', async () => {
   await assertSucceeds(getDoc(doc(anon(), `exam_sessions/${T}/packets/${PKT}`)));
 });
 test('คนไม่ล็อกอินเปลี่ยนสถานะไม่ได้', async () => {
-  await assertFails(move(anon(), '', `packets/${PKT}`, 'DISPATCHED'));
+  await setState('PENDING');
+  await assertFails(move(anon(), '', `packets/${PKT}`, 'SUBMITTED'));
 });
-test('กองกลางเดินหน้า 1 ขั้นได้', async () => {
+test('① ครูคนไหนก็ส่งเข้าตู้ได้ (ฝากกันส่ง)', async () => {
+  await setState('PENDING');
+  await assertSucceeds(move(as('999'), '999', `packets/${PKT}`, 'SUBMITTED'));
+});
+test('คนที่ส่งเองยกเลิกได้ / ครูคนอื่นยกเลิกไม่ได้', async () => {
+  await setState('PENDING');
+  await move(as('999'), '999', `packets/${PKT}`, 'SUBMITTED');
+  await assertFails(move(as('888'), '888', `packets/${PKT}`, 'PENDING'));
+  await assertSucceeds(move(as('999'), '999', `packets/${PKT}`, 'PENDING'));
+});
+test('② ครูทั่วไปจ่ายซองไม่ได้ / กองกลางได้', async () => {
+  await setState('SUBMITTED');
+  await assertFails(move(as('601'), '601', `packets/${PKT}`, 'DISPATCHED'));
   await assertSucceeds(move(as('440', 'center'), '440', `packets/${PKT}`, 'DISPATCHED'));
 });
-test('กองกลางข้ามขั้นไม่ได้', async () => {
-  await assertFails(move(as('440', 'center'), '440', `packets/${PKT}`, 'ARRIVED_ROOM'));
+test('ข้ามขั้นไม่ได้ (ยังไม่ส่งเข้าตู้ → จ่ายซอง)', async () => {
+  await setState('PENDING');
+  await assertFails(move(as('440', 'center'), '440', `packets/${PKT}`, 'DISPATCHED'));
 });
-test('เปลี่ยนสถานะโดยไม่เขียน event ไม่ได้', async () => {
-  const db = as('440', 'center');
-  await assertFails(updateDoc(doc(db, `exam_sessions/${T}/packets/${PKT}`),
-    { state: 'DISPATCHED', updated_by: '440', updated_at: serverTimestamp(), last_event_id: 'x1' }));
-});
-test('ปลอมชื่อผู้บันทึกไม่ได้', async () => {
-  await assertFails(move(as('440', 'center'), '999', `packets/${PKT}`, 'DISPATCHED'));
-});
-test('กองกลางแก้ฟิลด์อื่นนอกจากสถานะไม่ได้', async () => {
-  const db = as('440', 'center');
-  await assertFails(updateDoc(doc(db, `exam_sessions/${T}/packets/${PKT}`), { room: '9999' }));
-});
-test('กรรมการของห้องบันทึก "ถึงห้อง" ได้ / กรรมการห้องอื่นไม่ได้', async () => {
-  await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), `exam_sessions/${T}/packets/${PKT}`), { state: 'DISPATCHED' }));
+test('ถึงห้อง (ไม่บังคับ): กรรมการของซองได้ / กรรมการห้องอื่นไม่ได้', async () => {
+  await setState('DISPATCHED');
   await assertFails(move(as('502'), '502', `packets/${PKT}`, 'ARRIVED_ROOM'));
   await assertSucceeds(move(as('501'), '501', `packets/${PKT}`, 'ARRIVED_ROOM'));
 });
-test('กรรมการบันทึกสถานะของกองกลาง (ส่งซอง) ไม่ได้', async () => {
-  await assertFails(move(as('501'), '501', `packets/${PKT}`, 'DISPATCHED'));
+test('③ รับคืนได้ทั้งจาก จ่ายแล้ว และ ถึงห้องแล้ว', async () => {
+  await setState('DISPATCHED');
+  await assertSucceeds(move(as('440', 'center'), '440', `packets/${PKT}`, 'RETURNED_CENTER'));
+  await setState('ARRIVED_ROOM');
+  await assertSucceeds(move(as('440', 'center'), '440', `packets/${PKT}`, 'RETURNED_CENTER'));
 });
-test('ครูผู้สอนรับซองไปตรวจได้เฉพาะวิชาตน', async () => {
-  await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), `exam_sessions/${T}/packets/${PKT}`), { state: 'STORED_CABINET' }));
-  await assertFails(move(as('602'), '602', `packets/${PKT}`, 'DELIVERED_TEACHER'));
-  await assertSucceeds(move(as('601'), '601', `packets/${PKT}`, 'DELIVERED_TEACHER'));
+test('④ ครูรับไปตรวจ บันทึกโดยกองกลาง', async () => {
+  await setState('RETURNED_CENTER');
+  await assertFails(move(as('601'), '601', `packets/${PKT}`, 'DELIVERED_TEACHER'));
+  await assertSucceeds(move(as('440', 'center'), '440', `packets/${PKT}`, 'DELIVERED_TEACHER'));
 });
-test('ครูทั่วไปบันทึกรับมัดรายวิชาไม่ได้ / กองกลางได้', async () => {
-  await assertFails(move(as('601'), '601', `bundles/${BND}`, 'SUBMITTED'));
-  await assertSucceeds(move(as('440', 'center'), '440', `bundles/${BND}`, 'SUBMITTED'));
+test('เปลี่ยนสถานะโดยไม่เขียน event ไม่ได้', async () => {
+  await setState('PENDING');
+  await assertFails(updateDoc(doc(as('999'), `exam_sessions/${T}/packets/${PKT}`),
+    { state: 'SUBMITTED', updated_by: '999', updated_at: serverTimestamp(), last_event_id: 'x1' }));
+});
+test('ปลอมชื่อผู้บันทึกไม่ได้', async () => {
+  await setState('PENDING');
+  await assertFails(move(as('999'), '111', `packets/${PKT}`, 'SUBMITTED'));
+});
+test('แก้ฟิลด์อื่นนอกจากสถานะไม่ได้', async () => {
+  await assertFails(updateDoc(doc(as('440', 'center'), `exam_sessions/${T}/packets/${PKT}`), { room: '9999' }));
 });
 test('event แก้/ลบไม่ได้', async () => {
   const db = as('440', 'center');
-  await move(db, '440', `packets/${PKT}`, 'DISPATCHED', 'evfix');
+  await setState('SUBMITTED'); await move(db, '440', `packets/${PKT}`, 'DISPATCHED', 'evfix');
   await assertFails(updateDoc(doc(db, `exam_sessions/${T}/events/evfix`), { to: 'X' }));
   await assertFails(deleteDoc(doc(db, `exam_sessions/${T}/events/evfix`)));
 });

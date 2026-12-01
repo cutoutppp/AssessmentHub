@@ -10,8 +10,7 @@
   // ห้องพิเศษที่ไม่ใช่รหัส 4 หลัก
   const SPECIAL_ROOMS = { 'ชค': { code: 'CK', building: 'ชค' }, 'ฝ': { code: 'FW', building: 'ฝ' } };
   const KNOWN_BUILDINGS = ['1', '2', '3', '4'];
-  const STATES = ['PENDING', 'SUBMITTED', 'DISPATCHED', 'ARRIVED_ROOM', 'RETURNED_CENTER',
-    'VERIFIED_CENTER', 'STORED_CABINET', 'DELIVERED_TEACHER'];
+  const STATES = ['PENDING', 'SUBMITTED', 'DISPATCHED', 'ARRIVED_ROOM', 'RETURNED_CENTER', 'DELIVERED_TEACHER'];
   const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม',
     'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 
@@ -119,9 +118,8 @@
     packets.forEach(p => {
       p.slot = slotLetter[p.date + '|' + p.start_min];
       p.bundle_id = `B${term}-${p.subj_ascii}`;
-      p.id = `P${term}-${p.date.slice(8)}${p.slot}-${p.room || 'XXXX'}-${p.subj_ascii}`;
-      if (seenId.has(p.id)) add('warn', 'ซองซ้ำ', `${p.id} (แถว ${p.row}) — ห้อง/คาบ/วิชาเดียวกันมากกว่า 1 แถว (เช่น หลายห้องเรียนสอบรวม) จะรวมเป็นซองเดียว`);
-      seenId.add(p.id);
+      // ซองจริง 1 ซอง = ห้องสอบ × เวลา × วิชา (ใช้รวมแถว) — แต่ "รหัสซอง" ผูกกับวิชา+ห้องเรียนเท่านั้น
+      p.envelope_key = `${p.date}|${p.slot}|${p.room}|${p.subj_code}`;
       p.state = 'PENDING';
     });
     const overlap = (a, b) => a.date === b.date && a.start_min < b.end_min && b.start_min < a.end_min;
@@ -151,12 +149,12 @@
       if (p.teacher_codes.includes(c)) add('warn', 'คุมวิชาที่ตนสอน', `${p.proctor_names[i]} คุม ${p.subj_code} ห้อง ${p.room_label} ${p.date} ${p.start}`);
     }));
 
-    // รวมซองซ้ำ + สร้างมัดรายวิชา
+    // รวมแถวที่เป็นซองเดียวกัน (หลายห้องเรียนสอบรวมห้อง) + สร้างมัดรายวิชา
     const merged = {};
     packets.forEach(p => {
-      const m = merged[p.id];
-      if (!m) return merged[p.id] = { ...p, class_names: [p.class_name] };
-      m.class_names.push(p.class_name);
+      const m = merged[p.envelope_key];
+      if (!m) return merged[p.envelope_key] = { ...p, class_names: [p.class_name] };
+      if (!m.class_names.includes(p.class_name)) m.class_names.push(p.class_name);
       m.teacher_codes = [...new Set([...m.teacher_codes, ...p.teacher_codes])];
       m.teacher_names = [...new Set([...m.teacher_names, ...p.teacher_names])];
       m.proctor_codes = [...new Set([...m.proctor_codes, ...p.proctor_codes])];
@@ -164,6 +162,18 @@
     });
     const finalPackets = Object.values(merged).map(p => ({ ...p, class_name: p.class_names.join(', ') }))
       .sort((a, b) => (a.date + a.start + a.room).localeCompare(b.date + b.start + b.room));
+    // รหัสซองคงที่: ไม่ขึ้นกับวัน/เวลา/ห้องสอบ → แก้ตารางหลังพิมพ์ใบปะหน้าได้โดย QR ไม่พัง
+    const idCount = {};
+    finalPackets.forEach(p => {
+      const cls = p.class_names.map(classKey).filter(Boolean).sort().join('_') || 'R' + (p.room || 'X');
+      let id = `P${term}-${p.subj_ascii}-${cls}`;
+      idCount[id] = (idCount[id] || 0) + 1;
+      if (idCount[id] > 1) {
+        add('warn', 'ห้องเรียนเดียวแยกหลายซอง', `${p.subj_code} ${p.class_name} มีมากกว่า 1 ซอง (ห้อง ${p.room_label}) — ใช้รหัส ${id}-${idCount[id]}`);
+        id += '-' + idCount[id];
+      }
+      p.id = id;
+    });
     const bundles = {};
     finalPackets.forEach(p => {
       const b = bundles[p.bundle_id] ||= { id: p.bundle_id, subj_code: p.subj_code, subj_name: p.subj_name,
@@ -180,13 +190,18 @@
     };
   }
 
+  // "ม.3/2" → "M3-2", "ม.4/1-3" → "M4-1-3"
+  function classKey(c) {
+    return thaiDigits(norm(c)).replace(/^ม\.?\s*/, 'M').replace(/\//g, '-').replace(/[^A-Za-z0-9-]/g, '');
+  }
+
   function toTemplateRows(packets) {
     return packets.map(p => ({ date: p.date, start: p.start, end: p.end, room: p.room_label, class_name: p.class_name,
       subj_code: p.subj_code, subj_name: p.subj_name, teachers: p.teacher_names.join('; '), proctors: p.proctor_names.join('; ') }));
   }
 
   function toSessionDoc(res) {
-    const strip = ({ row, start_min, end_min, class_names, subj_ascii, ...rest }) => rest;
+    const strip = ({ row, start_min, end_min, class_names, subj_ascii, envelope_key, ...rest }) => rest;
     return { term: res.term, generated_at: new Date().toISOString(), states: STATES,
       dates: [...new Set(res.packets.map(p => p.date))], bundles: res.bundles, packets: res.packets.map(strip) };
   }

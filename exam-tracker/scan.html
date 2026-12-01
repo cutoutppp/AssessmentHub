@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>สแกนซองข้อสอบ — งานวัดผล</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+          --ok:#059669; --okbg:#ecfdf5; --warn:#b45309; --warnbg:#fffbeb; --err:#dc2626; --errbg:#fef2f2; --accent:#4f46e5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Sarabun,sans-serif; background:var(--bg); color:var(--ink); }
+  header { color:#fff; padding:12px 16px; }
+  header h1 { margin:0; font-size:22px; } header p { margin:2px 0 0; font-size:14px; opacity:.85; }
+  main { max-width:1000px; margin:0 auto; padding:14px; display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .steps { display:flex; gap:6px; flex-wrap:wrap; }
+  .steps a { text-decoration:none; color:var(--ink); border:1px solid var(--line); border-radius:999px; padding:6px 12px; font-size:14px; background:#fff; }
+  .steps a.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .scan { display:flex; gap:8px; flex-wrap:wrap; }
+  .scan input { flex:1 1 240px; font:inherit; font-size:22px; padding:12px 14px; border:2px solid var(--accent); border-radius:10px; }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:10px; padding:10px 14px; cursor:pointer; }
+  #feedback { margin-top:10px; border-radius:10px; padding:16px; font-size:22px; font-weight:800; display:none; }
+  #feedback.ok { display:block; background:var(--okbg); color:var(--ok); border:3px solid var(--ok); }
+  #feedback.warn { display:block; background:var(--warnbg); color:var(--warn); border:3px solid var(--warn); }
+  #feedback.err { display:block; background:var(--errbg); color:var(--err); border:3px solid var(--err); }
+  #feedback small { display:block; font-weight:400; font-size:16px; color:var(--ink); margin-top:4px; }
+  #reader { max-width:360px; margin-top:10px; }
+  .choices { display:grid; gap:6px; margin-top:8px; } .choices button { text-align:left; }
+  .tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }
+  .tools select { font:inherit; padding:6px 8px; border-radius:8px; border:1px solid var(--line); }
+  .big { font-size:28px; font-weight:800; }
+  .groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; margin-bottom:10px; }
+  .grp { border:1px solid var(--line); border-radius:10px; padding:8px 10px; cursor:pointer; }
+  .grp.on { border-color:var(--accent); background:#eef2ff; } .grp span { color:var(--muted); font-size:13px; }
+  .bar { height:7px; background:#e2e8f0; border-radius:4px; margin-top:5px; overflow:hidden; } .bar i { display:block; height:100%; background:var(--ok); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { border-bottom:1px solid var(--line); padding:7px 6px; text-align:left; vertical-align:top; }
+  th { background:#f1f5f9; }
+  .muted { color:var(--muted); font-size:13px; }
+  #gate { text-align:center; padding:36px 16px; } #gate a { color:var(--accent); font-weight:700; }
+  @media (max-width:600px) { .scan input { font-size:18px; } td:nth-child(3), th:nth-child(3) { display:none; } }
+</style>
+</head>
+<body>
+<header id="hdr"><h1 id="title">สแกนซองข้อสอบ</h1><p id="who">กำลังเชื่อมต่อ…</p></header>
+<main>
+  <nav class="steps" id="steps"></nav>
+  <section class="card" id="gate" hidden></section>
+  <section class="card" id="scanCard" hidden>
+    <div class="scan">
+      <input id="code" autocomplete="off" placeholder="ยิง QR บนใบปะหน้า หรือพิมพ์รหัสวิชา เช่น ว23101" autofocus>
+      <button id="cam">📷 กล้อง</button>
+      <button id="undo" disabled>↶ ยกเลิกล่าสุด</button>
+    </div>
+    <div id="feedback"></div>
+    <div id="choices" class="choices"></div>
+    <div id="reader" hidden></div>
+  </section>
+  <section class="card" id="listCard" hidden>
+    <div class="tools">
+      <span class="big" id="progress"></span><span class="muted" id="progressLabel"></span>
+      <select id="date" hidden></select>
+      <button id="refresh">↻ รีเฟรช</button>
+      <button id="copyLine">📋 ข้อความทวงทาง LINE</button>
+    </div>
+    <div class="groups" id="groups"></div>
+    <table><thead><tr><th>ซอง</th><th>วิชา</th><th id="col3">ครูผู้สอน</th><th>สถานะ</th></tr></thead><tbody id="rows"></tbody></table>
+  </section>
+</main>
+<script src="../assessment-plan/data/teacher_directory.js"></script>
+<script type="module">
+import { login, list, listWhere, getOne, getSession, transition, watch, me, LOCAL, STATE_TH } from './exam-db.js';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P = new URLSearchParams(location.search);
+const TERM = P.get('term') || '692';
+
+// จุดสแกน: แต่ละหน้าทำอย่างเดียว
+const STEPS = {
+  submit:   { title: '① ส่งข้อสอบเข้าตู้', who: 'ครูผู้สอน (ฝากกันส่งได้)', color: '#4f46e5', from: ['PENDING'], to: 'SUBMITTED', group: 'dept', perDay: false, todo: 'ยังไม่ส่ง' },
+  dispatch: { title: '② จ่ายซองออกจากกองกลาง', who: 'กองกลาง · วันสอบ', color: '#0369a1', from: ['SUBMITTED'], to: 'DISPATCHED', group: 'bld', perDay: true, todo: 'ยังไม่จ่าย', center: true },
+  arrive:   { title: 'ถึงห้องสอบ (ไม่บังคับ)', who: 'กรรมการคุมสอบ', color: '#0f766e', from: ['DISPATCHED'], to: 'ARRIVED_ROOM', group: 'bld', perDay: true, todo: 'ยังไม่ยืนยัน' },
+  return:   { title: '③ รับซองคืน', who: 'กองกลาง · วันสอบ', color: '#b45309', from: ['DISPATCHED', 'ARRIVED_ROOM'], to: 'RETURNED_CENTER', group: 'bld', perDay: true, todo: 'ยังไม่คืน', center: true },
+  deliver:  { title: '④ ครูรับไปตรวจ', who: 'กองกลาง ยิงตอนครูมารับ', color: '#7c3aed', from: ['RETURNED_CENTER'], to: 'DELIVERED_TEACHER', group: 'dept', perDay: false, todo: 'ยังไม่มารับ', center: true },
+};
+const KEY = STEPS[P.get('step')] ? P.get('step') : 'submit';
+const S = STEPS[KEY];
+const ORDER = ['PENDING', 'SUBMITTED', 'DISPATCHED', 'ARRIVED_ROOM', 'RETURNED_CENTER', 'DELIVERED_TEACHER'];
+const rank = s => ORDER.indexOf(s);
+
+$('hdr').style.background = S.color;
+$('title').textContent = S.title;
+$('steps').innerHTML = Object.entries(STEPS).map(([k, s]) => `<a href="?step=${k}&term=${esc(TERM)}" class="${k === KEY ? 'on' : ''}">${esc(s.title)}</a>`).join('');
+document.title = S.title + ' — งานวัดผล';
+
+const DEPT = { 'ท':'ภาษาไทย','ค':'คณิตศาสตร์','ว':'วิทยาศาสตร์ฯ','ส':'สังคมศึกษาฯ','พ':'สุขศึกษาฯ','ศ':'ศิลปะ','ง':'การงานอาชีพ','อ':'ภาษาต่างประเทศ','จ':'ภาษาต่างประเทศ','ญ':'ภาษาต่างประเทศ','ก':'ภาษาต่างประเทศ','I':'IS' };
+const dir = window.TEACHER_CODE_MAP || {};
+const nm = c => dir[c]?.name || (String(c).startsWith('N:') ? String(c).slice(2) : String(c));
+const groupOf = p => S.group === 'dept' ? (DEPT[p.subj_code?.[0]] || 'อื่นๆ') : (/^\d$/.test(p.building) ? 'อาคาร ' + p.building : p.building || '-');
+
+let packets = {}, groupFilter = null, lastDone = null, unwatch = null;
+const gate = h => { $('gate').innerHTML = h; $('gate').hidden = false; };
+
+try { await login(); }
+catch (e) {
+  const hub = LOCAL ? 'http://localhost:8765/' : 'https://cutoutppp.github.io/AssessmentHub/';
+  gate(/HUB_LOGIN/.test(e.message) || e.message === 'NO_HUB_LOGIN'
+    ? `<p>กรุณาเข้าสู่ระบบ AssessmentHub ก่อน</p><p><a href="${hub}">ไปหน้าเข้าสู่ระบบ →</a></p>`
+    : `<p>เชื่อมต่อระบบไม่สำเร็จ (${esc(e.message)})</p>`);
+  $('who').textContent = 'ยังไม่ได้เข้าสู่ระบบ'; throw e;
+}
+const roleTh = { admin: 'แอดมิน', center: 'กองกลาง' }[me.exam_role] || 'ครู';
+$('who').textContent = `${S.who} · ผู้ใช้: ${me.name || me.teaccode} (${roleTh}) · ภาค ${TERM}${LOCAL ? ' · 🧪 ระบบทดสอบ' : ''}`;
+if (S.center && !['admin', 'center'].includes(me.exam_role)) { gate('<p>จุดนี้สำหรับเจ้าหน้าที่กองกลางงานวัดผล</p>'); throw new Error('role'); }
+const session = await getSession(TERM).catch(() => null);
+if (!session) { gate(`<p>ยังไม่มีข้อมูลภาค ${esc(TERM)}</p>`); throw new Error('no session'); }
+$('scanCard').hidden = false; $('listCard').hidden = false;
+
+// ---------- โหลดรายการ ----------
+const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+if (S.perDay) {
+  const ds = [...session.dates].sort();
+  $('date').innerHTML = ds.map(d => `<option value="${d}">${d}</option>`).join('');
+  $('date').value = ds.includes(today) ? today : ds[0];
+  $('date').hidden = false;
+}
+// ประหยัดโควตาอ่าน (Spark 50k/วัน): ครูโหลดเฉพาะซองของตัวเอง · เจ้าหน้าที่โหลดเฉพาะที่ยังค้าง
+const STAFF = ['admin', 'center'].includes(me.exam_role);
+const TOTAL = session.packet_count || null;
+async function load() {
+  if (unwatch) { unwatch(); unwatch = null; }
+  try {
+    if (S.perDay) { unwatch = watch(TERM, 'packets', m => { packets = m; render(); }, $('date').value); return; }   // สด รายวัน
+    const rows = STAFF ? await listWhere(TERM, 'packets', 'state', 'in', ORDER.slice(0, rank(S.to)))         // ค้างทั้งภาค
+                       : await list(TERM, 'packets', null, me.teaccode);                                     // ของฉัน
+    packets = Object.fromEntries(rows.map(p => [p.id, p])); render();
+  } catch (e) {
+    $('rows').innerHTML = `<tr><td colspan="4" style="color:var(--err)">โหลดรายการไม่สำเร็จ (${esc(e.message)}) — กด ↻ รีเฟรช</td></tr>`;
+  }
+}
+$('date').addEventListener('change', load);
+$('refresh').addEventListener('click', load);
+await load();
+
+// ---------- สแกน ----------
+function fb(kind, title, detail = '') {
+  $('feedback').className = kind; $('feedback').innerHTML = esc(title) + (detail ? `<small>${esc(detail)}</small>` : '');
+  if (navigator.vibrate) navigator.vibrate(kind === 'ok' ? 60 : [90, 60, 90]);
+}
+const label = p => `${p.subj_code} ${p.class_name} · ห้องสอบ ${p.room_label || p.room}`;
+let busy = false;
+async function handle(raw) {
+  const s = raw.trim(); if (!s || busy) return; busy = true; $('choices').innerHTML = '';
+  try {
+    if (/^P\d{3}-/i.test(s)) return await act(s.toUpperCase());
+    // พิมพ์รหัสวิชา → ให้เลือกห้อง
+    const code = s.replace(/\s/g, '');
+    let hits = Object.values(packets).filter(p => p.subj_code === code);
+    if (!hits.length && !S.perDay) hits = await listWhere(TERM, 'packets', 'subj_code', '==', code).catch(() => []);
+    hits.forEach(p => packets[p.id] ||= p);
+    if (!hits.length) return fb('err', `ไม่พบ "${s}"`, S.perDay ? 'ตรวจรหัส หรือวิชานี้ไม่ได้สอบวันที่เลือก' : 'ตรวจรหัสบนใบปะหน้า');
+    fb('warn', `เลือกซองของ ${code}`, 'แตะซองที่ต้องการบันทึก');
+    $('choices').innerHTML = hits.sort((a, b) => a.class_name.localeCompare(b.class_name)).map(p =>
+      `<button data-id="${esc(p.id)}">${esc(label(p))} — ${esc(STATE_TH[p.state] || p.state)}</button>`).join('');
+  } finally { busy = false; }
+}
+$('choices').addEventListener('click', e => { const id = e.target.dataset.id; if (id) { $('choices').innerHTML = ''; act(id); } });
+
+async function act(id) {
+  try {
+    const p = packets[id] || await getOne(TERM, 'packets', id);
+    if (!p) return fb('err', 'ไม่พบซองนี้ในระบบ', id);
+    if (p.state === S.to || rank(p.state) > rank(S.to)) return fb('warn', `ซองนี้${STATE_TH[S.to]}ไปแล้ว`, `${label(p)} · ตอนนี้: ${STATE_TH[p.state]}`);
+    if (!S.from.includes(p.state)) return fb('err', 'ยังทำขั้นนี้ไม่ได้', `${label(p)} · ตอนนี้: ${STATE_TH[p.state]} — ต้องผ่านขั้นก่อนหน้าก่อน`);
+    await transition(TERM, 'packets', p, S.to);
+    packets[id] = { ...p, state: S.to, updated_by: me.teaccode }; lastDone = { ...packets[id], prev: p.state }; $('undo').disabled = false;
+    // ซองอื่นของวิชาเดียวกัน (อ่านเฉพาะวิชานี้ ~1–10 ซอง)
+    const sibRows = S.perDay ? [] : await listWhere(TERM, 'packets', 'subj_code', '==', p.subj_code).catch(() => []);
+    sibRows.forEach(x => { if (x.id !== id) packets[x.id] = x; });
+    const sib = Object.values(packets).filter(x => x.subj_code === p.subj_code);
+    const done = sib.filter(x => rank(x.state) >= rank(S.to)).length;
+    fb('ok', `✅ ${STATE_TH[S.to]} — ${label(p)}`, `${p.subj_name} · วิชานี้ ${done}/${sib.length} ซอง${done < sib.length ? ' · ยังขาด: ' + sib.filter(x => rank(x.state) < rank(S.to)).map(x => x.class_name).join(', ') : ' ครบแล้ว'}`);
+    render();
+  } catch (e) { fb('err', 'บันทึกไม่สำเร็จ', e.code === 'permission-denied' ? 'ไม่มีสิทธิ์บันทึกขั้นนี้' : e.message); }
+}
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') { const v = e.target.value; e.target.value = ''; handle(v); } });
+document.addEventListener('click', e => { if (!e.target.closest('button,input,select,a,#reader')) $('code').focus(); });
+
+$('undo').addEventListener('click', async () => {
+  const p = lastDone; if (!p || !confirm(`ยกเลิก "${STATE_TH[S.to]}" ของ ${label(p)}?`)) return;
+  try { await transition(TERM, 'packets', p, p.prev, 'ยกเลิกรายการ'); packets[p.id] = { ...p, state: p.prev };
+    fb('warn', 'ยกเลิกแล้ว', label(p)); lastDone = null; $('undo').disabled = true; render(); }
+  catch (e) { fb('err', 'ยกเลิกไม่สำเร็จ', e.message); }
+});
+
+let cam = null;
+$('cam').addEventListener('click', async () => {
+  if (cam) { await cam.stop(); cam = null; $('reader').hidden = true; $('cam').textContent = '📷 กล้อง'; return; }
+  $('reader').hidden = false; $('cam').textContent = '⏹ ปิดกล้อง'; cam = new Html5Qrcode('reader');
+  let last = '', at = 0;
+  try { await cam.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, t => { if (t === last && Date.now() - at < 3000) return; last = t; at = Date.now(); handle(t); }); }
+  catch { fb('err', 'เปิดกล้องไม่ได้', 'อนุญาตกล้องในเบราว์เซอร์ หรือใช้เครื่องยิง/พิมพ์รหัสแทน'); cam = null; $('reader').hidden = true; $('cam').textContent = '📷 กล้อง'; }
+});
+
+// ---------- รายการค้าง ----------
+function render() {
+  const all = Object.values(packets);
+  const isTodo = p => rank(p.state) < rank(S.to);
+  const todo = all.filter(isTodo);
+  $('progress').textContent = `${all.length - todo.length}/${all.length}`;
+  $('progressLabel').textContent = `ซอง${STATE_TH[S.to]} · ${S.todo} ${todo.length} ซอง`;
+  const g = {};
+  all.forEach(p => { const k = groupOf(p); (g[k] ||= { n: 0, d: 0 }).n++; if (!isTodo(p)) g[k].d++; });
+  $('groups').innerHTML = Object.entries(g).sort().map(([k, v]) => `<div class="grp ${groupFilter === k ? 'on' : ''}" data-g="${esc(k)}"><b>${esc(k)}</b><br>
+    <span>${v.d}/${v.n} · ${S.todo} ${v.n - v.d}</span><div class="bar"><i style="width:${Math.round(v.d / v.n * 100)}%"></i></div></div>`).join('');
+  $('col3').textContent = S.group === 'dept' ? 'ครูผู้สอน' : 'กรรมการคุมสอบ';
+  $('rows').innerHTML = todo.filter(p => !groupFilter || groupOf(p) === groupFilter)
+    .sort((a, b) => (a.subj_code + a.class_name).localeCompare(b.subj_code + b.class_name, 'th')).slice(0, 400)
+    .map(p => `<tr><td>${esc(p.class_name)}<br><span class="muted">ห้องสอบ ${esc(p.room_label || p.room)} · ${esc(p.date)} ${esc(p.start)}</span></td>
+      <td>${esc(p.subj_code)} ${esc(p.subj_name)}</td>
+      <td>${esc((S.group === 'dept' ? p.teacher_codes : p.proctor_codes || []).map(nm).join(', '))}</td>
+      <td>${esc(STATE_TH[p.state])}</td></tr>`).join('') || `<tr><td colspan="4">🎉 ครบทุกซองแล้ว</td></tr>`;
+}
+$('groups').addEventListener('click', e => { const k = e.target.closest('.grp')?.dataset.g; if (k) { groupFilter = groupFilter === k ? null : k; render(); } });
+$('copyLine').addEventListener('click', async () => {
+  const todo = Object.values(packets).filter(p => rank(p.state) < rank(S.to) && (!groupFilter || groupOf(p) === groupFilter));
+  const by = {};
+  todo.forEach(p => (p.teacher_codes?.length ? p.teacher_codes : ['?']).forEach(c => ((by[nm(c)] ||= {})[p.subj_code] ||= []).push(p.class_name)));
+  const txt = `📢 ${S.title} — รายการที่${S.todo}${groupFilter ? ' (' + groupFilter + ')' : ''}\n`
+    + Object.entries(by).sort().map(([t, s]) => `• ${t}: ` + Object.entries(s).map(([c, cl]) => `${c} (${cl.join(', ')})`).join('; ')).join('\n')
+    + '\nขอบคุณค่ะ/ครับ 🙏';
+  await navigator.clipboard.writeText(txt); fb('ok', 'คัดลอกข้อความแล้ว', `${Object.keys(by).length} คน`);
+});
+</script>
+</body>
+</html>

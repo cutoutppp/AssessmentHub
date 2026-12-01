@@ -74,7 +74,7 @@
   <select id="teacher" title="ครูผู้สอน"><option value="">— งานวัดผล: ทุกวิชา (รายวัน) —</option></select>
   <select id="subj"><option value="">ทุกวิชา</option></select>
   <select id="date"></select>
-  <select id="slot"><option value="">ทุกคาบ</option></select>
+  <select id="slot"><option value="">ทุกวิชาที่</option></select>
   <select id="bld"><option value="">ทุกอาคาร</option></select>
   <button id="print" class="primary">พิมพ์</button>
   <span id="count">กำลังโหลด…</span>
@@ -101,10 +101,18 @@ let sessionDates = [];
 const myCode = new URLSearchParams(location.search).get('teacher') || localStorage.getItem('teacher_code') || '';
 keep($('teacher'), Object.values(dir).sort((a, b) => a.name.localeCompare(b.name, 'th')).map(t => [String(t.code), t.name]), '— งานวัดผล: ทุกวิชา (รายวัน) —');
 if (myCode && dir[myCode]) $('teacher').value = myCode;
+// ?data=ไฟล์.json (ข้อมูลกลางที่ดาวน์โหลดจากหน้านำเข้า) → พิมพ์ได้โดยไม่ต้องต่อฐานข้อมูล (แผนสำรอง)
+const DATA_URL = new URLSearchParams(location.search).get('data');
+let offline = null;
 try {
-  const session = await getSession(TERM);
-  if (!session) throw new Error(`ยังไม่มีข้อมูลภาค ${TERM}`);
-  sessionDates = [...session.dates].sort();
+  if (DATA_URL) {
+    offline = await (await fetch(DATA_URL)).json();
+    sessionDates = [...offline.dates].sort();
+  } else {
+    const session = await getSession(TERM);
+    if (!session) throw new Error(`ยังไม่มีข้อมูลภาค ${TERM}`);
+    sessionDates = [...session.dates].sort();
+  }
   await load();
 } catch (e) { $('count').textContent = 'โหลดข้อมูลไม่สำเร็จ: ' + e.message; }
 
@@ -113,7 +121,10 @@ async function load() {
   $('count').textContent = 'กำลังโหลด…';
   const t = $('teacher').value;
   keep($('date'), sessionDates.map(d => [d, thDate(d)]), t ? 'ทุกวัน' : '');
-  packets = t ? await list(TERM, 'packets', null, t) : await list(TERM, 'packets', $('date').value);
+  if (offline) packets = offline.packets.filter(p => t ? (p.teacher_codes || []).includes(t) : p.date === $('date').value);
+  else packets = t ? await list(TERM, 'packets', null, t) : await list(TERM, 'packets', $('date').value);
+  const only = new URLSearchParams(location.search).get('packet');
+  if (only) packets = packets.filter(p => p.id === only);
   fillFilters(); render();
 }
 const loadDate = load;
@@ -121,10 +132,12 @@ const loadDate = load;
 function fillFilters() {
   keep($('subj'), [...new Map(packets.map(p => [p.subj_code, `${p.subj_code} ${p.subj_name}`])).entries()].sort(), 'ทุกวิชา');
   const slots = [...new Set(packets.map(p => p.slot + '|' + p.start))].sort();
-  keep($('slot'), slots.map(s => { const [l, t] = s.split('|'); return [l, `คาบ ${l} (${t})`]; }), 'ทุกคาบ');
+  keep($('slot'), slots.map(s => { const [l, t] = s.split('|'); return [l, `วิชาที่ ${slotNo(l)} (${t})`]; }), 'ทุกวิชาที่');
   keep($('bld'), [...new Set(packets.map(p => p.building))].sort().map(b => [b, bName(b)]), 'ทุกอาคาร');
 }
 
+// รหัสคาบ A,B,C… (ใช้ใน QR) → "วิชาที่ 1,2,3…" ตามตารางสอบของโรงเรียน
+function slotNo(l) { return String(l || '?').charCodeAt(0) - 64; }
 // ตามแบบ "ใบปะหน้ากระดาษคำตอบ" เดิมของโรงเรียน + เติมข้อมูลจากระบบ + QR + ข้อมูลห้อง/เวลา
 function dotted(v, w = '40mm') { return `<span class="v" style="min-width:${w}">${v ? esc(v) : '&nbsp;'}</span>`; }
 function page(p) {
@@ -135,7 +148,7 @@ function page(p) {
   return `<section class="page">
     <div class="top">
       <div class="room"><div class="no">${esc(p.room_label || p.room)}</div>
-        <div class="where">${esc(bName(p.building))} ชั้น ${esc(p.floor || '-')}<br>${esc(thDate(p.date))}<br>คาบ ${esc(p.slot)} · ${esc(p.start)}–${esc(p.end)} น.</div></div>
+        <div class="where">${esc(bName(p.building))} ชั้น ${esc(p.floor || '-')}<br>${esc(thDate(p.date))}<br>วิชาที่ ${slotNo(p.slot)} · ${esc(p.start)}–${esc(p.end)} น.</div></div>
       <div class="qr"><div data-qr="${esc(p.id)}"></div><code>${esc(p.id)}</code></div>
     </div>
     <div class="head">
@@ -159,7 +172,6 @@ function page(p) {
       ${signRow('ประธานกรรมการ')}
       ${signRow('กรรมการคุมสอบ', proctors[0])}
       ${signRow('กรรมการคุมสอบ', proctors[1])}
-      ${signRow('กรรมการกลาง (ตรวจรับคืน) เวลา ......:...... น.')}
       ${signRow('ผู้ตรวจกระดาษคำตอบ')}
       ${signRow('ผู้ตรวจทาน')}
       ${signRow('ผู้กรอกคะแนน')}

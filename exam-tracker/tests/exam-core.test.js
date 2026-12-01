@@ -19,7 +19,7 @@ test('room parsing', () => {
 });
 test('IDs are ASCII only', () => {
   const r = C.build([{ date: '2569-12-21', start: '08:30', end: '09:30', room: '3208', class_name: 'ม.1/1', subj_code: 'ว21102', subj_name: 'x', teachers: '', proctors: 'ครูก' }], '692', {});
-  assert.equal(r.packets[0].id, 'P692-21A-3208-SC21102');
+  assert.equal(r.packets[0].id, 'P692-SC21102-M1-1');
   assert.equal(r.packets[0].bundle_id, 'B692-SC21102');
   assert.match(r.packets[0].id, /^[\x20-\x7e]+$/);
 });
@@ -37,4 +37,16 @@ test('real 1/69 data imports', () => {
   assert.ok(ids.every(id => /^[\x20-\x7e]+$/.test(id)));
   const kinds = {}; r.issues.forEach(i => kinds[i.level + ':' + i.kind] = (kinds[i.level + ':' + i.kind] || 0) + 1);
   console.log('summary', r.summary, kinds);
+});
+
+test('packet ID stays the same when date/room/proctor change', () => {
+  const row = { date: '2569-12-21', start: '08:30', end: '09:30', room: '3208', class_name: 'ม.3/2', subj_code: 'ว23102', subj_name: 'x', teachers: '', proctors: 'ก' };
+  const a = C.build([row], '692', {}).packets[0].id;
+  const b = C.build([{ ...row, date: '2569-12-22', start: '13:00', end: '14:00', room: '2101', proctors: 'ข' }], '692', {}).packets[0].id;
+  assert.equal(a, 'P692-SC23102-M3-2'); assert.equal(a, b);
+});
+test('two classes in one room = one envelope', () => {
+  const row = { date: '2569-12-21', start: '08:30', end: '09:30', room: '3208', subj_code: 'ว20201', subj_name: 'x', teachers: '', proctors: 'ก' };
+  const r = C.build([{ ...row, class_name: 'ม.1/1' }, { ...row, class_name: 'ม.1/2' }], '692', {});
+  assert.equal(r.packets.length, 1); assert.equal(r.packets[0].id, 'P692-SC20201-M1-1_M1-2');
 });
