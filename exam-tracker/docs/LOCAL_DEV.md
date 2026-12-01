@@ -20,6 +20,16 @@
 
 เมื่อเปิดจาก `localhost` หน้าเว็บจะต่อ Emulator + Backend ในเครื่องเอง (`ExamCore.LOCAL`) · project `demo-ptnk-exam` เป็นโปรเจกต์จำลอง ข้อมูลหายเมื่อปิด emulator
 
+## หน้าเว็บ
+| หน้า | ใช้ทำอะไร | สิทธิ์ |
+|---|---|---|
+| `admin-import.html` | นำเข้าตารางสอบ + ตรวจชน | แอดมิน |
+| `intake.html?term=692` | รอบ 0 รับต้นฉบับ (สแกน/พิมพ์รหัสวิชา) | แอดมิน/กองกลาง |
+| `cover.html?term=692` | พิมพ์ใบปกชุดข้อสอบ 1 ห้อง = 1 แผ่น A4 | ใครก็เปิดได้ (อ่านอย่างเดียว) |
+
+> ⚠️ ทดสอบด้วย Chrome จริง — Browser pane ในแอป Claude ที่ถูกซ่อนจะทำให้ Firestore ค้าง (เป็นข้อจำกัดของ pane ไม่ใช่ของระบบ; Chrome โหลด 305 ซองใน 0.2 วินาที)
+> ซองรายห้องโหลด**ทีละวัน**เสมอ — listener ทั้งภาค (880 ซอง) ค้างบน emulator
+
 ## เทสต์
 ```powershell
 node --test exam-tracker/tests/exam-core.test.js
