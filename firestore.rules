@@ -58,18 +58,30 @@ service cloud.firestore {
     function isAdmin() { return examRole() == 'admin'; }
     function isCenter() { return examRole() in ['admin', 'center']; }
 
-    function stateRank() {
-      return {
-        'PENDING': 0, 'SUBMITTED': 1, 'DISPATCHED': 2, 'ARRIVED_ROOM': 3,
-        'RETURNED_CENTER': 4, 'VERIFIED_CENTER': 5, 'STORED_CABINET': 6,
-        'DELIVERED_TEACHER': 7
-      };
+    // จุดสแกน 4 จุด (SPEC_EXAM_R2):
+    //   ① ครูส่งเข้าตู้  PENDING → SUBMITTED        ใครก็ได้ที่ล็อกอิน (ฝากกันส่งได้)
+    //   ② จ่ายซอง      SUBMITTED → DISPATCHED      กองกลาง
+    //   (กรรมการถึงห้อง DISPATCHED → ARRIVED_ROOM    ไม่บังคับ: กรรมการของซอง/กองกลาง)
+    //   ③ รับคืน       DISPATCHED|ARRIVED_ROOM → RETURNED_CENTER   กองกลาง
+    //   ④ ครูรับไปตรวจ RETURNED_CENTER → DELIVERED_TEACHER         กองกลาง
+    // ย้อนกลับ (กดผิด) 1 ขั้น: กองกลาง หรือคนที่บันทึกขั้นนั้นเอง
+    function stFrom() { return resource.data.state; }
+    function stTo() { return request.resource.data.state; }
+    function forwardOk(isProctor) {
+      return (stFrom() == 'PENDING' && stTo() == 'SUBMITTED' && signedIn())
+        || (stFrom() == 'SUBMITTED' && stTo() == 'DISPATCHED' && isCenter())
+        || (stFrom() == 'DISPATCHED' && stTo() == 'ARRIVED_ROOM' && (isCenter() || isProctor))
+        || (stFrom() in ['DISPATCHED', 'ARRIVED_ROOM'] && stTo() == 'RETURNED_CENTER' && isCenter())
+        || (stFrom() == 'RETURNED_CENTER' && stTo() == 'DELIVERED_TEACHER' && isCenter());
     }
-    // เดินหน้าทีละ 1 ขั้น หรือย้อน 1 ขั้น (กดผิด)
-    function stepOk() {
-      let from = stateRank()[resource.data.state];
-      let to = stateRank()[request.resource.data.state];
-      return to == from + 1 || to == from - 1;
+    function undoOk() {
+      let mine = resource.data.get('updated_by', '') == myCode();
+      return ((stFrom() == 'SUBMITTED' && stTo() == 'PENDING')
+        || (stFrom() == 'DISPATCHED' && stTo() == 'SUBMITTED')
+        || (stFrom() == 'ARRIVED_ROOM' && stTo() == 'DISPATCHED')
+        || (stFrom() == 'RETURNED_CENTER' && stTo() in ['DISPATCHED', 'ARRIVED_ROOM'])
+        || (stFrom() == 'DELIVERED_TEACHER' && stTo() == 'RETURNED_CENTER'))
+        && (isCenter() || mine);
     }
     // ผู้ใช้ทั่วไปแก้ได้เฉพาะฟิลด์สถานะ
     function onlyStateFields() {
@@ -93,7 +105,7 @@ service cloud.firestore {
         allow read: if true;
         allow create, delete: if isAdmin();
         allow update: if isAdmin()
-          || (isCenter() && onlyStateFields() && stepOk() && logged(term));
+          || (onlyStateFields() && logged(term) && (forwardOk(false) || undoOk()));
       }
 
       // ซองรายห้อง (วันสอบ)
@@ -101,13 +113,8 @@ service cloud.firestore {
         allow read: if true;
         allow create, delete: if isAdmin();
         allow update: if isAdmin()
-          || (onlyStateFields() && stepOk() && logged(term) && (
-               isCenter()
-               || (request.resource.data.state in ['ARRIVED_ROOM', 'RETURNED_CENTER']
-                   && myCode() in resource.data.proctor_codes)
-               || (request.resource.data.state == 'DELIVERED_TEACHER'
-                   && myCode() in resource.data.teacher_codes)
-             ));
+          || (onlyStateFields() && logged(term)
+              && (forwardOk(myCode() in resource.data.get('proctor_codes', [])) || undoOk()));
       }
 
       // ประวัติการเปลี่ยนสถานะ: เพิ่มได้อย่างเดียว ห้ามแก้/ลบ
