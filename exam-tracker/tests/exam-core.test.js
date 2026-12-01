@@ -1,0 +1,40 @@
+// รัน: node --test exam-tracker/tests/
+const test = require('node:test'), assert = require('node:assert');
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const C = require('../exam-core.js');
+const dirSrc = fs.readFileSync(path.join(__dirname, '../../assessment-plan/data/teacher_directory.js'), 'utf8');
+const sb = { window: {} }; vm.runInNewContext(dirSrc, sb); const DIR = sb.window.TEACHER_CODE_MAP;
+
+test('subject code → ASCII', () => {
+  assert.equal(C.subjAscii('ว21101'), 'SC21101');
+  assert.equal(C.subjAscii('ท21101 '), 'TH21101');
+  assert.equal(C.subjAscii('I30201'), 'IS30201');
+});
+test('room parsing', () => {
+  assert.deepEqual(C.parseRoom('3208'), { ok: true, code: '3208', label: '3208', building: '3', floor: '2' });
+  assert.equal(C.parseRoom('2103–4').code, '2103_4');
+  assert.equal(C.parseRoom('ชค.1').code, 'CK1');
+  assert.equal(C.parseRoom('').ok, false);
+  assert.equal(C.parseRoom('9101').ok, false);
+});
+test('IDs are ASCII only', () => {
+  const r = C.build([{ date: '2569-12-21', start: '08:30', end: '09:30', room: '3208', class_name: 'ม.1/1', subj_code: 'ว21102', subj_name: 'x', teachers: '', proctors: 'ครูก' }], '692', {});
+  assert.equal(r.packets[0].id, 'P692-21A-3208-SC21102');
+  assert.equal(r.packets[0].bundle_id, 'B692-SC21102');
+  assert.match(r.packets[0].id, /^[\x20-\x7e]+$/);
+});
+test('proctor double-booking is an error', () => {
+  const base = { date: '2026-12-21', start: '08:30', end: '09:30', subj_code: 'ว21102', proctors: 'ครูก' };
+  const r = C.build([{ ...base, room: '3208' }, { ...base, room: '3209', start: '09:00', end: '10:00' }], '692', {});
+  assert.ok(r.issues.some(i => i.kind === 'กรรมการชนเวลา' && i.level === 'err'));
+});
+test('real 1/69 data imports', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../record.html'), 'utf8');
+  const db = JSON.parse(html.match(/const examDb = (\[[\s\S]*?\]);/)[1]);
+  const r = C.build(C.fromLegacyExamDb(db), '691', DIR);
+  const ids = r.packets.map(p => p.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.every(id => /^[\x20-\x7e]+$/.test(id)));
+  const kinds = {}; r.issues.forEach(i => kinds[i.level + ':' + i.kind] = (kinds[i.level + ':' + i.kind] || 0) + 1);
+  console.log('summary', r.summary, kinds);
+});
