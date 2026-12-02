@@ -83,7 +83,6 @@ const TERM = P.get('term') || '692';
 
 // จุดสแกน: แต่ละหน้าทำอย่างเดียว
 const STEPS = {
-  submit:   { title: '① ส่งข้อสอบเข้าตู้', who: 'ครูผู้สอน (ฝากกันส่งได้)', color: '#4f46e5', from: ['PENDING'], to: 'SUBMITTED', group: 'dept', perDay: false, todo: 'ยังไม่ส่ง' },
   dispatch: { title: '② จ่ายซองออกจากกองกลาง', who: 'กองกลาง · วันสอบ', color: '#0369a1', from: ['SUBMITTED'], to: 'DISPATCHED', group: 'bld', perDay: true, todo: 'ยังไม่จ่าย', center: true },
   arrive:   { title: 'ถึงห้องสอบ (ไม่บังคับ)', who: 'กรรมการคุมสอบ', color: '#0f766e', from: ['DISPATCHED'], to: 'ARRIVED_ROOM', group: 'bld', perDay: true, todo: 'ยังไม่ยืนยัน' },
   return:   { title: '③ รับซองคืน', who: 'กองกลาง · วันสอบ', color: '#b45309', from: ['DISPATCHED', 'ARRIVED_ROOM'], to: 'RETURNED_CENTER', group: 'bld', perDay: true, todo: 'ยังไม่คืน', center: true },
@@ -91,8 +90,10 @@ const STEPS = {
   deliver:  { title: '④ ครูรับไปตรวจ', who: 'กองกลาง ยิงตอนครูมารับ', color: '#7c3aed', from: ['VERIFIED'], to: 'DELIVERED_TEACHER', group: 'dept', perDay: false, todo: 'ยังไม่มารับ', center: true },
 };
 const STATION = !!stationKey();   // เปิดจากลิงก์จุดสแกน (ไม่ต้องล็อกอิน) → เฉพาะขั้นของกองกลาง
-if (STATION) { delete STEPS.submit; delete STEPS.arrive; }
-const KEY = STEPS[P.get('step')] ? P.get('step') : (STATION ? 'dispatch' : 'submit');
+// ① ส่งเข้าตู้ ย้ายไป submit.html (ส่งเป็นรายวิชา + จำนวนซอง) — ลิงก์เก่ายังใช้ได้
+if (P.get('step') === 'submit') { location.replace('submit.html' + (P.get('term') ? '?term=' + encodeURIComponent(P.get('term')) : '')); throw new Error('moved'); }
+if (STATION) delete STEPS.arrive;
+const KEY = STEPS[P.get('step')] ? P.get('step') : 'dispatch';
 const S = STEPS[KEY];
 const ORDER = STATES;
 const rank = s => ORDER.indexOf(s);

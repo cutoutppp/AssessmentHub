@@ -2,7 +2,7 @@
  * localhost → Emulator + Backend ในเครื่อง · อื่นๆ → tradesimschool + Cloud Run
  */
 import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js';
-import { getAuth, signInWithCustomToken, connectAuthEmulator } from 'https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js';
+import { getAuth, initializeAuth, inMemoryPersistence, signInWithCustomToken, connectAuthEmulator } from 'https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js';
 import {
   getFirestore, connectFirestoreEmulator, query, where, orderBy, documentId, startAfter, limit, collection, doc, onSnapshot, writeBatch, serverTimestamp, getDoc, getDocs,
 } from 'https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js';
@@ -23,7 +23,9 @@ export const STATE_TH = {
 let app = getApps().find(a => a.name === 'exam-live');
 const fresh = !app;
 if (fresh) app = initializeApp(CONFIG, 'exam-live');
-const auth = getAuth(app);
+// ไม่จำการล็อกอินไว้ในเบราว์เซอร์: ทุกหน้าล็อกอินใหม่เองตอนเปิด (ลิงก์ / sgs_token)
+// การล็อกอินค้างจากหน้าอื่น (เช่น ลิงก์ส่งข้อสอบ) ทำให้หน้าที่อ่านอย่างเดียวค้าง
+const auth = fresh ? initializeAuth(app, { persistence: inMemoryPersistence }) : getAuth(app);
 export const db = getFirestore(app);
 if (fresh && LOCAL) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
@@ -125,4 +127,10 @@ export async function transition(term, kind, item, to, note = '', byName = null,
   b.set(evRef, { target_id: `${kind}/${item.id}`, from: item.state, to, by_teaccode: me.teaccode,
     by_name: byName || me.name || '', at: serverTimestamp(), device: navigator.userAgent.slice(0, 120), note });
   await b.commit();
+}
+
+/** ฟังประวัติล่าสุด n รายการ (จอกองกลาง) */
+export function watchRecent(term, cb, n = 15) {
+  const q = query(collection(db, 'exam_sessions', term, 'events'), orderBy('at', 'desc'), limit(n));
+  return onSnapshot(q, snap => cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))), () => cb(null));
 }
