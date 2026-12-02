@@ -11,7 +11,7 @@ export const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const BACKEND = LOCAL ? 'http://127.0.0.1:8000' : 'https://teacherhub-backend-324760995892.asia-southeast1.run.app';
 const CONFIG = LOCAL
   ? { apiKey: 'demo-key', projectId: 'demo-ptnk-exam' }
-  : { apiKey: 'AIzaSyCGjC6w1a795yZ858-V3q9-wD2_8zH1770', authDomain: 'tradesimschool.firebaseapp.com', projectId: 'tradesimschool' };
+  : { apiKey: 'AIzaSyC2E6tJKGhq07Useb5rF_xyAq46LFbFtd0', authDomain: 'tradesimschool.firebaseapp.com', projectId: 'tradesimschool' };
 
 export const STATES = ['PENDING', 'SUBMITTED', 'DISPATCHED', 'ARRIVED_ROOM', 'RETURNED_CENTER', 'DELIVERED_TEACHER'];
 export const STATE_TH = {
