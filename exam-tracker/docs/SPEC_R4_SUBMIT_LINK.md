@@ -24,3 +24,8 @@
 2. เว็บ: push AssessmentHub `main`
 3. Rules: `firebase deploy --only firestore:rules --project tradesimschool` (จาก `AssessmentHub/`)
 4. แอดมินล็อกอิน → `admin-import.html` ภาค 692 → ดึงรายวิชา → ส่งขึ้น → สร้างลิงก์ส่งข้อสอบ → ทดลองส่ง 1 วิชาแล้วยกเลิก
+
+## สถานะขึ้นระบบ (2 ธ.ค. 2569)
+- ✅ ครูรัน: backend `35621ce` push, เว็บ `9661e318` push, rules deploy (หลัง push เว็บ)
+- ✅ Claude ตรวจ: backend ใหม่ทำงาน (kind ผิด → 422, ไม่ล็อกอิน → 401) · หน้า submit.html บนเว็บจริงเป็นรุ่นใหม่ · อ่านแผนวัดผลสดได้ 218 วิชา
+- ⏳ ครู: ล็อกอินแอดมิน → นำเข้ารายวิชาภาค 692 → สร้างลิงก์ส่งข้อสอบ → ทดลองส่ง/ยกเลิก 1 วิชา
