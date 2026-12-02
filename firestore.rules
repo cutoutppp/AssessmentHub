@@ -44,8 +44,26 @@ service cloud.firestore {
     }
 
     // TestBlueprint (วผ.29)
+    // ไม่มีระบบล็อกอิน Firebase จึงแยก "เจ้าของ" ไม่ได้ → ห้ามลบทุกกรณี (ลบได้จาก Console เท่านั้น)
+    // เขียนได้เฉพาะรูปแบบข้อมูล วผ.29 ที่ถูกต้อง และห้ามเปลี่ยนรหัสวิชา/ภาค/ปี/ชนิดสอบของเอกสารเดิม
+    function wp29Valid(docId) {
+      let d = request.resource.data;
+      return d.course_code is string && d.course_code.size() > 0 && d.course_code.size() <= 20
+        && d.exam_type in ['MID', 'FINAL']
+        && d.term is string && d.year is string
+        && docId == d.year + '_' + d.term + '_' + d.course_code + '_' + d.exam_type
+        && d.rows is list && d.rows.size() <= 60
+        && d.teacher_name is string && d.teacher_name.size() <= 300;
+    }
     match /test_blueprints/{docId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create: if wp29Valid(docId);
+      allow update: if wp29Valid(docId)
+        && request.resource.data.course_code == resource.data.course_code
+        && request.resource.data.exam_type == resource.data.exam_type
+        && request.resource.data.term == resource.data.term
+        && request.resource.data.year == resource.data.year;
+      allow delete: if false;
     }
 
     // ---------- ระบบจัดสอบ / ติดตามซองข้อสอบ (SPEC_EXAM_R1) ----------
