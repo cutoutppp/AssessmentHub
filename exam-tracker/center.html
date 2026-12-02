@@ -52,7 +52,40 @@
   .al .rms span { background:#0008; border:1px solid #fff3; border-radius:6px; padding:1px 7px; font-size:15px; font-weight:700; cursor:pointer; }
   h3.sec { font-size:15px; color:var(--muted); margin:12px 0 6px; }
   .muted { color:var(--muted); }
+  .vbtn { font:inherit; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:5px 10px; cursor:pointer; }
+  .room.static { animation:none; box-shadow:0 0 0 3px var(--alert); }
+  /* ---------- โหมดจอติดผนัง (?tv=1 หรือปุ่มสลับมุมมอง): พอดี 1 จอ ไม่ต้องเลื่อน ---------- */
+  body.tv { height:100vh; overflow:hidden; display:flex; flex-direction:column; }
+  body.tv header { padding:6px 16px; } body.tv header h1 { font-size:26px; }
+  body.tv .ctl > select, body.tv .ctl > label, body.tv #nowBtn { display:none; }
+  body.tv .clock { font-size:40px; }
+  body.tv main { flex:1; min-height:0; grid-template-columns:minmax(0,30fr) minmax(0,46fr) minmax(0,24fr); grid-template-rows:auto minmax(0,1fr); padding:10px 16px; }
+  body.tv .counts { grid-template-columns:repeat(3,1fr); }
+  body.tv .count b { font-size:56px; } body.tv .count span { font-size:20px; } body.tv .count small { font-size:16px; }
+  body.tv #mainPanel { display:contents; }
+  body.tv .legend { display:none; }
+  body.tv .split { display:contents; }
+  body.tv .campus { position:static; min-height:0; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:8px; }
+  body.tv .campus svg { width:100%; height:100%; max-height:none; }
+  body.tv #map { min-height:0; max-height:100%; align-self:stretch; overflow:hidden; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px; }
+  body.tv aside.panel { min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+  body.tv #alerts { flex:1; min-height:0; overflow:hidden; }
+  .tvb { margin-bottom:8px; } .tvb h3 { margin:0 0 4px; font-size:calc(17px * var(--k, 1)); }
+  .tvb .rooms { gap:5px; }
+  .tvb .room { width:calc(92px * var(--k, 1)); min-height:calc(54px * var(--k, 1)); padding:3px 6px; }
+  .tvb .room b { font-size:calc(24px * var(--k, 1)); } .tvb .room small { font-size:calc(13px * var(--k, 1)); }
   dialog { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:12px; max-width:720px; width:92vw; }
+  dialog.wide { max-width:1100px; }
+  .tt h3 { margin:14px 0 4px; font-size:17px; } .tt .now { color:#4ade80; }
+  .tt .sts span { display:inline-block; padding:0 6px; border-radius:6px; margin:1px; font-size:12px; background:color-mix(in srgb, var(--c) 35%, transparent); }
+  .tt table { table-layout:fixed; } .tt th:nth-child(1) { width:28%; } .tt th:nth-child(2) { width:22%; } .tt th:nth-child(3) { width:32%; }
+  .walk { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:14px; }
+  .walk svg { width:100%; height:auto; max-height:70vh; } .walk .ctx { fill:#1b2740; } .walk .ctx.road { fill:#273449; }
+  .walk .blk { fill:#334155; } .walk .blk.on { fill:#475569; stroke:#fff; stroke-width:2; }
+  .walk text { font-family:Sarabun,sans-serif; font-weight:800; fill:#fff; text-anchor:middle; paint-order:stroke; stroke:#0f172a; stroke-width:4px; }
+  .walk ol { margin:4px 0 12px; padding-left:22px; } .walk li { margin:3px 0; } .walk .rn { border-left:6px solid var(--rc); padding-left:10px; margin-bottom:10px; }
+  .walk .tag { display:inline-block; padding:0 6px; border-radius:6px; margin:1px 2px; background:#1e293b; } .walk .tag.red { background:#7f1d1d; }
+  @media print { body > *:not(dialog) { display:none; } dialog { position:static; border:0; max-width:none; width:auto; color:#000; background:#fff; } .noprint { display:none; } }
   dialog table { width:100%; border-collapse:collapse; font-size:14px; } dialog td, dialog th { padding:6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
   .st { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--c); color:#fff; font-size:13px; white-space:nowrap; }
 </style>
@@ -65,13 +98,17 @@
     <label class="muted">เวลา <input type="time" id="at" step="300"></label>
     <label class="muted" title="ซองที่สอบจบก่อนเวลานี้ ต้องคืนก่อนพักกลางวัน · ที่เหลือคืนหลังสอบวิชาสุดท้ายของวัน">พักกลางวัน <input type="time" id="lunch" step="300"></label>
     <button id="nowBtn" style="font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer">ตอนนี้</button>
+    <button class="vbtn" id="ttBtn" title="ตารางสอบวันนี้ทั้งหมด แยกคาบ/วิชา/ห้อง/กรรมการ">📅 ตารางสอบ</button>
+    <button class="vbtn" id="walkBtn" title="จัดเส้นทางเดินจ่าย/เก็บซองห้องที่ค้าง">🚶 เส้นทางเดิน</button>
+    <button class="vbtn" id="grpBtn" title="จัดกลุ่มห้อง: ตามอาคาร ↔ ตามระดับชั้น">🏫 ตามอาคาร</button>
+    <button class="vbtn" id="viewBtn" title="สลับ จอติดผนัง ↔ แบบละเอียด">🔁 สลับมุมมอง</button>
     <span class="clock" id="clock">--:--</span>
     <span class="live" id="live">● กำลังเชื่อมต่อ</span>
   </div>
 </header>
 <main>
   <section class="counts" id="counts"></section>
-  <section class="panel">
+  <section class="panel" id="mainPanel">
     <div class="legend" id="legend"></div>
     <div class="split"><div class="campus" id="campus"></div>
     <div id="map"><p class="muted">กำลังโหลด…</p></div></div>
@@ -105,6 +142,31 @@ const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const rank = s => ORDER.indexOf(s);
 
 let packets = [], follow = !P.get('at');   // follow = เวลาเดินตามนาฬิกา
+// มุมมอง: จอติดผนัง (tv) หรือ แบบละเอียด — ?tv=1 / ?tv=0 ในลิงก์ หรือกดปุ่มสลับ (จำไว้ในเครื่อง)
+const VKEY = 'center_view';
+let TV = P.has('tv') ? P.get('tv') === '1' : (() => { try { return localStorage.getItem(VKEY) === 'tv'; } catch { return false; } })();
+const applyView = () => { document.body.classList.toggle('tv', TV); $('viewBtn').textContent = TV ? '📋 แบบละเอียด' : '🖥 จอติดผนัง'; };
+applyView();
+// จัดกลุ่ม: อาคาร (bld) หรือ ระดับชั้น ม.1–ม.6 (grade) — ?by=grade หรือกดปุ่ม (จำไว้ในเครื่อง)
+const GKEY = 'center_group';
+let BY = P.get('by') || (() => { try { return localStorage.getItem(GKEY); } catch { return null; } })() || 'bld';
+const applyBy = () => { $('grpBtn').textContent = BY === 'grade' ? '🎓 ตามระดับชั้น' : '🏫 ตามอาคาร'; };
+applyBy();
+$('grpBtn').addEventListener('click', () => { BY = BY === 'grade' ? 'bld' : 'grade'; try { localStorage.setItem(GKEY, BY); } catch {} applyBy(); render(); });
+const gradeOf = c => { const m = String(c || '').match(/ม\.\s*(\d)/); return m ? 'ม.' + m[1] : 'อื่น ๆ'; };
+const classShort = c => String(c || '').replace(/^ม\.\s*/, '') || '?';
+$('viewBtn').addEventListener('click', () => {
+  TV = !TV; try { localStorage.setItem(VKEY, TV ? 'tv' : 'desk'); } catch {}
+  if (TV) { follow = true; $('at').value = hhmm(nowMin()); }   // จอติดผนังเดินตามนาฬิกาจริงเสมอ
+  applyView(); render();
+});
+// ห้องที่เพิ่งเป็นสีแดง: กะพริบ 5 นาทีแรก แล้วแดงนิ่ง (ไม่ให้ทั้งจอกะพริบ)
+const redSince = new Map();
+const freshRed = (room, red) => {
+  if (!red) { redSince.delete(room); return false; }
+  if (!redSince.has(room)) redSince.set(room, Date.now());
+  return Date.now() - redSince.get(room) < 5 * 60e3;
+};
 
 $('legend').innerHTML = [['red', 'ต้องจัดการเดี๋ยวนี้'], ['yellow', 'ใกล้เวลา / ตรวจไม่ผ่าน'], ['green', 'ปกติ'], ['gray', 'ยังไม่ถึงเวลา / ไม่มีสอบ']]
   .map(([c, t]) => `<span><i style="--c:var(--${c})"></i>${t}</span>`).join('');
@@ -127,8 +189,14 @@ async function load() {
   const d = $('date').value;
   const refresh = async () => { try { packets = await list(TERM, 'packets', d); stamp(liveOk ? '● สด' : '↻ อัปเดต'); render(); } catch (e) { console.error(e); $('live').textContent = '⚠️ เชื่อมต่อไม่ได้ — กำลังลองใหม่'; } };
   await refresh();
-  // ข้ามภาพจากแคชในเครื่อง (อาจมีแค่บางซอง) — ใช้เฉพาะข้อมูลที่ยืนยันจากเซิร์ฟเวอร์
-  unwatch = watch(TERM, 'packets', (m, meta) => { if (meta?.fromCache) return; liveOk = true; if (poll) { clearInterval(poll); poll = null; } packets = Object.values(m); stamp('● สด'); render(); }, d);
+  // ฟังสดใช้เป็น "สัญญาณว่ามีการเปลี่ยน" เท่านั้น แล้วอ่านรายการเต็มจากเซิร์ฟเวอร์ใหม่ (รวบหลายสแกนใน 2 วินาที)
+  // — กันภาพจากแคช/ภาพไม่ครบชุดแสดงเป็นตัวเลขจริง (ค่าอ่านเพิ่ม ~300 ครั้งต่อการสแกน 1 ครั้ง: เล็กน้อย)
+  let soon = null;
+  unwatch = watch(TERM, 'packets', (m, meta) => {
+    if (meta?.fromCache) return;
+    liveOk = true; if (poll) { clearInterval(poll); poll = null; }
+    clearTimeout(soon); soon = setTimeout(refresh, 2000);
+  }, d);
   setTimeout(() => { if (!liveOk && !poll) poll = setInterval(refresh, 60000); }, 20000);
 }
 $('date').addEventListener('change', load);
@@ -200,25 +268,48 @@ function render() {
   const outNow = packets.filter(out), back = packets.filter(p => rank(p.state) >= rank('RETURNED_CENTER')).length;
   const morningOut = outNow.filter(p => toMin(p.end) <= lunchMin()).length;
   const nextDue = t <= lunchMin() + GRACE && packets.some(p => toMin(p.end) <= lunchMin()) ? `รอบพักกลางวัน ${$('lunch').value} · ซองรอบเช้า ${morningOut} ซอง` : `รอบหลังสอบวิชาสุดท้าย ${hhmm(LAST_END)}`;
-  $('counts').innerHTML = [
+  const nextAt = t <= lunchMin() + GRACE && packets.some(p => toMin(p.end) <= lunchMin()) ? $('lunch').value : hhmm(LAST_END);
+  $('counts').innerHTML = TV ? [
+    ['red', urgent, 'ห้องต้องจัดการเดี๋ยวนี้', urgent ? 'ดูรายการด้านขวา' : 'ไม่มี ✅'],
+    ['yellow', outNow.length, 'ซองยังไม่คืนกองกลาง', `คืนแล้ว ${back}/${packets.length} ซอง`],
+    ['gray', nextAt, 'รอบคืนซองถัดไป', nextDue.split(' · ')[0]],
+  ].map(([c, n, l, s]) => `<div class="count" style="--c:var(--${c})"><b>${n}</b><span>${l}</span><small>${esc(s)}</small></div>`).join('') : [
     ['red', urgent, 'ห้องต้องจัดการเดี๋ยวนี้', urgent ? 'ดูรายการด้านขวา' : 'ไม่มี ✅'],
     ['green', running, 'ห้องกำลังสอบ', `เวลา ${$('at').value}`],
     ['yellow', outNow.length, 'ซองยังอยู่นอกกองกลาง', 'คืน' + nextDue],
     ['gray', `${back}/${packets.length}`, 'ซองคืนแล้ว (ทั้งวัน)', `${Object.keys(rooms).length} ห้อง`],
   ].map(([c, n, l, s]) => `<div class="count" style="--c:var(--${c})"><b>${n}</b><span>${l}</span><small>${esc(s)}</small></div>`).join('');
 
-  drawCampus(rv);
+  drawCampus(rv); LAST_RV = rv;
   const bOrder = k => ({ '1': 1, '2': 2, '3': 3, '4': 4 })[k] || 9;
+  const tile = r => {
+    const p = r.cur, v = roomView(r, t), red = v.c === 'red', fresh = freshRed(r.room, red);
+    return `<button class="room ${red ? (fresh ? 'alert' : 'static') : ''}" style="--c:var(--${v.c})" data-room="${esc(r.room)}"
+      title="${esc(p.start + '–' + p.end + ' ' + p.subj_code + ' ' + p.subj_name + ' · ' + SHORT[p.state])}"><b>${esc(r.label)}</b><small>${esc(v.word)}</small></button>`;
+  };
+  if (BY === 'grade') {   // จัดตามระดับชั้น: ม.1 … ม.6 · ป้ายใหญ่ = ห้องเรียน (1/3) · ป้ายเล็ก = สถานะ
+    const gs = {};
+    Object.values(rooms).forEach(r => (gs[gradeOf(r.cur.class_name)] ||= []).push(r));
+    const gtile = r => tile(r).replace(`<b>${esc(r.label)}</b>`, `<b>${esc(classShort(r.cur.class_name))}</b>`).replace('title="', `title="ห้อง ${esc(r.label)} · `);
+    $('map').innerHTML = Object.entries(gs).sort((a, b) => a[0].localeCompare(b[0], 'th')).map(([g, rs]) => {
+      rs.sort((x, y) => String(x.cur.class_name).localeCompare(String(y.cur.class_name), 'th', { numeric: true }));
+      const backR = rs.filter(r => r.list.every(p => rank(p.state) >= rank('RETURNED_CENTER'))).length;
+      return `<div class="${TV ? 'tvb' : 'bld'}" data-grade="${esc(g)}"><h3>${esc(g)} <small>· ${rs.length} ห้อง · คืนครบแล้ว ${backR}</small></h3><div class="rooms">${rs.map(gtile).join('')}</div></div>`;
+    }).join('') || '<p class="muted">ไม่มีการสอบในวันนี้</p>';
+    if (TV) fitTv();
+  } else if (TV) {   // จอติดผนัง: ไม่แยกชั้น · ห้องเรียงต่อกันในอาคาร · ย่อขนาดให้พอดีจอ
+    $('map').innerHTML = Object.entries(blds).sort((a, b) => bOrder(a[0]) - bOrder(b[0]) || a[0].localeCompare(b[0], 'th')).map(([b, floors]) => {
+      const all = Object.values(floors).flat().sort((x, y) => x.room.localeCompare(y.room));
+      return `<div class="tvb" data-bld="${esc(b)}"><h3>${esc(BLD[b] || 'อาคาร ' + b)}</h3><div class="rooms">${all.map(tile).join('')}</div></div>`;
+    }).join('') || '<p class="muted">ไม่มีการสอบในวันนี้</p>';
+    fitTv();
+  } else
   $('map').innerHTML = Object.entries(blds).sort((a, b) => bOrder(a[0]) - bOrder(b[0]) || a[0].localeCompare(b[0], 'th')).map(([b, floors]) => {
     const all = Object.values(floors).flat();
     const backR = all.filter(r => r.list.every(p => rank(p.state) >= rank('RETURNED_CENTER'))).length;
     return `<div class="bld" data-bld="${esc(b)}"><h3>${esc(BLD[b] || 'อาคาร ' + b)} <small>· ${all.length} ห้อง · คืนครบแล้ว ${backR}</small></h3>`
       + Object.entries(floors).sort((x, y) => String(y[0]).localeCompare(String(x[0]))).map(([f, rs]) => `<div class="floor"><span>ชั้น ${esc(f)}</span><div class="rooms">${
-        rs.sort((x, y) => x.room.localeCompare(y.room)).map(r => {
-          const p = r.cur, v = roomView(r, t);
-          return `<button class="room ${v.c === 'red' ? 'alert' : ''}" style="--c:var(--${v.c})" data-room="${esc(r.room)}"
-            title="${esc(p.start + '–' + p.end + ' ' + p.subj_code + ' ' + p.subj_name + ' · ' + SHORT[p.state])}"><b>${esc(r.label)}</b><small>${esc(v.word)}</small></button>`;
-        }).join('')}</div></div>`).join('') + '</div>';
+        rs.sort((x, y) => x.room.localeCompare(y.room)).map(tile).join('')}</div></div>`).join('') + '</div>';
   }).join('') || '<p class="muted">ไม่มีการสอบในวันนี้</p>';
 
   // รวมห้องที่ปัญหาเดียวกันเป็นบรรทัดเดียว · แยก ด่วน / ติดตาม
@@ -229,9 +320,25 @@ function render() {
     return gs.length ? `<h3 class="sec">${title}</h3>` + gs.map(g => `<div class="al ${lvl === 'warn' ? 'warn' : ''}"><b>${esc(g.key)} · ${g.rooms.size} ห้อง</b>
       <div class="rms">${[...g.rooms].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([k, l]) => `<span data-room="${esc(k)}">${esc(l)}</span>`).join('')}</div></div>`).join('') : '';
   };
-  $('alerts').innerHTML = alerts.length ? sec('red', '🔴 ด่วน') + sec('warn', '🟡 ติดตาม')
+  const reds = alerts.some(x => x.a.lvl === 'red');
+  $('alerts').innerHTML = TV
+    ? (reds ? sec('red', '🔴 ด่วน') : '<p style="font-size:22px">✅ ไม่มีเรื่องด่วน</p>')
+      + (alerts.length - alerts.filter(x => x.a.lvl === 'red').length ? `<p class="muted">🟡 ติดตามอีก ${Object.values(groups).filter(g => g.lvl === 'warn').length} เรื่อง — ดูที่มุมมองแบบละเอียด</p>` : '')
+    : alerts.length ? sec('red', '🔴 ด่วน') + sec('warn', '🟡 ติดตาม')
     : '<p class="muted">✅ ไม่มีรายการค้าง ณ เวลา ' + esc($('at').value) + '</p>';
 }
+
+// จอติดผนัง: ย่อป้ายห้องจนพอดีกรอบ (ไม่มีใครเลื่อนจอ)
+function fitTv() {
+  const box = $('map');
+  for (let k = 1; k >= 0.55; k -= 0.05) { box.style.setProperty('--k', k.toFixed(2)); if (box.scrollHeight <= box.clientHeight + 2) break; }
+}
+addEventListener('resize', () => { if (TV) fitTv(); });
+// จอติดผนัง: แจ้งเตือนยาวเกินกรอบ → เลื่อนเองช้า ๆ แล้ววนกลับบนสุด
+setInterval(() => {
+  const el = $('alerts'); if (!TV || el.scrollHeight <= el.clientHeight + 2) { el.scrollTop = 0; return; }
+  el.scrollTop = el.scrollTop + el.clientHeight >= el.scrollHeight - 2 ? 0 : el.scrollTop + 1;
+}, 60);
 
 // ---------- ผังโรงเรียนแบบเรียบ (จาก PTNK_map) : สีอาคาร = ห้องที่แย่ที่สุดในอาคาร ----------
 const C = window.CAMPUS;
@@ -268,6 +375,96 @@ $('campus').addEventListener('click', e => {
   document.querySelectorAll('.bld.hl').forEach(x => x.classList.remove('hl'));
   el.classList.add('hl'); el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
+
+// ---------- แนะนำเส้นทางเดินจ่าย/เก็บซอง ----------
+// ห้องที่มีเรื่องค้าง (แดง/เหลือง) → รวมตามบล็อกบนผัง → เรียงบล็อกแบบ "ไปบล็อกที่ใกล้ที่สุดถัดไป" จากกองกลาง (ห้องวิชาการ อาคาร 1)
+// → แบ่งเป็นสายตามจำนวนคนเดิน (บล็อกติดกันอยู่สายเดียวกัน) · ในบล็อก: ชั้นล่างขึ้นบน
+let LAST_RV = [];
+const WKEY = 'center_walk';
+const ACT = s => /จ่าย/.test(s) && !/ไม่มีบันทึก/.test(s) ? 'จ่าย' : /คืน/.test(s) ? 'เก็บ' : 'ตรวจ';
+const RC = ['#38bdf8', '#f472b6', '#a3e635', '#fb923c'];
+function walkPlan(from, n) {
+  const cen = k => { const sh = C?.shapes.find(x => x.key === k); return sh ? [sh.r[0] + sh.r[2] / 2, sh.r[1] + sh.r[3] / 2] : null; };
+  const blocks = {};
+  LAST_RV.filter(x => x.v.c === 'red' || x.v.c === 'yellow').forEach(({ r, v }) => (blocks[keyOf(r)] ||= []).push({ r, v }));
+  let at = cen(from) || [670, 120];
+  const left = Object.keys(blocks), order = [];
+  while (left.length) {   // ระยะตามถนน (เดินเป็นมุมฉาก)
+    const d = k => { const c = cen(k); return c ? Math.abs(c[0] - at[0]) + Math.abs(c[1] - at[1]) : 1e9; };
+    left.sort((a, b) => d(a) - d(b)); const k = left.shift(); order.push(k); at = cen(k) || at;
+  }
+  const total = order.reduce((s, k) => s + blocks[k].length, 0), per = Math.ceil(total / n);
+  const runs = [[]]; let cnt = 0;
+  order.forEach(k => { if (cnt >= per && runs.length < n) { runs.push([]); cnt = 0; } runs.at(-1).push(k); cnt += blocks[k].length; });
+  return { blocks, runs: runs.filter(x => x.length), total, cen };
+}
+function showWalk() {
+  let cfg = { from: '1', n: 1 }; try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem(WKEY) || '{}') }; } catch {}
+  const keys = (C?.shapes || []).filter(x => x.key).map(x => [x.key, x.label]);
+  const { blocks, runs, total, cen } = walkPlan(cfg.from, cfg.n);
+  const lab = k => (C?.shapes.find(x => x.key === k)?.label) || (k === '-' ? 'ยังไม่ระบุห้อง (ตรวจตารางสอบ)' : 'อาคาร ' + k);
+  let svg = '';
+  if (C) {
+    const [x0, y0, w, h] = C.box;
+    svg = C.shapes.map(sh => sh.key ? `<rect class="blk ${blocks[sh.key] ? 'on' : ''}" x="${sh.r[0]}" y="${sh.r[1]}" width="${sh.r[2]}" height="${sh.r[3]}" rx="8"/>`
+      : `<rect class="ctx ${sh.kind}" x="${sh.r[0]}" y="${sh.r[1]}" width="${sh.r[2]}" height="${sh.r[3]}"/>`).join('');
+    const s0 = cen(cfg.from) || [670, 120];
+    runs.forEach((ks, i) => {
+      const pts = [s0, ...ks.map(cen).filter(Boolean)];
+      const path = pts.map((q, j) => j ? `H${q[0]} V${q[1]}` : `M${q[0]} ${q[1]}`).join(' ');   // มุมฉากตามถนน
+      svg += `<path d="${path}" fill="none" stroke="${RC[i % 4]}" stroke-width="7" stroke-linejoin="round" opacity=".85" transform="translate(${i * 8},${i * 8})"/>`;
+      ks.forEach((k, j) => { const c = cen(k); if (c) svg += `<circle cx="${c[0] + i * 8}" cy="${c[1] + i * 8}" r="20" fill="${RC[i % 4]}"/><text x="${c[0] + i * 8}" y="${c[1] + i * 8 + 9}" font-size="26">${j + 1}</text>`; });
+    });
+    svg += `<text x="${s0[0]}" y="${s0[1] - 34}" font-size="26">★ กองกลาง</text>`;
+    svg = `<svg viewBox="${x0} ${y0} ${w} ${h}">${svg}</svg>`;
+  }
+  const list = runs.map((ks, i) => `<div class="rn" style="--rc:${RC[i % 4]}"><b>${runs.length > 1 ? 'สาย ' + 'ABCD'[i] + ' · ' : ''}${ks.reduce((s, k) => s + blocks[k].length, 0)} ห้อง</b><ol>${
+    ks.map(k => {
+      const rs = blocks[k].sort((a, b) => String(a.r.floor).localeCompare(String(b.r.floor), 'th', { numeric: true }) || a.r.room.localeCompare(b.r.room));
+      return `<li><b>${esc(lab(k))}</b> ${rs.map(({ r, v }) => `<span class="tag ${v.c === 'red' ? 'red' : ''}">${esc(r.label)} ${ACT(v.word)}</span>`).join('')}</li>`;
+    }).join('')}</ol></div>`).join('');
+  $('dlg').classList.add('wide');
+  $('dlgBody').innerHTML = `<h2>🚶 เส้นทางเดิน · ${esc($('at').value)} น. · ${total} ห้องที่ค้าง</h2>
+    <p class="noprint">กองกลางอยู่ที่ <select id="wFrom">${keys.map(([k, l]) => `<option value="${esc(k)}" ${k === cfg.from ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      คนเดิน <select id="wN">${[1, 2, 3, 4].map(x => `<option ${x == cfg.n ? 'selected' : ''}>${x}</option>`).join('')}</select> คน
+      <button onclick="print()" style="font:inherit">🖨️ พิมพ์</button>
+      <span class="muted">· แดง = ด่วน · จ่าย/เก็บ = งานที่ห้องนั้น · ในอาคารเดินจากชั้นล่างขึ้นบน</span></p>
+    ${total ? `<div class="walk"><div>${svg}</div><div>${list}</div></div>` : '<p>✅ ไม่มีห้องค้าง ไม่ต้องเดิน</p>'}`;
+  const save = () => { try { localStorage.setItem(WKEY, JSON.stringify({ from: $('wFrom').value, n: +$('wN').value })); } catch {} showWalk(); };
+  $('wFrom').onchange = save; $('wN').onchange = save;
+  if (!$('dlg').open) $('dlg').showModal();
+}
+$('walkBtn').addEventListener('click', showWalk);
+$('dlg').addEventListener('close', () => $('dlg').classList.remove('wide'));
+
+// ---------- ตารางสอบแบบละเอียด (วันที่เลือก): คาบ → วิชา → ห้อง/ชั้น/กรรมการ/สถานะซอง ----------
+function showTT(q = '') {
+  const t = toMin($('at').value), key = x => x.toLowerCase();
+  const slots = {};
+  packets.forEach(p => ((slots[p.start + '–' + p.end] ||= {})[p.subj_code] ||= []).push(p));
+  const match = p => !q || key([p.subj_code, p.subj_name, p.class_name, p.room_label, p.room, ...(p.proctor_codes || []).map(nm)].join(' ')).includes(key(q));
+  let n = 0;
+  const body = Object.entries(slots).sort((a, b) => a[0].localeCompare(b[0])).map(([slot, subs]) => {
+    const [st, en] = slot.split('–'), now = toMin(st) <= t && t < toMin(en);
+    const rows = Object.values(subs).map(ps => ps.filter(match)).filter(ps => ps.length).sort((a, b) => a[0].subj_code.localeCompare(b[0].subj_code)).map(ps => {
+      n += ps.length;
+      ps.sort((a, b) => String(a.class_name).localeCompare(String(b.class_name), 'th', { numeric: true }));
+      return ps.map((p, i) => `<tr>${i ? '' : `<td rowspan="${ps.length}"><b>${esc(p.subj_code)}</b><br>${esc(p.subj_name)}<br><span class="muted">${ps.length} ห้อง</span></td>`}
+        <td><span data-room="${esc(p.room || '-')}" style="cursor:pointer">${esc(p.class_name)} → <b>${esc(p.room_label || p.room || 'ไม่ระบุห้อง')}</b></span></td>
+        <td>${esc((p.proctor_codes || []).map(nm).join(', ') || '—')}</td>
+        <td class="sts"><span style="--c:var(--${p.state})">${esc(SHORT[p.state] || p.state)}</span></td></tr>`).join('');
+    }).join('');
+    return rows ? `<h3 class="${now ? 'now' : ''}">🕘 ${esc(slot)} ${now ? '· กำลังสอบ' : ''}</h3><table><tr><th>วิชา</th><th>ชั้น → ห้องสอบ</th><th>กรรมการคุมสอบ</th><th>สถานะซอง</th></tr>${rows}</table>` : '';
+  }).join('');
+  $('dlg').classList.add('wide');
+  $('dlgBody').innerHTML = `<h2>📅 ตารางสอบ · ${esc($('date').selectedOptions[0]?.text || '')}</h2>
+    <p class="noprint"><input id="ttQ" value="${esc(q)}" placeholder="ค้น วิชา / ชั้น / ห้อง / ชื่อกรรมการ" style="font:inherit;width:320px">
+      <button onclick="print()" style="font:inherit">🖨️ พิมพ์</button> <span class="muted">${n} ซอง · กดชั้น→ห้อง เพื่อดูซองทั้งวันของห้องนั้น</span></p>
+    <div class="tt">${body || '<p class="muted">ไม่พบ</p>'}</div>`;
+  const inp = $('ttQ'); inp.oninput = () => { const v = inp.value, pos = inp.selectionStart; showTT(v); $('ttQ').focus(); $('ttQ').setSelectionRange(pos, pos); };
+  if (!$('dlg').open) $('dlg').showModal();
+}
+$('ttBtn').addEventListener('click', () => showTT());
 
 // รายละเอียดห้อง: ทุกซองของวันนั้น
 document.addEventListener('click', e => {
