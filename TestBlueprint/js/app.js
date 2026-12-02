@@ -270,13 +270,17 @@
   let cloudSavePending = false;
   let suppressCloudSave = false;
 
+  // บันทึกขึ้นฐานข้อมูลเมื่อครูกดปุ่มเท่านั้น — ที่นี่แค่แจ้งว่ามีการแก้ไขที่ยังไม่ส่งขึ้น
+  let cloudDirty = false;
   function scheduleCloudSave() {
     if (suppressCloudSave || !currentCourse) return;
-    if (!WP29.cloud || !WP29.cloud.isAvailable()) return;
-    clearTimeout(cloudSaveTimer);
-    setCloudStatus('☁ มีการแก้ไข · จะบันทึกขึ้นฐานข้อมูลอัตโนมัติ...', 'blue');
-    cloudSaveTimer = setTimeout(() => { doCloudSave(false); }, 4000);
+    cloudDirty = true;
+    setCloudStatus('● มีการแก้ไขที่ยังไม่บันทึกขึ้นฐานข้อมูล — กด "☁ บันทึกขึ้นฐานข้อมูล" เมื่อทำเสร็จ', 'amber');
   }
+
+  window.addEventListener('beforeunload', e => {
+    if (cloudDirty) { e.preventDefault(); e.returnValue = ''; }
+  });
 
   async function doCloudSave(manual) {
     clearTimeout(cloudSaveTimer);
@@ -297,6 +301,7 @@
       const res = await WP29.cloud.saveBlueprint(currentDraft, currentCourse);
       if (res.ok) {
         currentDraft.updated_at = res.updated_at;
+        cloudDirty = false;
         suppressCloudSave = true;
         try { saveDraft(); } finally { suppressCloudSave = false; }
         const t = formatThaiTime(res.updated_at);
@@ -314,13 +319,10 @@
         els.saveCloudBtn.disabled = false;
         els.saveCloudBtn.textContent = '☁ บันทึกขึ้นฐานข้อมูล';
       }
-      if (cloudSavePending) { cloudSavePending = false; scheduleCloudSave(); }
+      if (cloudSavePending) { cloudSavePending = false; doCloudSave(manual); }
     }
   }
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden' && cloudSaveTimer) doCloudSave(false);
-  });
 
   function saveDraft() {
     if (!currentDraft || !currentDraft.course_code) return;
@@ -485,7 +487,7 @@
   }
 
   function selectCourse(course, examTypeOverride, teacherOverride) {
-    if (cloudSaveTimer) doCloudSave(false);
+    cloudDirty = false;
     currentCourse = course;
     const examType = examTypeOverride || (currentDraft ? currentDraft.exam_type : 'MID');
     currentDraft = loadDraft(course, examType);
@@ -897,23 +899,47 @@
     return full.length > 110 ? full.slice(0, 107) + '...' : full;
   }
 
+  // หน่วยจากโครงสร้างรายวิชา + หน่วยที่ครูเพิ่มเองในแถวต่าง ๆ ของฉบับนี้
+  function allUnitOptions(units) {
+    const out = units.map(u => ({ unit_no: u.unit_no, unit_name: u.unit_name }));
+    for (const r of currentDraft.rows) {
+      if (r.unit_no && !out.some(u => u.unit_no === r.unit_no)) {
+        out.push({ unit_no: r.unit_no, unit_name: r.unit_name || `หน่วยที่ ${r.unit_no}`, custom: true });
+      }
+    }
+    return out;
+  }
+
+  function promptNewUnit(units) {
+    const existing = allUnitOptions(units);
+    const nums = existing.map(u => parseInt(u.unit_no, 10)).filter(n => !Number.isNaN(n));
+    const suggest = String(nums.length ? Math.max(...nums) + 1 : 1);
+    const noRaw = window.prompt('หน่วยการเรียนรู้ที่ (ตัวเลขหรือข้อความสั้น ๆ):', suggest);
+    if (noRaw === null) return null;
+    const unitNo = String(noRaw).trim();
+    if (!unitNo) return null;
+    const found = existing.find(u => u.unit_no === unitNo);
+    if (found) return found;
+    const nameRaw = window.prompt(`ชื่อหน่วยการเรียนรู้ที่ ${unitNo}:`, '');
+    if (nameRaw === null) return null;
+    return { unit_no: unitNo, unit_name: String(nameRaw).trim() };
+  }
+
   function renderRows() {
     const units = currentCourse ? WP29.unitsInRange(currentCourse, currentDraft.exam_type) : [];
     const totalRows = currentDraft.rows.length;
 
     els.rowsContainer.innerHTML = currentDraft.rows.map((row, idx) => {
       const matchedUnit = units.find(u => u.unit_no === row.unit_no) || null;
-      const unitOptions = [...units];
-      if (row.unit_no && !matchedUnit) {
-        unitOptions.unshift({ unit_no: row.unit_no, unit_name: row.unit_name || `หน่วยที่ ${row.unit_no}` });
-      }
+      const unitOptions = allUnitOptions(units);
 
       const unitSelectHtml = `
         <option value="">-- เลือกหน่วย --</option>
         ${unitOptions.map(u => {
           const selected = u.unit_no === row.unit_no ? 'selected' : '';
-          return `<option value="${escapeHtml(u.unit_no)}" ${selected}>หน่วยที่ ${escapeHtml(u.unit_no)}: ${escapeHtml(u.unit_name)}</option>`;
+          return `<option value="${escapeHtml(u.unit_no)}" ${selected}>หน่วยที่ ${escapeHtml(u.unit_no)}: ${escapeHtml(u.unit_name)}${u.custom ? ' (เพิ่มเอง)' : ''}</option>`;
         }).join('')}
+        <option value="__NEW_UNIT__">+ เพิ่มหน่วยเอง...</option>
       `;
 
       const indicators = currentCourse ? WP29.indicatorsForUnit(currentCourse, matchedUnit) : [];
@@ -1281,12 +1307,22 @@
     const field = e.target.dataset.field;
 
     if (field === 'unit') {
-      const unitNo = e.target.value;
       const units = currentCourse ? WP29.unitsInRange(currentCourse, currentDraft.exam_type) : [];
-      const u = units.find(x => x.unit_no === unitNo);
-      row.unit_no = unitNo;
-      row.unit_name = u ? u.unit_name : '';
-      renderRows();
+      if (e.target.value === '__NEW_UNIT__') {
+        const nu = promptNewUnit(units);
+        if (nu) {
+          row.unit_no = nu.unit_no;
+          row.unit_name = nu.unit_name;
+          row.indicator_custom = !units.some(x => x.unit_no === nu.unit_no) || row.indicator_custom;
+        }
+        renderRows();
+      } else {
+        const unitNo = e.target.value;
+        const u = allUnitOptions(units).find(x => x.unit_no === unitNo);
+        row.unit_no = unitNo;
+        row.unit_name = u ? u.unit_name : '';
+        renderRows();
+      }
     } else if (field === 'indicator_select') {
       const val = e.target.value;
       if (val === '__CUSTOM__') {
