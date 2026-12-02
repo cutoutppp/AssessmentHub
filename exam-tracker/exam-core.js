@@ -10,7 +10,7 @@
   // ห้องพิเศษที่ไม่ใช่รหัส 4 หลัก
   const SPECIAL_ROOMS = { 'ชค': { code: 'CK', building: 'ชค' }, 'ฝ': { code: 'FW', building: 'ฝ' } };
   const KNOWN_BUILDINGS = ['1', '2', '3', '4'];
-  const STATES = ['PENDING', 'SUBMITTED', 'DISPATCHED', 'ARRIVED_ROOM', 'RETURNED_CENTER', 'DELIVERED_TEACHER'];
+  const STATES = ['PENDING', 'SUBMITTED', 'DISPATCHED', 'ARRIVED_ROOM', 'RETURNED_CENTER', 'FLAGGED', 'VERIFIED', 'DELIVERED_TEACHER'];
   const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม',
     'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 
@@ -46,10 +46,14 @@
   // รับ 'YYYY-MM-DD' (พ.ศ. หรือ ค.ศ.) หรือ Date → 'YYYY-MM-DD' ค.ศ.
   function normDate(v) {
     if (v instanceof Date && !isNaN(v)) return v.toISOString().slice(0, 10);
-    const m = thaiDigits(norm(v)).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if (!m) return '';
-    let y = +m[1]; if (y > 2400) y -= 543;
-    return `${y}-${String(+m[2]).padStart(2, '0')}-${String(+m[3]).padStart(2, '0')}`;
+    const s = thaiDigits(norm(v));
+    let y, mo, d, m;
+    if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) [y, mo, d] = [+m[1], +m[2], +m[3]];
+    else if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) [d, mo, y] = [+m[1], +m[2], +m[3]]; // 28/9/2569 แบบไทย (วัน/เดือน/ปี)
+    else return '';
+    if (y > 2400) y -= 543;
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+    return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   }
 
   function splitPeople(v) {
@@ -214,7 +218,7 @@
     : { apiKey: 'AIzaSyC2E6tJKGhq07Useb5rF_xyAq46LFbFtd0', authDomain: 'tradesimschool.firebaseapp.com', projectId: 'tradesimschool' };
 
   // ส่งขึ้น Firestore: ต้องมี sgs_token (ล็อกอิน AssessmentHub) และ Backend ออก custom token ให้
-  async function upload(res) {
+  async function upload(res, kind = 'mid') {
     const sgs = root.localStorage && localStorage.getItem('sgs_token');
     if (!sgs) throw new Error('ยังไม่ได้ล็อกอิน AssessmentHub');
     const tr = await fetch(BACKEND + '/api/exam/firebase-token', { method: 'POST', headers: { Authorization: 'Bearer ' + sgs } });
@@ -234,7 +238,7 @@
     }
     await signInWithCustomToken(auth, tok.firebase_token);
     const doc = toSessionDoc(res);
-    const writes = [[['exam_sessions', res.term], { term: res.term, dates: doc.dates, states: STATES, imported_at: fs.serverTimestamp(), imported_by: tok.teaccode }]];
+    const writes = [[['exam_sessions', res.term], { term: res.term, exam_kind: kind, dates: doc.dates, states: STATES, imported_at: fs.serverTimestamp(), imported_by: tok.teaccode }]];
     doc.bundles.forEach(b => writes.push([['exam_sessions', res.term, 'bundles', b.id], b]));
     doc.packets.forEach(p => writes.push([['exam_sessions', res.term, 'packets', p.id], p]));
     for (let i = 0; i < writes.length; i += 400) {
@@ -245,6 +249,6 @@
     return writes.length;
   }
 
-  const api = { LOCAL, SUBJ_PREFIX, STATES, subjAscii, parseRoom, normDate, fromLegacyExamDb, build, toTemplateRows, toSessionDoc, upload };
+  const api = { LOCAL, BACKEND, SUBJ_PREFIX, STATES, subjAscii, parseRoom, normDate, fromLegacyExamDb, build, toTemplateRows, toSessionDoc, upload };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ExamCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -9,7 +9,7 @@
 <style>
   :root { --bg:#f6f7fb; --card:#fff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
           --ok:#059669; --okbg:#ecfdf5; --warn:#b45309; --warnbg:#fffbeb; --err:#dc2626; --errbg:#fef2f2; --accent:#4f46e5; }
-  * { box-sizing:border-box; }
+  * { box-sizing:border-box; } [hidden] { display:none !important; }
   body { margin:0; font-family:Sarabun,sans-serif; background:var(--bg); color:var(--ink); }
   header { color:#fff; padding:12px 16px; }
   header h1 { margin:0; font-size:22px; } header p { margin:2px 0 0; font-size:14px; opacity:.85; }
@@ -49,6 +49,10 @@
   <nav class="steps" id="steps"></nav>
   <section class="card" id="gate" hidden></section>
   <section class="card" id="scanCard" hidden>
+    <div id="opBox" hidden style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+      <span>ผู้สแกน:</span><select id="operator" style="font:inherit;padding:8px;border-radius:8px;border:2px solid var(--accent);flex:1 1 220px"></select>
+      <button id="leave" class="muted">ออกจากโหมดจุดสแกน</button>
+    </div>
     <div class="scan">
       <input id="code" autocomplete="off" placeholder="ยิง QR บนใบปะหน้า หรือพิมพ์รหัสวิชา เช่น ว23101" autofocus>
       <button id="cam">📷 กล้อง</button>
@@ -71,7 +75,7 @@
 </main>
 <script src="../assessment-plan/data/teacher_directory.js"></script>
 <script type="module">
-import { login, list, listWhere, getOne, getSession, transition, watch, me, LOCAL, STATE_TH } from './exam-db.js';
+import { login, list, listWhere, getOne, getSession, transition, watch, me, LOCAL, STATES, STATE_TH, stationKey, leaveStation } from './exam-db.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P = new URLSearchParams(location.search);
@@ -83,11 +87,14 @@ const STEPS = {
   dispatch: { title: '② จ่ายซองออกจากกองกลาง', who: 'กองกลาง · วันสอบ', color: '#0369a1', from: ['SUBMITTED'], to: 'DISPATCHED', group: 'bld', perDay: true, todo: 'ยังไม่จ่าย', center: true },
   arrive:   { title: 'ถึงห้องสอบ (ไม่บังคับ)', who: 'กรรมการคุมสอบ', color: '#0f766e', from: ['DISPATCHED'], to: 'ARRIVED_ROOM', group: 'bld', perDay: true, todo: 'ยังไม่ยืนยัน' },
   return:   { title: '③ รับซองคืน', who: 'กองกลาง · วันสอบ', color: '#b45309', from: ['DISPATCHED', 'ARRIVED_ROOM'], to: 'RETURNED_CENTER', group: 'bld', perDay: true, todo: 'ยังไม่คืน', center: true },
-  deliver:  { title: '④ ครูรับไปตรวจ', who: 'กองกลาง ยิงตอนครูมารับ', color: '#7c3aed', from: ['RETURNED_CENTER'], to: 'DELIVERED_TEACHER', group: 'dept', perDay: false, todo: 'ยังไม่มารับ', center: true },
+  verify:   { title: '③.5 ตรวจสอบก่อนเก็บ', who: 'กองกลาง · ผ่าน/ไม่ผ่าน', color: '#be185d', from: ['RETURNED_CENTER', 'FLAGGED'], to: 'VERIFIED', group: 'dept', perDay: false, todo: 'ยังไม่ตรวจ', center: true, verify: true },
+  deliver:  { title: '④ ครูรับไปตรวจ', who: 'กองกลาง ยิงตอนครูมารับ', color: '#7c3aed', from: ['VERIFIED'], to: 'DELIVERED_TEACHER', group: 'dept', perDay: false, todo: 'ยังไม่มารับ', center: true },
 };
-const KEY = STEPS[P.get('step')] ? P.get('step') : 'submit';
+const STATION = !!stationKey();   // เปิดจากลิงก์จุดสแกน (ไม่ต้องล็อกอิน) → เฉพาะขั้นของกองกลาง
+if (STATION) { delete STEPS.submit; delete STEPS.arrive; }
+const KEY = STEPS[P.get('step')] ? P.get('step') : (STATION ? 'dispatch' : 'submit');
 const S = STEPS[KEY];
-const ORDER = ['PENDING', 'SUBMITTED', 'DISPATCHED', 'ARRIVED_ROOM', 'RETURNED_CENTER', 'DELIVERED_TEACHER'];
+const ORDER = STATES;
 const rank = s => ORDER.indexOf(s);
 
 $('hdr').style.background = S.color;
@@ -103,16 +110,28 @@ const groupOf = p => S.group === 'dept' ? (DEPT[p.subj_code?.[0]] || 'อื่�
 let packets = {}, groupFilter = null, lastDone = null, unwatch = null;
 const gate = h => { $('gate').innerHTML = h; $('gate').hidden = false; };
 
-try { await login(); }
+try { await login({ allowStation: true }); }
 catch (e) {
+  if (e.message === 'STATION_LINK_INVALID') { gate('<p>ลิงก์จุดสแกนนี้หมดอายุหรือถูกยกเลิกแล้ว</p><p>ขอลิงก์ใหม่จากงานวัดผล</p>'); $('who').textContent = 'ลิงก์ใช้ไม่ได้'; throw e; }
   const hub = LOCAL ? 'http://localhost:8765/' : 'https://cutoutppp.github.io/AssessmentHub/';
   gate(/HUB_LOGIN/.test(e.message) || e.message === 'NO_HUB_LOGIN'
     ? `<p>กรุณาเข้าสู่ระบบ AssessmentHub ก่อน</p><p><a href="${hub}">ไปหน้าเข้าสู่ระบบ →</a></p>`
     : `<p>เชื่อมต่อระบบไม่สำเร็จ (${esc(e.message)})</p>`);
   $('who').textContent = 'ยังไม่ได้เข้าสู่ระบบ'; throw e;
 }
-const roleTh = { admin: 'แอดมิน', center: 'กองกลาง' }[me.exam_role] || 'ครู';
-$('who').textContent = `${S.who} · ผู้ใช้: ${me.name || me.teaccode} (${roleTh}) · ภาค ${TERM}${LOCAL ? ' · 🧪 ระบบทดสอบ' : ''}`;
+const roleTh = me.station ? 'จุดสแกน' : { admin: 'แอดมิน', center: 'กองกลาง' }[me.exam_role] || 'ครู';
+$('who').textContent = `${S.who} · ${me.station ? 'จุด' : 'ผู้ใช้'}: ${me.name || me.teaccode} (${roleTh}) · ภาค ${TERM}${LOCAL ? ' · 🧪 ระบบทดสอบ' : ''}`;
+// จุดสแกน: ผู้ใช้เลือกชื่อตัวเองครั้งเดียว (บันทึกในประวัติ ไม่ใช่การยืนยันตัวตน)
+let operator = '';
+if (me.station) {
+  try { operator = localStorage.getItem('exam_operator') || ''; } catch {}
+  const names = [...new Set(Object.values(dir).map(t => t.name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'));
+  $('opBox').hidden = false;
+  $('operator').innerHTML = '<option value="">— เลือกชื่อผู้สแกน —</option>' + names.map(n => `<option ${n === operator ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  $('operator').addEventListener('change', e => { operator = e.target.value; try { localStorage.setItem('exam_operator', operator); } catch {} });
+  $('leave').addEventListener('click', () => { if (confirm('ออกจากโหมดจุดสแกนบนเครื่องนี้?')) { leaveStation(); location.reload(); } });
+}
+const byName = () => me.station ? `${me.station} · ${operator}` : null;
 if (S.center && !['admin', 'center'].includes(me.exam_role)) { gate('<p>จุดนี้สำหรับเจ้าหน้าที่กองกลางงานวัดผล</p>'); throw new Error('role'); }
 const session = await getSession(TERM).catch(() => null);
 if (!session) { gate(`<p>ยังไม่มีข้อมูลภาค ${esc(TERM)}</p>`); throw new Error('no session'); }
@@ -133,7 +152,7 @@ async function load() {
   if (unwatch) { unwatch(); unwatch = null; }
   try {
     if (S.perDay) { unwatch = watch(TERM, 'packets', m => { packets = m; render(); }, $('date').value); return; }   // สด รายวัน
-    const rows = STAFF ? await listWhere(TERM, 'packets', 'state', 'in', ORDER.slice(0, rank(S.to)))         // ค้างทั้งภาค
+    const rows = STAFF ? await listWhere(TERM, 'packets', 'state', 'in', S.from)                             // รอทำขั้นนี้ (เช่น ตรวจสอบ: รับคืนแล้ว/ไม่ผ่าน)
                        : await list(TERM, 'packets', null, me.teaccode);                                     // ของฉัน
     packets = Object.fromEntries(rows.map(p => [p.id, p])); render();
   } catch (e) {
@@ -166,16 +185,28 @@ async function handle(raw) {
       `<button data-id="${esc(p.id)}">${esc(label(p))} — ${esc(STATE_TH[p.state] || p.state)}</button>`).join('');
   } finally { busy = false; }
 }
-$('choices').addEventListener('click', e => { const id = e.target.dataset.id; if (id) { $('choices').innerHTML = ''; act(id); } });
+$('choices').addEventListener('click', e => { const b = e.target.closest('button'); if (b?.dataset.id) { $('choices').innerHTML = ''; act(b.dataset.id, b.dataset.v || null); } });
 
-async function act(id) {
+async function act(id, verdict = null) {
   try {
+    if (me.station && !operator) return fb('err', 'เลือกชื่อผู้สแกนก่อน', 'ช่องด้านบน');
     const p = packets[id] || await getOne(TERM, 'packets', id);
     if (!p) return fb('err', 'ไม่พบซองนี้ในระบบ', id);
     if (p.state === S.to || rank(p.state) > rank(S.to)) return fb('warn', `ซองนี้${STATE_TH[S.to]}ไปแล้ว`, `${label(p)} · ตอนนี้: ${STATE_TH[p.state]}`);
     if (!S.from.includes(p.state)) return fb('err', 'ยังทำขั้นนี้ไม่ได้', `${label(p)} · ตอนนี้: ${STATE_TH[p.state]} — ต้องผ่านขั้นก่อนหน้าก่อน`);
-    await transition(TERM, 'packets', p, S.to);
-    packets[id] = { ...p, state: S.to, updated_by: me.teaccode }; lastDone = { ...packets[id], prev: p.state }; $('undo').disabled = false;
+    // ③.5 ตรวจสอบ: ถาม ผ่าน/ไม่ผ่าน ก่อนบันทึก
+    if (S.verify && !verdict) {
+      fb('warn', `ตรวจสอบ ${label(p)}`, `${p.subj_name}${p.state === 'FLAGGED' ? ' · เคยตรวจไม่ผ่าน' : ''}`);
+      $('choices').innerHTML = `<button data-id="${esc(id)}" data-v="pass" style="background:var(--okbg);border:3px solid var(--ok);font-size:22px;font-weight:800;color:var(--ok)">✅ ผ่าน</button>`
+        + (p.state === 'FLAGGED' ? '' : `<button data-id="${esc(id)}" data-v="fail" style="background:var(--errbg);border:3px solid var(--err);font-size:22px;font-weight:800;color:var(--err)">❌ ไม่ผ่าน</button>`);
+      return;
+    }
+    const to = verdict === 'fail' ? 'FLAGGED' : S.to;
+    let note = '';
+    if (verdict === 'fail') { note = prompt('ไม่ผ่านเพราะอะไร (เช่น กระดาษขาด 2 แผ่น)') || ''; if (!note.trim()) return fb('warn', 'ยังไม่ได้บันทึก', 'ต้องใส่เหตุผลที่ไม่ผ่าน'); }
+    await transition(TERM, 'packets', p, to, note, byName());
+    packets[id] = { ...p, state: to, updated_by: me.teaccode }; lastDone = { ...packets[id], prev: p.state, to }; $('undo').disabled = false;
+    if (to === 'FLAGGED') { fb('err', `❌ ตรวจไม่ผ่าน — ${label(p)}`, note); render(); return; }
     // ซองอื่นของวิชาเดียวกัน (อ่านเฉพาะวิชานี้ ~1–10 ซอง)
     const sibRows = S.perDay ? [] : await listWhere(TERM, 'packets', 'subj_code', '==', p.subj_code).catch(() => []);
     sibRows.forEach(x => { if (x.id !== id) packets[x.id] = x; });
@@ -189,8 +220,8 @@ $('code').addEventListener('keydown', e => { if (e.key === 'Enter') { const v = 
 document.addEventListener('click', e => { if (!e.target.closest('button,input,select,a,#reader')) $('code').focus(); });
 
 $('undo').addEventListener('click', async () => {
-  const p = lastDone; if (!p || !confirm(`ยกเลิก "${STATE_TH[S.to]}" ของ ${label(p)}?`)) return;
-  try { await transition(TERM, 'packets', p, p.prev, 'ยกเลิกรายการ'); packets[p.id] = { ...p, state: p.prev };
+  const p = lastDone; if (!p || !confirm(`ยกเลิก "${STATE_TH[p.to || S.to]}" ของ ${label(p)}?`)) return;
+  try { await transition(TERM, 'packets', p, p.prev, 'ยกเลิกรายการ', byName()); packets[p.id] = { ...p, state: p.prev };
     fb('warn', 'ยกเลิกแล้ว', label(p)); lastDone = null; $('undo').disabled = true; render(); }
   catch (e) { fb('err', 'ยกเลิกไม่สำเร็จ', e.message); }
 });
@@ -221,7 +252,7 @@ function render() {
     .map(p => `<tr><td>${esc(p.class_name)}<br><span class="muted">ห้องสอบ ${esc(p.room_label || p.room)} · ${esc(p.date)} ${esc(p.start)}</span></td>
       <td>${esc(p.subj_code)} ${esc(p.subj_name)}</td>
       <td>${esc((S.group === 'dept' ? p.teacher_codes : p.proctor_codes || []).map(nm).join(', '))}</td>
-      <td>${esc(STATE_TH[p.state])}</td></tr>`).join('') || `<tr><td colspan="4">🎉 ครบทุกซองแล้ว</td></tr>`;
+      <td${p.state === 'FLAGGED' ? ' style="color:var(--err);font-weight:700"' : ''}>${esc(STATE_TH[p.state])}</td></tr>`).join('') || `<tr><td colspan="4">🎉 ครบทุกซองแล้ว</td></tr>`;
 }
 $('groups').addEventListener('click', e => { const k = e.target.closest('.grp')?.dataset.g; if (k) { groupFilter = groupFilter === k ? null : k; render(); } });
 $('copyLine').addEventListener('click', async () => {

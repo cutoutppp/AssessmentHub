@@ -50,6 +50,7 @@
     <h2>1. เลือกข้อมูล</h2>
     <div class="row">
       <span>ภาค (ปี 2 หลัก + ภาค):</span><input type="text" id="term" value="692">
+      <span>การสอบ:</span><select id="kind"><option value="mid">กลางภาค</option><option value="final">ปลายภาค</option></select>
       <label class="btn">📄 เลือกไฟล์ Excel / CSV ตาม template<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label>
       <button id="loadSample">ใช้ข้อมูลตัวอย่าง ภาค 1/2569</button>
       <button id="dlTemplate">⬇ ดาวน์โหลด template</button>
@@ -78,7 +79,44 @@
       <span class="muted" id="uploadNote">ส่งขึ้นฐานข้อมูลได้เมื่อไม่มีปัญหาระดับ "ต้องแก้" และล็อกอิน AssessmentHub ในฐานะแอดมิน</span>
     </div>
   </section>
+  <section class="card" id="stationCard">
+    <h2>ลิงก์จุดสแกน (กองกลาง — ไม่ต้องล็อกอิน)</h2>
+    <p class="muted">เปิดลิงก์บนเครื่องที่จุดรับ-ส่งซอง สแกนได้ทันที (จ่ายซอง / รับคืน / ตรวจสอบ / ครูรับไปตรวจ) · เฉพาะแอดมินสร้างได้ · ลิงก์หลุดไปใครก็สแกนได้ — เก็บไว้เฉพาะเครื่องที่จุด</p>
+    <div class="row">
+      <span>ชื่อจุด:</span><input type="text" id="stName" value="กองกลาง1" maxlength="40">
+      <span>ใช้ได้</span><input type="number" id="stDays" value="30" min="1" max="120" style="width:70px"><span>วัน</span>
+      <button id="stMake">สร้างลิงก์</button>
+    </div>
+    <div id="stOut" hidden style="margin-top:10px">
+      <div id="stQr" style="width:180px"></div>
+      <input type="text" id="stUrl" readonly style="width:100%;margin-top:8px">
+      <p class="muted" id="stNote"></p>
+      <button id="stCopy">📋 คัดลอกลิงก์</button>
+    </div>
+    <p class="muted">ยกเลิกทุกลิงก์ทันที: ให้ตั้งค่า <code>EXAM_STATION_EPOCH</code> บน Cloud Run เป็นค่าใหม่</p>
+  </section>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+document.getElementById('stMake').addEventListener('click', async () => {
+  const note = document.getElementById('stNote'), out = document.getElementById('stOut');
+  const sgs = localStorage.getItem('sgs_token');
+  if (!sgs) { alert('กรุณาเข้าสู่ระบบ AssessmentHub (แอดมิน) ก่อน'); return; }
+  const station = document.getElementById('stName').value.trim();
+  const days = +document.getElementById('stDays').value || 30;
+  const r = await fetch(ExamCore.BACKEND + '/api/exam/station-link', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sgs }, body: JSON.stringify({ station, days }) });
+  if (r.status === 403) { alert('เฉพาะแอดมินสร้างลิงก์ได้'); return; }
+  if (!r.ok) { alert('สร้างลิงก์ไม่สำเร็จ (' + r.status + ')'); return; }
+  const t = await r.json();
+  const url = new URL('scan.html?term=' + encodeURIComponent(document.getElementById('term').value) + '&key=' + encodeURIComponent(t.key), location.href).href;
+  document.getElementById('stUrl').value = url;
+  document.getElementById('stQr').innerHTML = ''; new QRCode(document.getElementById('stQr'), { text: url, width: 180, height: 180 });
+  note.textContent = `จุด "${t.station}" · หมดอายุ ${new Date(t.expires_at).toLocaleString('th-TH')}`;
+  out.hidden = false;
+});
+document.getElementById('stCopy').addEventListener('click', () => navigator.clipboard.writeText(document.getElementById('stUrl').value));
+</script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -121,7 +159,8 @@
 
   $('file').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
-    const wb = XLSX.read(await f.arrayBuffer(), { cellDates: true });
+    // CSV: อ่านเป็นข้อความตรงๆ (ไม่ให้ SheetJS เดาวันที่เป็น M/D/YY)
+    const wb = XLSX.read(await f.arrayBuffer(), /\.csv$/i.test(f.name) ? { raw: true } : { cellDates: true });
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: false, dateNF: 'yyyy-mm-dd' });
     issueFilter = 'all'; show(rows, `ไฟล์: ${f.name} (ชีต ${wb.SheetNames[0]})`);
   });
@@ -148,7 +187,7 @@
 
   $('upload').addEventListener('click', async () => {
     $('uploadNote').textContent = 'กำลังส่ง…';
-    try { const n = await ExamCore.upload(result); $('uploadNote').textContent = `ส่งขึ้นฐานข้อมูลแล้ว ${n} รายการ`; }
+    try { const n = await ExamCore.upload(result, $('kind').value); $('uploadNote').textContent = `ส่งขึ้นฐานข้อมูลแล้ว ${n} รายการ`; }
     catch (err) { $('uploadNote').textContent = 'ส่งไม่สำเร็จ: ' + err.message; }
   });
 })();

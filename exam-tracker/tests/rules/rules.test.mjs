@@ -80,8 +80,24 @@ test('③ รับคืนได้ทั้งจาก จ่ายแล้
   await setState('ARRIVED_ROOM');
   await assertSucceeds(move(as('440', 'center'), '440', `packets/${PKT}`, 'RETURNED_CENTER'));
 });
-test('④ ครูรับไปตรวจ บันทึกโดยกองกลาง', async () => {
+test('③.5 ตรวจสอบ: ผ่าน/ไม่ผ่าน โดยกองกลาง · ครูทั่วไปทำไม่ได้', async () => {
   await setState('RETURNED_CENTER');
+  await assertFails(move(as('601'), '601', `packets/${PKT}`, 'VERIFIED'));
+  await assertSucceeds(move(as('440', 'center'), '440', `packets/${PKT}`, 'FLAGGED'));
+  await assertSucceeds(move(as('440', 'center'), '440', `packets/${PKT}`, 'VERIFIED'));   // แก้แล้ว
+});
+test('ยังไม่ตรวจสอบ → ครูรับไปตรวจไม่ได้', async () => {
+  await setState('RETURNED_CENTER');
+  await assertFails(move(as('440', 'center'), '440', `packets/${PKT}`, 'DELIVERED_TEACHER'));
+  await setState('FLAGGED');
+  await assertFails(move(as('440', 'center'), '440', `packets/${PKT}`, 'DELIVERED_TEACHER'));
+});
+test('ลิงก์จุดสแกน (ST:…) ทำหน้าที่กองกลางได้', async () => {
+  await setState('SUBMITTED');
+  await assertSucceeds(move(as('ST:กองกลาง1', 'center'), 'ST:กองกลาง1', `packets/${PKT}`, 'DISPATCHED'));
+});
+test('④ ครูรับไปตรวจ บันทึกโดยกองกลาง', async () => {
+  await setState('VERIFIED');
   await assertFails(move(as('601'), '601', `packets/${PKT}`, 'DELIVERED_TEACHER'));
   await assertSucceeds(move(as('440', 'center'), '440', `packets/${PKT}`, 'DELIVERED_TEACHER'));
 });
