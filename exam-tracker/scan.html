@@ -114,6 +114,7 @@ const gate = h => { $('gate').innerHTML = h; $('gate').hidden = false; };
 try { await login({ allowStation: true }); }
 catch (e) {
   if (e.message === 'STATION_LINK_INVALID') { gate('<p>ลิงก์จุดสแกนนี้หมดอายุหรือถูกยกเลิกแล้ว</p><p>ขอลิงก์ใหม่จากงานวัดผล</p>'); $('who').textContent = 'ลิงก์ใช้ไม่ได้'; throw e; }
+  if (e.message === 'STATION_LINK_WRONG_PAGE') { gate('<p>QR นี้เป็นลิงก์ส่งข้อสอบเข้าตู้ ไม่ใช่ลิงก์จุดสแกน</p><p>สแกน QR จากแผ่นตั้งค่าเครื่องประจำจุดแทน</p>'); $('who').textContent = 'ลิงก์ผิดหน้า'; throw e; }
   const hub = LOCAL ? 'http://localhost:8765/' : 'https://cutoutppp.github.io/AssessmentHub/';
   gate(/HUB_LOGIN/.test(e.message) || e.message === 'NO_HUB_LOGIN'
     ? `<p>กรุณาเข้าสู่ระบบ AssessmentHub ก่อน</p><p><a href="${hub}">ไปหน้าเข้าสู่ระบบ →</a></p>`
@@ -215,7 +216,7 @@ async function act(id, verdict = null) {
     const done = sib.filter(x => rank(x.state) >= rank(S.to)).length;
     fb('ok', `✅ ${STATE_TH[S.to]} — ${label(p)}`, `${p.subj_name} · วิชานี้ ${done}/${sib.length} ซอง${done < sib.length ? ' · ยังขาด: ' + sib.filter(x => rank(x.state) < rank(S.to)).map(x => x.class_name).join(', ') : ' ครบแล้ว'}`);
     render();
-  } catch (e) { fb('err', 'บันทึกไม่สำเร็จ', e.code === 'permission-denied' ? 'ไม่มีสิทธิ์บันทึกขั้นนี้' : e.message); }
+  } catch (e) { fb('err', 'บันทึกไม่สำเร็จ', e.code === 'permission-denied' ? 'สถานะซองเปลี่ยนไปแล้ว (อาจมีเครื่องอื่นสแกนก่อน) หรือไม่มีสิทธิ์ขั้นนี้ - กด ↻ รีเฟรช' : e.message); }
 }
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') { const v = e.target.value; e.target.value = ''; handle(v); } });
 document.addEventListener('click', e => { if (!e.target.closest('button,input,select,a,#reader')) $('code').focus(); });
