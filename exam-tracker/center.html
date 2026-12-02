@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>จอกองกลาง — วันสอบ</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0f172a; --panel:#111c33; --line:#1e2b47; --ink:#e2e8f0; --muted:#94a3b8;
+          --PENDING:#475569; --SUBMITTED:#64748b; --DISPATCHED:#2563eb; --ARRIVED_ROOM:#0d9488; --RETURNED_CENTER:#d97706;
+          --FLAGGED:#dc2626; --VERIFIED:#16a34a; --DELIVERED_TEACHER:#7c3aed; --none:#1e293b; --alert:#ef4444; }
+  * { box-sizing:border-box; } [hidden] { display:none !important; }
+  body { margin:0; font-family:Sarabun,sans-serif; background:var(--bg); color:var(--ink); font-size:16px; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 16px; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:22px; } header .muted { font-size:14px; }
+  .ctl { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .ctl select, .ctl input { font:inherit; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:5px 8px; }
+  .clock { font-size:26px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .live { font-size:13px; color:var(--muted); }
+  main { padding:12px 16px; display:grid; gap:12px; grid-template-columns:minmax(0,1fr) 340px; align-items:start; }
+  @media (max-width:1000px) { main { grid-template-columns:minmax(0,1fr); } }
+  .counts { grid-column:1/-1; display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; }
+  .count { background:var(--panel); border:1px solid var(--line); border-left:6px solid var(--c); border-radius:10px; padding:8px 10px; }
+  .count b { display:block; font-size:30px; line-height:1.1; font-variant-numeric:tabular-nums; } .count span { color:var(--muted); font-size:14px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .bld { margin-bottom:14px; } .bld h3 { margin:0 0 6px; font-size:17px; } .bld h3 small { color:var(--muted); font-weight:400; }
+  .floor { display:grid; grid-template-columns:48px minmax(0,1fr); gap:6px; margin-bottom:6px; align-items:stretch; }
+  .floor > span { color:var(--muted); font-size:13px; display:flex; align-items:center; }
+  .rooms { display:flex; gap:6px; flex-wrap:wrap; }
+  .room { width:92px; min-height:64px; border-radius:8px; padding:4px 6px; background:var(--c, var(--none)); color:#fff; cursor:pointer; border:2px solid transparent; font:inherit; text-align:left; }
+  .room b { display:block; font-size:20px; line-height:1.1; } .room small { display:block; font-size:12px; opacity:.9; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .room.idle { opacity:.45; }
+  .room.alert { border-color:#fff; box-shadow:0 0 0 3px var(--alert); animation:pulse 1.4s infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 6px rgba(239,68,68,.25); } }
+  .legend { display:flex; gap:10px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin-bottom:10px; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; background:var(--c); vertical-align:-1px; margin-right:4px; }
+  h2 { margin:0 0 8px; font-size:18px; }
+  .al { border-left:5px solid var(--alert); background:#2a1420; border-radius:8px; padding:7px 10px; margin-bottom:6px; cursor:pointer; }
+  .al.warn { border-color:#f59e0b; background:#2a2414; }
+  .al b { font-size:16px; } .al div { font-size:13px; color:var(--muted); }
+  .muted { color:var(--muted); }
+  dialog { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:12px; max-width:720px; width:92vw; }
+  dialog table { width:100%; border-collapse:collapse; font-size:14px; } dialog td, dialog th { padding:6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  .st { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--c); color:#fff; font-size:13px; white-space:nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>🖥 จอกองกลาง — วันสอบ</h1><div class="muted" id="sub">กำลังเชื่อมต่อ…</div></div>
+  <div class="ctl">
+    <select id="date"></select>
+    <label class="muted">เวลา <input type="time" id="at" step="300"></label>
+    <button id="nowBtn" style="font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer">ตอนนี้</button>
+    <span class="clock" id="clock">--:--</span>
+    <span class="live" id="live">● กำลังเชื่อมต่อ</span>
+  </div>
+</header>
+<main>
+  <section class="counts" id="counts"></section>
+  <section class="panel">
+    <div class="legend" id="legend"></div>
+    <div id="map"><p class="muted">กำลังโหลด…</p></div>
+  </section>
+  <aside class="panel">
+    <h2>⚠️ ต้องจัดการเดี๋ยวนี้</h2>
+    <div id="alerts"></div>
+  </aside>
+</main>
+<dialog id="dlg"><div id="dlgBody"></div><p style="text-align:right;margin:8px 0 0"><button onclick="dlg.close()" style="font:inherit">ปิด</button></p></dialog>
+<script src="../assessment-plan/data/teacher_directory.js"></script>
+<script type="module">
+import { watch, list, getSession, LOCAL, STATE_TH } from './exam-db.js';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P = new URLSearchParams(location.search);
+const TERM = P.get('term') || '692';
+const dir = window.TEACHER_CODE_MAP || {};
+const nm = c => dir[c]?.name || (String(c).startsWith('N:') ? String(c).slice(2) : String(c));
+const ORDER = ['PENDING', 'SUBMITTED', 'DISPATCHED', 'ARRIVED_ROOM', 'RETURNED_CENTER', 'FLAGGED', 'VERIFIED', 'DELIVERED_TEACHER'];
+const SHORT = { PENDING: 'ยังไม่ส่ง', SUBMITTED: 'ในตู้', DISPATCHED: 'จ่ายแล้ว', ARRIVED_ROOM: 'ถึงห้อง', RETURNED_CENTER: 'รับคืน', FLAGGED: 'ไม่ผ่าน', VERIFIED: 'ตรวจผ่าน', DELIVERED_TEACHER: 'ครูรับแล้ว' };
+const BLD = { '-': 'ยังไม่ระบุห้อง (ตรวจตารางสอบ)', '1': 'อาคาร 1', '2': 'อาคาร 2', '3': 'อาคาร 3 (อาคารหลัก)', '4': 'อาคาร 4', 'ชค': 'ชั่วคราว (ชค)', 'ฝ': 'อาคารฝึกงาน (ฝ)' };
+// เกณฑ์แจ้งเตือน (นาที)
+const WARN_BEFORE = 15, LATE_RETURN = 15;
+
+const toMin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + m; };
+const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+const rank = s => ORDER.indexOf(s);
+
+let packets = [], follow = !P.get('at');   // follow = เวลาเดินตามนาฬิกา
+
+$('legend').innerHTML = ORDER.map(s => `<span><i style="--c:var(--${s})"></i>${SHORT[s]}</span>`).join('') + '<span><i style="--c:var(--alert)"></i>เลยเวลา</span>';
+
+const session = await getSession(TERM).catch(() => null);
+if (!session?.dates?.length) { $('map').innerHTML = `<p>ยังไม่มีตารางสอบของภาค ${esc(TERM)} — นำเข้าที่หน้า "นำเข้าข้อมูลจัดสอบ"</p>`; $('sub').textContent = ''; $('live').textContent = ''; throw new Error('no timetable'); }
+const dates = [...session.dates].sort();
+$('date').innerHTML = dates.map(d => `<option value="${d}">${new Date(d + 'T00:00').toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' })}</option>`).join('');
+$('date').value = P.get('date') && dates.includes(P.get('date')) ? P.get('date') : dates.includes(today) ? today : dates[0];
+$('at').value = P.get('at') || hhmm(nowMin());
+$('sub').textContent = `ภาค ${TERM} · ${session.exam_kind === 'final' ? 'ปลายภาค' : 'กลางภาค'} · ซองรายห้อง${LOCAL ? ' · 🧪 ระบบทดสอบ' : ''}`;
+
+// ---------- โหลดรายวัน: อ่านครั้งแรก แล้วฟังสด (ถ้าฟังสดไม่มา รีเฟรชทุก 1 นาที) ----------
+let unwatch = null, poll = null, liveOk = false;
+const stamp = t => $('live').textContent = t + ' · ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+async function load() {
+  if (unwatch) unwatch(); if (poll) clearInterval(poll); liveOk = false;
+  const d = $('date').value;
+  const refresh = async () => { try { packets = await list(TERM, 'packets', d); stamp(liveOk ? '● สด' : '↻ อัปเดต'); render(); } catch { $('live').textContent = '⚠️ เชื่อมต่อไม่ได้ — กำลังลองใหม่'; } };
+  await refresh();
+  unwatch = watch(TERM, 'packets', m => { liveOk = true; if (poll) { clearInterval(poll); poll = null; } packets = Object.values(m); stamp('● สด'); render(); }, d);
+  setTimeout(() => { if (!liveOk && !poll) poll = setInterval(refresh, 60000); }, 20000);
+}
+$('date').addEventListener('change', load);
+$('at').addEventListener('change', () => { follow = false; render(); });
+$('nowBtn').addEventListener('click', () => { follow = true; $('date').value = dates.includes(today) ? today : $('date').value; $('at').value = hhmm(nowMin()); load(); });
+setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }); if (follow) { $('at').value = hhmm(nowMin()); render(); } }, 15000);
+$('clock').textContent = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+
+// ---------- ซองของแต่ละห้อง ณ เวลาที่เลือก ----------
+// ซองที่กำลังสอบ (start–end) > ซองถัดไปที่ยังไม่เริ่ม > ซองล่าสุดที่จบแล้ว
+function currentOf(list, t) {
+  const s = [...list].sort((a, b) => toMin(a.start) - toMin(b.start));
+  return s.find(p => toMin(p.start) <= t && t < toMin(p.end)) || s.find(p => toMin(p.start) > t) || s[s.length - 1];
+}
+// แจ้งเตือน: ใกล้เวลาแต่ยังไม่จ่าย / เลยเวลาแล้วยังไม่จ่าย / สอบจบนานแล้วยังไม่คืน / ตรวจไม่ผ่าน
+function alertOf(p, t) {
+  const st = toMin(p.start), en = toMin(p.end), r = rank(p.state);
+  // pri: 1 เร่งที่สุด
+  if (r < rank('DISPATCHED') && t >= st && t < en) return { lvl: 'red', pri: 1, msg: `เริ่มสอบแล้ว (${p.start}) ยังไม่จ่ายซอง` };
+  if (r < rank('DISPATCHED') && t >= st - WARN_BEFORE && t < st) return { lvl: 'warn', pri: 2, msg: `อีก ${st - t} นาทีเริ่มสอบ ยังไม่จ่ายซอง` };
+  if (r >= rank('DISPATCHED') && r < rank('RETURNED_CENTER') && t >= en + LATE_RETURN) return { lvl: 'red', pri: 3, msg: `สอบจบ ${p.end} แล้ว ยังไม่คืนซอง` };
+  if (p.state === 'FLAGGED') return { lvl: 'warn', pri: 4, msg: 'ตรวจไม่ผ่าน — รอแก้' };
+  if (r < rank('DISPATCHED') && t >= en) return { lvl: 'warn', pri: 5, msg: `คาบสอบผ่านไปแล้ว (${p.start}–${p.end}) ไม่มีบันทึกจ่ายซอง` };
+  return null;
+}
+
+function render() {
+  const t = toMin($('at').value);
+  // ตัวเลขรวมทั้งวัน
+  const c = {}; packets.forEach(p => c[p.state] = (c[p.state] || 0) + 1);
+  $('counts').innerHTML = ORDER.filter(s => s !== 'PENDING' || c.PENDING).map(s => `<div class="count" style="--c:var(--${s})"><b>${c[s] || 0}</b><span>${SHORT[s]}</span></div>`).join('')
+    + `<div class="count" style="--c:var(--muted)"><b>${packets.length}</b><span>ซองทั้งวัน</span></div>`;
+
+  // ห้อง → ซอง
+  const rooms = {};
+  packets.forEach(p => (rooms[p.room || '-'] ||= { room: p.room || '-', label: p.room_label || p.room || 'ไม่ระบุ', building: p.building || '-', floor: p.floor || '-', list: [] }).list.push(p));
+  const alerts = [];
+  const blds = {};
+  Object.values(rooms).forEach(r => {
+    r.cur = currentOf(r.list, t);
+    r.alert = r.list.map(p => ({ p, a: alertOf(p, t) })).filter(x => x.a);
+    r.alert.forEach(x => alerts.push({ ...x, room: r }));
+    ((blds[r.building] ||= {})[r.floor] ||= []).push(r);
+  });
+  const bOrder = k => ({ '1': 1, '2': 2, '3': 3, '4': 4 })[k] || 9;
+  $('map').innerHTML = Object.entries(blds).sort((a, b) => bOrder(a[0]) - bOrder(b[0]) || a[0].localeCompare(b[0], 'th')).map(([b, floors]) => {
+    const all = Object.values(floors).flat();
+    const back = all.filter(r => r.list.every(p => rank(p.state) >= rank('RETURNED_CENTER'))).length;
+    return `<div class="bld"><h3>${esc(BLD[b] || 'อาคาร ' + b)} <small>· ${all.length} ห้อง · คืนครบแล้ว ${back}</small></h3>`
+      + Object.entries(floors).sort((x, y) => String(y[0]).localeCompare(String(x[0]))).map(([f, rs]) => `<div class="floor"><span>ชั้น ${esc(f)}</span><div class="rooms">${
+        rs.sort((x, y) => x.room.localeCompare(y.room)).map(r => {
+          const p = r.cur, running = toMin(p.start) <= t && t < toMin(p.end), done = r.list.filter(x => rank(x.state) >= rank('RETURNED_CENTER')).length;
+          return `<button class="room ${r.alert.some(x => x.a.lvl === 'red') ? 'alert' : ''} ${!running && toMin(p.start) > t + 60 ? 'idle' : ''}" style="--c:var(--${p.state})" data-room="${esc(r.room)}"
+            title="${esc(p.subj_code + ' ' + p.subj_name)}"><b>${esc(r.label)}</b><small>${esc(p.start)}–${esc(p.end)} ${esc(p.subj_code)}</small><small>${SHORT[p.state]} · คืน ${done}/${r.list.length}</small></button>`;
+        }).join('')}</div></div>`).join('') + '</div>';
+  }).join('') || '<p class="muted">ไม่มีการสอบในวันนี้</p>';
+
+  alerts.sort((a, b) => a.a.pri - b.a.pri || toMin(a.p.start) - toMin(b.p.start));
+  $('alerts').innerHTML = alerts.length ? alerts.slice(0, 40).map(x => `<div class="al ${x.a.lvl === 'warn' ? 'warn' : ''}" data-room="${esc(x.room.room)}">
+      <b>ห้อง ${esc(x.room.label)}</b> · ${esc(x.a.msg)}<div>${esc(x.p.subj_code)} ${esc(x.p.class_name)} · กรรมการ ${esc((x.p.proctor_codes || []).map(nm).join(', ') || '-')}</div></div>`).join('')
+    : '<p class="muted">✅ ไม่มีรายการค้าง ณ เวลา ' + esc($('at').value) + '</p>';
+}
+
+// รายละเอียดห้อง: ทุกซองของวันนั้น
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-room]'); if (!el) return;
+  const rs = packets.filter(p => (p.room || '-') === el.dataset.room).sort((a, b) => toMin(a.start) - toMin(b.start));
+  $('dlgBody').innerHTML = `<h2>ห้อง ${esc(rs[0]?.room_label || el.dataset.room)} · ${esc($('date').selectedOptions[0].text)}</h2><table><tr><th>เวลา</th><th>วิชา / ชั้น</th><th>กรรมการ</th><th>สถานะ</th></tr>${
+    rs.map(p => `<tr><td>${esc(p.start)}–${esc(p.end)}</td><td>${esc(p.subj_code)} ${esc(p.subj_name)}<br><span class="muted">${esc(p.class_name)}</span></td>
+      <td>${esc((p.proctor_codes || []).map(nm).join(', '))}</td><td><span class="st" style="--c:var(--${p.state})">${esc(STATE_TH[p.state] || p.state)}</span></td></tr>`).join('')}</table>`;
+  $('dlg').showModal();
+});
+
+await load();
+</script>
+</body>
+</html>

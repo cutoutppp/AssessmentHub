@@ -37,3 +37,6 @@ firebase emulators:exec --only firestore --project demo-ptnk-exam "node --test e
 ```
 (ครั้งแรก: `cd exam-tracker/tests/rules; npm install`)
 Backend: `cd TeacherHub-Backend; python -m pytest tests -q`
+
+## หน้าเว็บค้างกับ emulator
+ใน emulator การเชื่อมต่อแบบ WebChannel ของ Firestore ค้างหลังคำสั่งแรก จึงตั้ง `experimentalForceLongPolling` เฉพาะตอนรันในเครื่อง (`exam-db.js`, ตัวแปร `LOCAL`) — ระบบจริงไม่ได้ใช้ค่านี้
