@@ -196,19 +196,25 @@
 
   // รายวิชาจากแผนวัดผลที่ครูยืนยัน (survey_config type sgs_confirmation_*) → มัดรายวิชา สำหรับรอบส่งข้อสอบ
   // ไม่ต้องรอตารางสอบ: ID เดียวกับที่ build() ใช้ (B{term}-{subj}) ตารางสอบที่นำเข้าทีหลังจะต่อกันได้
+  // รหัสวิชาที่ระบบหลักสูตร/แผนวัดผลพิมพ์ผิด → รหัสจริงใน SGS (View_ClassTeacher 2/2569)
+  const CODE_FIX = { 'ว22320': 'ว23220' };
   function bundlesFromPlan(plan, courses, term, directory) {
     const byName = {};
     Object.values(directory || {}).forEach(t => { byName[nameKey(t.name)] = t; });
-    const issues = [], bundles = [];
+    const issues = [], bundles = [], seen = new Set();
     for (const p of Object.values(plan || {})) {
-      const code = norm(p.course_code); if (!code) continue;
+      const raw = norm(p.course_code); if (!raw) continue;
+      const code = CODE_FIX[raw] || raw;
       const teacher_codes = [], teacher_names = [];
       (p.teachers || []).forEach(n => {
         const t = byName[nameKey(n)];
         if (t) { teacher_codes.push(String(t.code)); teacher_names.push(t.name); }
         else { teacher_codes.push('N:' + norm(n)); teacher_names.push(norm(n)); issues.push({ level: 'warn', kind: 'ไม่พบชื่อครู', msg: `${code}: ${n}` }); }
       });
-      const c = (courses || {})[code] || {};
+      const old = Object.keys(CODE_FIX).find(k => CODE_FIX[k] === code);
+      const c = (courses || {})[code] || (courses || {})[raw] || (courses || {})[old] || {};
+      if (seen.has(code)) bundles.splice(bundles.findIndex(b => b.subj_code === code), 1);
+      seen.add(code);
       bundles.push({ id: `B${term}-${subjAscii(code)}`, subj_code: code, subj_name: c.course_name || '', grade: c.grade_level || '',
         classrooms: p.classrooms || '', teacher_codes, teacher_names, state: 'PENDING', source: 'plan' });
     }
@@ -301,6 +307,6 @@
     return writes.length;
   }
 
-  const api = { LOCAL, BACKEND, SUBJ_PREFIX, STATES, subjAscii, parseRoom, normDate, fromLegacyExamDb, build, bundlesFromPlan, toTemplateRows, toSessionDoc, upload, uploadBundles, keepState };
+  const api = { CODE_FIX, LOCAL, BACKEND, SUBJ_PREFIX, STATES, subjAscii, parseRoom, normDate, fromLegacyExamDb, build, bundlesFromPlan, toTemplateRows, toSessionDoc, upload, uploadBundles, keepState };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ExamCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

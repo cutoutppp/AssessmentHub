@@ -78,3 +78,13 @@ test('keepState: นำเข้าซ้ำไม่ทับสถานะ / 
   const kept = C.keepState(row, { state: 'SUBMITTED', updated_by: '444', envelope_count: 5, subj_name: 'เก่า' });
   assert.equal(kept.state, 'SUBMITTED'); assert.equal(kept.envelope_count, 5); assert.equal(kept.subj_name, 'ใหม่');
 });
+
+test('bundlesFromPlan maps typo code ว22320 to SGS code ว23220 without duplicates', () => {
+  const plan = { 'ว22320': { course_code: 'ว22320', teachers: [] }, 'ว23220': { course_code: 'ว23220', teachers: ['x'] } };
+  const courses = { 'ว22320': { course_name: 'วิทยาศาสตร์พลังสิบ 6', grade_level: 'ม.3' } };
+  const { bundles } = C.bundlesFromPlan(plan, courses, '692', {});
+  assert.equal(bundles.length, 1);
+  assert.equal(bundles[0].subj_code, 'ว23220');
+  assert.equal(bundles[0].subj_name, 'วิทยาศาสตร์พลังสิบ 6');
+  assert.equal(bundles[0].teacher_names[0], 'x');
+});
