@@ -8,7 +8,7 @@
 <style>
   :root { --bg:#f6f7fb; --card:#fff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
           --ok:#059669; --okbg:#ecfdf5; --err:#dc2626; --errbg:#fef2f2; --accent:#4f46e5; }
-  * { box-sizing:border-box; }
+  * { box-sizing:border-box; } [hidden] { display:none !important; }
   body { margin:0; font-family:Sarabun,sans-serif; background:var(--bg); color:var(--ink); font-size:17px; }
   header { background:var(--accent); color:#fff; padding:12px 16px; }
   header h1 { margin:0; font-size:22px; } header p { margin:2px 0 0; font-size:14px; opacity:.9; }
@@ -21,17 +21,19 @@
   .subj.done { background:var(--okbg); border-color:#a7f3d0; cursor:default; }
   .subj small { display:block; color:var(--muted); font-size:14px; }
   .tag { white-space:nowrap; font-size:14px; font-weight:700; }
-  input { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:10px; }
+  input, select { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  #cCount { font-size:28px; font-weight:800; text-align:center; max-width:160px; border:2px solid var(--accent); }
   button.main { font:inherit; font-size:20px; font-weight:800; width:100%; padding:14px; border:0; border-radius:12px;
                 background:var(--accent); color:#fff; cursor:pointer; }
-  button.main:disabled { opacity:.5; cursor:wait; }
+  button.main:disabled { opacity:.5; cursor:not-allowed; }
   button.ghost { font:inherit; border:1px solid var(--line); background:#fff; border-radius:10px; padding:8px 12px; cursor:pointer; }
-  ul.rooms { margin:6px 0 12px; padding-left:20px; columns:2; }
   #msg { border-radius:10px; padding:14px; font-size:20px; font-weight:800; }
   #msg.ok { background:var(--okbg); color:var(--ok); border:3px solid var(--ok); }
   #msg.err { background:var(--errbg); color:var(--err); border:3px solid var(--err); }
   #msg small { display:block; font-size:15px; font-weight:400; color:var(--ink); }
+  #msg button { margin-top:8px; }
   .muted { color:var(--muted); font-size:14px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   #gate a { color:var(--accent); font-weight:700; }
 </style>
 </head>
@@ -39,23 +41,35 @@
 <header><h1>📥 ส่งข้อสอบเข้าตู้</h1><p id="who">กำลังเชื่อมต่อ…</p></header>
 <main>
   <section class="card" id="gate" hidden></section>
+
+  <!-- เปิดจากลิงก์ (ไม่ต้องล็อกอิน): เลือกชื่อตัวเองครั้งแรก เครื่องจำไว้ -->
+  <section class="card" id="whoCard" hidden>
+    <h2>คุณครูคือใคร</h2>
+    <select id="teacher"></select>
+    <p class="muted" style="margin:6px 0 0">เลือกครั้งเดียว เครื่องนี้จะจำไว้ · ถ้าใช้เครื่องร่วมกัน เปลี่ยนชื่อได้ตลอด</p>
+  </section>
+
   <section id="msg" hidden></section>
 
   <section class="card" id="confirm" hidden>
     <h2 id="cTitle"></h2>
-    <div class="muted" id="cTeach"></div>
-    <ul class="rooms" id="cRooms"></ul>
+    <div class="muted" id="cInfo"></div>
+    <div class="row" style="margin:14px 0">
+      <label for="cCount" style="font-weight:700">จำนวนซองที่ส่ง</label>
+      <input type="number" id="cCount" min="1" max="200" inputmode="numeric" placeholder="0">
+      <span>ซอง</span>
+    </div>
     <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:12px">
       <input type="checkbox" id="cAll" style="width:auto;margin-top:5px">
-      <span>ซองครบทุกห้อง (<b id="cN"></b> ซอง) เย็บและปิดซองเรียบร้อย</span>
+      <span>ซองครบทุกห้องที่สอบ เย็บและปิดซองเรียบร้อย</span>
     </label>
     <button class="main" id="cGo" disabled>ยืนยันส่งเข้าตู้</button>
     <p style="text-align:center;margin:10px 0 0"><button class="ghost" id="cBack">← เลือกวิชาอื่น</button></p>
   </section>
 
   <section class="card" id="pick" hidden>
-    <h2>วิชาของฉัน</h2>
-    <div id="mine"></div>
+    <h2 id="mineTitle">วิชาของฉัน</h2>
+    <div id="mine"><p class="muted">กำลังโหลด…</p></div>
     <h2 style="margin-top:14px">ฝากส่งแทนครูท่านอื่น</h2>
     <input id="q" placeholder="พิมพ์รหัสวิชา เช่น ว23101 แล้วกด Enter" autocomplete="off">
     <div id="other" style="margin-top:8px"></div>
@@ -63,7 +77,7 @@
 </main>
 <script src="../assessment-plan/data/teacher_directory.js"></script>
 <script type="module">
-import { login, list, listWhere, getSession, transition, me, LOCAL } from './exam-db.js';
+import { login, listWhere, getSession, transition, me, LOCAL } from './exam-db.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TERM = new URLSearchParams(location.search).get('term') || '692';
@@ -72,39 +86,56 @@ const nm = c => dir[c]?.name || (String(c).startsWith('N:') ? String(c).slice(2)
 const fmtTime = d => d.toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
 const gate = h => { $('gate').innerHTML = h; $('gate').hidden = false; };
 const show = (cls, h) => { $('msg').className = cls; $('msg').innerHTML = h; $('msg').hidden = false; };
+const store = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+const recall = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 
-try { await login(); }
+try { await login({ allowStation: true }); }
 catch (e) {
   const hub = LOCAL ? 'http://localhost:8765/' : 'https://cutoutppp.github.io/AssessmentHub/';
-  gate(/HUB_LOGIN/.test(e.message) || e.message === 'NO_HUB_LOGIN'
+  if (e.message === 'STATION_LINK_INVALID') gate('<p>ลิงก์นี้หมดอายุหรือถูกยกเลิกแล้ว</p><p>ขอลิงก์ใหม่จากงานวัดผล</p>');
+  else gate(/HUB_LOGIN/.test(e.message) || e.message === 'NO_HUB_LOGIN'
     ? `<p>กรุณาเข้าสู่ระบบ AssessmentHub ก่อน</p><p><a href="${hub}">ไปหน้าเข้าสู่ระบบ →</a></p>`
     : `<p>เชื่อมต่อระบบไม่สำเร็จ (${esc(e.message)}) — ลองรีเฟรช</p>`);
   $('who').textContent = 'ยังไม่ได้เข้าสู่ระบบ'; throw e;
 }
-$('who').textContent = `ผู้ส่ง: ${me.name || nm(me.teaccode)} · ภาค ${TERM}${LOCAL ? ' · 🧪 ระบบทดสอบ' : ''}`;
-if (!await getSession(TERM).catch(() => null)) { gate(`<p>ยังไม่มีข้อมูลภาค ${esc(TERM)}</p>`); throw new Error('no session'); }
+const session = await getSession(TERM).catch(() => null);
+if (!session) { gate(`<p>ยังไม่มีรายวิชาของภาค ${esc(TERM)} — แจ้งงานวัดผล</p>`); $('who').textContent = ''; throw new Error('no session'); }
 
-// ---------- รวมซองเป็นรายวิชา ----------
-const bySubj = rows => {
-  const m = {};
-  for (const p of rows) (m[p.subj_code] ||= { code: p.subj_code, name: p.subj_name, packets: [] }).packets.push(p);
-  return Object.values(m).sort((a, b) => a.code.localeCompare(b.code, 'th'));
-};
-const pendingOf = s => s.packets.filter(p => p.state === 'PENDING');
-function subjBtn(s) {
-  const left = pendingOf(s).length;
-  const teach = [...new Set(s.packets.flatMap(p => p.teacher_codes || []))].map(nm).join(', ');
-  const tag = left ? `<span class="tag">${s.packets.length} ซอง ›</span>` : '<span class="tag" style="color:var(--ok)">✅ ส่งแล้ว</span>';
-  return `<button class="subj${left ? '' : ' done'}" data-code="${esc(s.code)}" ${left ? '' : 'disabled'}>
-    <span><b>${esc(s.code)}</b> ${esc(s.name || '')}<small>${esc(teach)}</small></span>${tag}</button>`;
+// ---------- ผู้ส่ง ----------
+// ล็อกอิน AssessmentHub → ใช้รหัสครูของตัวเอง · เปิดจากลิงก์ → เลือกชื่อ (ไม่ใช่การยืนยันตัวตน)
+const LINK = !!me.station;
+let mine = LINK ? recall('exam_submitter') : me.teaccode;
+const senderName = () => LINK ? nm(mine) : (me.name || nm(me.teaccode));
+function header() {
+  $('who').textContent = `ผู้ส่ง: ${mine ? senderName() : '— ยังไม่เลือกชื่อ —'} · ภาค ${TERM}${LOCAL ? ' · 🧪 ระบบทดสอบ' : ''}`;
 }
+if (LINK) {
+  const teachers = Object.values(dir).filter(t => t.name).sort((a, b) => a.name.localeCompare(b.name, 'th'));
+  $('teacher').innerHTML = '<option value="">— เลือกชื่อ —</option>' + teachers.map(t => `<option value="${esc(t.code)}" ${String(t.code) === mine ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+  $('teacher').addEventListener('change', e => { mine = e.target.value; store('exam_submitter', mine || null); header(); loadMine(); });
+  $('whoCard').hidden = false;
+}
+header();
+
+// ---------- รายวิชา (มัดรายวิชา: 1 วิชา = 1 รายการ ไม่ต้องรอตารางสอบ) ----------
 let cache = {};
-function renderList(el, subs) {
-  subs.forEach(s => (cache[s.code] = s));
-  el.innerHTML = subs.length ? subs.map(subjBtn).join('') : '<p class="muted">ไม่พบวิชา</p>';
+const teachOf = b => (b.teacher_codes || []).map(nm).join(', ');
+function subjBtn(b) {
+  const done = b.state !== 'PENDING';
+  const tag = done ? `<span class="tag" style="color:var(--ok)">✅ ส่งแล้ว${b.envelope_count ? ' ' + b.envelope_count + ' ซอง' : ''}</span>` : '<span class="tag">ส่ง ›</span>';
+  return `<button class="subj${done ? ' done' : ''}" data-id="${esc(b.id)}" ${done ? 'disabled' : ''}>
+    <span><b>${esc(b.subj_code)}</b> ${esc(b.subj_name || '')}<small>${esc([b.grade, teachOf(b)].filter(Boolean).join(' · '))}</small></span>${tag}</button>`;
+}
+function renderList(el, rows, empty = 'ไม่พบรายวิชาของคุณครู — ใช้ช่อง "ฝากส่งแทน" ด้านล่าง หรือแจ้งงานวัดผล') {
+  rows.forEach(b => (cache[b.id] = b));
+  rows.sort((a, b) => (a.state !== 'PENDING') - (b.state !== 'PENDING') || a.subj_code.localeCompare(b.subj_code, 'th'));
+  el.innerHTML = rows.length ? rows.map(subjBtn).join('') : `<p class="muted">${esc(empty)}</p>`;
 }
 async function loadMine() {
-  try { renderList($('mine'), bySubj(await list(TERM, 'packets', null, me.teaccode))); }
+  $('pick').hidden = false;
+  if (!mine) { $('mine').innerHTML = '<p class="muted">เลือกชื่อด้านบนก่อน</p>'; return; }
+  $('mine').innerHTML = '<p class="muted">กำลังโหลด…</p>';
+  try { renderList($('mine'), await listWhere(TERM, 'bundles', 'teacher_codes', 'array-contains', String(mine))); }
   catch (e) { $('mine').innerHTML = `<p style="color:var(--err)">โหลดไม่สำเร็จ (${esc(e.message)}) — ลองรีเฟรช</p>`; }
 }
 $('q').addEventListener('keydown', async e => {
@@ -112,49 +143,52 @@ $('q').addEventListener('keydown', async e => {
   const code = $('q').value.replace(/\s/g, '');
   if (!code) return;
   $('other').innerHTML = '<p class="muted">กำลังค้นหา…</p>';
-  try { renderList($('other'), bySubj(await listWhere(TERM, 'packets', 'subj_code', '==', code))); }
+  try { renderList($('other'), await listWhere(TERM, 'bundles', 'subj_code', '==', code), `ไม่พบวิชา ${code} ในภาค ${TERM} — ตรวจรหัสวิชา`); }
   catch (err) { $('other').innerHTML = `<p style="color:var(--err)">ค้นหาไม่สำเร็จ (${esc(err.message)})</p>`; }
 });
-// วิชาที่สอนหลายคน: ต้องเห็นซองครบทุกห้องของวิชา ไม่ใช่เฉพาะห้องที่ตัวเองสอน
-document.addEventListener('click', async e => {
-  const b = e.target.closest('button.subj'); if (!b || b.disabled) return;
-  const code = b.dataset.code;
-  try { const all = bySubj(await listWhere(TERM, 'packets', 'subj_code', '==', code))[0]; if (all) cache[code] = all; }
-  catch (err) { show('err', `โหลดซองของวิชานี้ไม่สำเร็จ<small>${esc(err.message)}</small>`); return; }
-  if (!pendingOf(cache[code]).length) { show('ok', `✅ ${esc(code)} ส่งครบแล้ว`); return; }
-  openConfirm(cache[code]);
-});
+document.addEventListener('click', e => { const b = e.target.closest('button.subj'); if (b && !b.disabled) openConfirm(cache[b.dataset.id]); });
 
-// ---------- ยืนยัน (ต้องส่งครบทุกห้อง) ----------
-let cur = null;
-function openConfirm(s) {
-  cur = s; $('msg').hidden = true;
-  $('cTitle').textContent = `${s.code} ${s.name || ''}`;
-  $('cTeach').textContent = 'ครูผู้สอน: ' + [...new Set(s.packets.flatMap(p => p.teacher_codes || []))].map(nm).join(', ');
-  $('cRooms').innerHTML = s.packets.map(p => `<li>${esc(p.class_name || p.id)} · ห้องสอบ ${esc(p.room)}</li>`).join('');
-  $('cN').textContent = s.packets.length;
-  $('cAll').checked = false; $('cGo').disabled = true;
-  $('pick').hidden = true; $('confirm').hidden = false; scrollTo(0, 0);
+// ---------- ยืนยัน: ใส่จำนวนซอง + ติ๊กครบ ----------
+let cur = null, last = null;
+function openConfirm(b) {
+  if (LINK && !mine) { show('err', 'เลือกชื่อผู้ส่งก่อน<small>ช่อง "คุณครูคือใคร" ด้านบน</small>'); scrollTo(0, 0); return; }
+  cur = b; $('msg').hidden = true;
+  $('cTitle').textContent = `${b.subj_code} ${b.subj_name || ''}`;
+  $('cInfo').textContent = [b.grade && `ชั้น ${b.grade}${b.classrooms && !b.classrooms.startsWith(b.grade) ? ' · ' + b.classrooms : ''}`,
+    'ครูผู้สอน: ' + teachOf(b), b.packet_count ? `ตามตารางสอบ ${b.packet_count} ห้อง` : ''].filter(Boolean).join(' · ');
+  $('cCount').value = b.packet_count || ''; $('cAll').checked = false; check();
+  $('pick').hidden = true; $('confirm').hidden = false; scrollTo(0, 0); $('cCount').focus();
 }
-$('cAll').addEventListener('change', () => { $('cGo').disabled = !$('cAll').checked; });
+const count = () => parseInt($('cCount').value, 10);
+function check() { const n = count(); $('cGo').disabled = !($('cAll').checked && n >= 1 && n <= 200); }
+$('cCount').addEventListener('input', check);
+$('cAll').addEventListener('change', check);
 $('cBack').addEventListener('click', () => { $('confirm').hidden = true; $('pick').hidden = false; });
 $('cGo').addEventListener('click', async () => {
+  const n = count(); if (!(n >= 1 && n <= 200)) return;
   $('cGo').disabled = true; $('cGo').textContent = 'กำลังบันทึก…';
-  const todo = pendingOf(cur); let done = 0, fail = [];
-  for (const p of todo) {
-    try { await transition(TERM, 'packets', p, 'SUBMITTED', 'submit-form'); p.state = 'SUBMITTED'; done++; }
-    catch (e) { fail.push(p.class_name || p.id); }
+  try {
+    await transition(TERM, 'bundles', cur, 'SUBMITTED', `${n} ซอง`, LINK ? `${senderName()} (ลิงก์ ${me.station})` : null, { envelope_count: n });
+    last = { ...cur }; Object.assign(cur, { state: 'SUBMITTED', envelope_count: n });
+    show('ok', `✅ ส่งเข้าตู้แล้ว — ${esc(cur.subj_code)} ${esc(cur.subj_name || '')}<small>${n} ซอง · ผู้ส่ง ${esc(senderName())} · ${fmtTime(new Date())}</small>
+      <button class="ghost" id="undo">↶ กดผิด ยกเลิก</button>`);
+  } catch (e) {
+    show('err', `บันทึกไม่สำเร็จ<small>${esc(e.code === 'permission-denied' ? 'วิชานี้อาจมีคนส่งไปแล้ว — กดรีเฟรช' : e.message)}</small>`);
   }
   $('cGo').textContent = 'ยืนยันส่งเข้าตู้';
-  $('confirm').hidden = true; $('pick').hidden = false;
-  if (fail.length) show('err', `⚠️ บันทึกไม่ครบ ${done}/${todo.length} ซอง<small>ไม่สำเร็จ: ${esc(fail.join(', '))} — กดเลือกวิชานี้อีกครั้งเพื่อส่งที่เหลือ</small>`);
-  else show('ok', `✅ ส่งเข้าตู้แล้ว — ${esc(cur.code)} ${esc(cur.name || '')}<small>${cur.packets.length} ซอง · ผู้ส่ง ${esc(me.name || nm(me.teaccode))} · ${fmtTime(new Date())}</small>`);
-  renderList($('mine'), Object.values(cache).filter(s => s.packets.some(p => (p.teacher_codes || []).includes(me.teaccode))));
-  if ($('other').children.length) $('other').innerHTML = '';
-  scrollTo(0, 0);
+  $('confirm').hidden = true; $('pick').hidden = false; $('other').innerHTML = '';
+  await loadMine(); scrollTo(0, 0);
+});
+document.addEventListener('click', async e => {
+  if (e.target.id !== 'undo' || !last) return;
+  if (!confirm(`ยกเลิกการส่ง ${last.subj_code}?`)) return;
+  try {
+    await transition(TERM, 'bundles', { ...cache[last.id] }, 'PENDING', 'ยกเลิกรายการ', LINK ? `${senderName()} (ลิงก์ ${me.station})` : null);
+    Object.assign(cache[last.id], { state: 'PENDING' }); last = null;
+    show('ok', 'ยกเลิกแล้ว<small>ส่งใหม่ได้เมื่อพร้อม</small>'); await loadMine();
+  } catch (err) { show('err', `ยกเลิกไม่สำเร็จ<small>${esc(err.message)}</small>`); }
 });
 
-$('pick').hidden = false;
 await loadMine();
 </script>
 </body>

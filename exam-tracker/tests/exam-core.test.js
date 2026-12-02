@@ -59,3 +59,22 @@ test('normDate: ISO, พ.ศ., วัน/เดือน/ปี แบบไท�
   assert.equal(C.normDate('9/28/69'), '');      // รูปแบบกำกวมจาก SheetJS → ให้ขึ้น error แทนเดาผิด
   assert.equal(C.normDate('31/13/2569'), '');
 });
+
+test('bundlesFromPlan: รายวิชาจากแผนวัดผล 2/2569 (ไม่ต้องรอตารางสอบ)', () => {
+  const w = {}; vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../TestBlueprint/data/assessment_plan_sync.js'), 'utf8'), { window: w });
+  const c = {}; vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../assessment-plan/data/courses_2_2569.js'), 'utf8'), { window: c });
+  const { bundles, issues } = C.bundlesFromPlan(w.ASSESSMENT_PLAN_SYNC, c.COURSES_2_2569, '692', DIR);
+  assert.equal(bundles.length, 218);
+  const b = bundles.find(x => x.subj_code === 'ค20206');
+  assert.equal(b.id, 'B692-MA20206');                  // ID เดียวกับที่ build() ตั้งจากตารางสอบ
+  assert.ok(b.subj_name && b.teacher_codes.length && !b.teacher_codes[0].startsWith('N:'));
+  assert.equal(b.state, 'PENDING');
+  assert.ok(issues.length <= 2, 'ชื่อครูที่หาไม่เจอ: ' + issues.map(i => i.msg).join(', '));
+});
+
+test('keepState: นำเข้าซ้ำไม่ทับสถานะ / จำนวนซอง', () => {
+  const row = { id: 'x', subj_name: 'ใหม่', state: 'PENDING' };
+  assert.deepEqual(C.keepState(row, null), row);
+  const kept = C.keepState(row, { state: 'SUBMITTED', updated_by: '444', envelope_count: 5, subj_name: 'เก่า' });
+  assert.equal(kept.state, 'SUBMITTED'); assert.equal(kept.envelope_count, 5); assert.equal(kept.subj_name, 'ใหม่');
+});

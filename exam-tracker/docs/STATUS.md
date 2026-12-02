@@ -16,8 +16,10 @@
 | Backend ออก Firebase token จากการล็อกอิน AssessmentHub | `TeacherHub-Backend/exam_auth_router.py` (branch `feat/exam-firebase-token`) | pytest 26 ผ่าน |
 | เอกสาร: ทบทวน workflow, spec R1, วิธีรันในเครื่อง | `งานวัดผล/EXAM_WORKFLOW_REVIEW_2569-2.md`, `docs/SPEC_EXAM_R1.md`, `docs/LOCAL_DEV.md` | — |
 
-| ลิงก์จุดสแกนกองกลาง (ไม่ต้องล็อกอิน, เลือกชื่อผู้สแกน) + ขั้น ③.5 ตรวจสอบ ผ่าน/ไม่ผ่าน ก่อนครูมารับ | `scan.html`, `admin-import.html`, backend `feat/exam-station-link` | rules 19/19, pytest 31/31, ทดสอบครบวงจรในเบราว์เซอร์ (emulator) · **ยังไม่ขึ้นระบบจริง** → `docs/SPEC_AGY_R3_STATION.md` |
+| ลิงก์จุดสแกนกองกลาง (ไม่ต้องล็อกอิน, เลือกชื่อผู้สแกน) + ขั้น ③.5 ตรวจสอบ ผ่าน/ไม่ผ่าน ก่อนครูมารับ | `scan.html`, `admin-import.html`, backend `feat/exam-station-link` | rules 19/19, pytest 31/31, ทดสอบครบวงจรในเบราว์เซอร์ (emulator) · ขึ้นระบบจริงแล้ว 2 ธ.ค. (ยังไม่ทดสอบด้วยบัญชีจริง) |
 | ใบปะหน้าติ๊กกลางภาค/ปลายภาคตามที่เลือกตอนนำเข้า, CSV วันที่อ่านถูก | `cover.html`, `admin-import.html`, `exam-core.js` | unit 8/8 |
+
+| ส่งข้อสอบเข้าตู้เป็นรายวิชา (จากแผนวัดผล ไม่ต้องรอตารางสอบ) + จำนวนซอง + ลิงก์ไม่ต้องล็อกอิน | `submit.html`, `admin-import.html`, backend `feat/exam-submit-link` | `docs/SPEC_R4_SUBMIT_LINK.md` · emulator เท่านั้น |
 
 ## ⏳ ต้องทำต่อ (เรียงตามความเร่ง)
 
@@ -32,7 +34,7 @@
 | 7 | จอติดตามกองกลาง (monitor) ปรับจากของรอบเดิม | Claude | 16 ธ.ค. |
 | 8 | ผัง 2D อาคาร/ชั้น ต่อจาก `PTNK_map` | Claude | 16 ธ.ค. |
 | 9 | เช็กชื่อนักเรียนด้วย QR (รอไฟล์รายชื่อตัวอย่างจาก SGS; มส เฉพาะปลายภาค) | ครู ส่งไฟล์ → Claude | 21 ธ.ค. |
-| 9b | ขึ้นระบบลิงก์จุดสแกน + ขั้นตรวจสอบ ตาม `SPEC_AGY_R3_STATION.md` แล้วสร้างลิงก์ให้แต่ละจุด | AGY → ครู | 16 ธ.ค. |
+| 9b | ~~ขึ้นระบบ R3~~ ✅ 2 ธ.ค. (backend `aed50bc`, rules deploy, endpoint ตอบ 401 ถูก) · **เหลือ:** ครูล็อกอินสร้างลิงก์ทดสอบ 1 อัน แล้วสร้างลิงก์จริงให้แต่ละจุด | ครู | 16 ธ.ค. |
 | 10 | อัปเดต `SPEC_EXAM_R1.md` เรื่องรหัสซองใหม่และ 4 จุดสแกน | Claude | — |
 
 ## ข้อควรระวัง

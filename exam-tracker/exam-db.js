@@ -51,7 +51,7 @@ export async function login({ allowStation = false } = {}) {
     if (!r.ok) throw new Error('TOKEN_FAILED_' + r.status);
     const t = await r.json();
     await signInWithCustomToken(auth, t.firebase_token);
-    me = { teaccode: t.teaccode, exam_role: t.exam_role, name: t.name, station: t.name };
+    me = { teaccode: t.teaccode, exam_role: t.exam_role, name: t.name, station: t.name, kind: t.kind || 'center' };
     return me;
   }
   const sgs = localStorage.getItem('sgs_token');
@@ -116,12 +116,12 @@ export async function getSession(term) {
 }
 
 /** เปลี่ยนสถานะ 1 รายการ + เขียน event ใน batch เดียว (ตาม firestore.rules) */
-export async function transition(term, kind, item, to, note = '', byName = null) {
+export async function transition(term, kind, item, to, note = '', byName = null, extra = {}) {
   if (!me) throw new Error('NOT_LOGGED_IN');
   const evRef = doc(collection(db, 'exam_sessions', term, 'events'));
   const b = writeBatch(db);
   b.update(doc(db, 'exam_sessions', term, kind, item.id),
-    { state: to, updated_by: me.teaccode, updated_at: serverTimestamp(), last_event_id: evRef.id });
+    { state: to, updated_by: me.teaccode, updated_at: serverTimestamp(), last_event_id: evRef.id, ...extra });
   b.set(evRef, { target_id: `${kind}/${item.id}`, from: item.state, to, by_teaccode: me.teaccode,
     by_name: byName || me.name || '', at: serverTimestamp(), device: navigator.userAgent.slice(0, 120), note });
   await b.commit();
