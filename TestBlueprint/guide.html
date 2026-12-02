@@ -3,183 +3,191 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>คู่มือ วผ.29 - โครงสร้างของแบบทดสอบ</title>
+  <title>คู่มือ วผ.29 (โครงสร้างของแบบทดสอบ) - โรงเรียนพัฒนานิคม</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { fontFamily: { sans: ['Sarabun', 'system-ui', 'sans-serif'] } } } };
+  </script>
   <style>
-    :root {
-      --bg: #f6f8fb; --surface: #fff; --fg: #1f2d3a; --muted: #5f6f7f; --line: #e2e8f0;
-      --accent: #3b5bdb; --accent-soft: #edf1ff;
-      --l1: #4f46e5; --l2: #0891b2; --l3: #059669; --l4: #ca8a04; --l5: #ea580c; --l6: #db2777;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.75 'Sarabun', system-ui, sans-serif; }
-    .wrap { max-width: 920px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-left, 0px)) 64px; }
-    a { color: var(--accent); }
-    h1 { font-size: 28px; line-height: 1.3; margin: 0; }
-    h2 { font-size: 22px; margin: 44px 0 12px; padding-top: 8px; }
-    h3 { font-size: 18px; margin: 0; }
-    p { margin: 8px 0; }
-    .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
-    .muted { color: var(--muted); }
-    .back { font-size: 15px; text-decoration: none; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
-    nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-    nav.toc a { font-size: 15px; text-decoration: none; padding: 4px 12px; border-radius: 999px; background: var(--accent-soft); }
-    .box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
-    ol.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
-    ol.steps li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; }
-    .num { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; display: grid; place-items: center; }
-    .rules { display: grid; gap: 10px; }
-    .rule { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
-    .tag { font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 6px; white-space: nowrap; }
-    .tag.err { background: #fdecea; color: #b42318; }
-    .tag.warn { background: #fef6e4; color: #9a6700; }
-    table { border-collapse: collapse; width: 100%; font-size: 15px; }
-    th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: center; }
-    th { background: #f1f5f9; }
-    .scroll { overflow-x: auto; }
-    .level { background: var(--surface); border: 1px solid var(--line); border-left: 6px solid var(--c); border-radius: 12px; padding: 18px 20px; display: grid; gap: 10px; }
-    .level + .level { margin-top: 14px; }
-    .lv-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
-    .lv-no { color: var(--c); font-weight: 700; }
-    .lv-note { font-size: 14px; color: var(--muted); }
-    .label { font-size: 14px; font-weight: 700; color: var(--muted); }
-    .kw { display: flex; flex-wrap: wrap; gap: 6px; }
-    .kw span { font-size: 15px; padding: 1px 10px; border-radius: 999px; border: 1px solid var(--line); background: #fafbfc; }
-    ul.stems { margin: 0; padding-left: 20px; }
-    .ex { background: #f8fafc; border-radius: 8px; padding: 10px 14px; font-size: 15px; }
-    .ex b { color: var(--c); }
-    .tip { background: var(--accent-soft); border-radius: 12px; padding: 14px 18px; }
-    details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; }
-    details + details { margin-top: 8px; }
-    summary { cursor: pointer; font-weight: 600; }
-    @media print { .back, nav.toc { display: none; } body { background: #fff; } .level, .box { break-inside: avoid; } }
+    html, body { font-family: 'Sarabun', system-ui, -apple-system, sans-serif; background-color: #F8FAFC; overflow-x: hidden; }
+    html { scroll-padding-top: 84px; scroll-behavior: smooth; }
+    code { background: #f1f5f9; padding: 0 4px; border-radius: 4px; }
   </style>
 </head>
-<body>
-<div class="wrap">
-  <div class="top">
-    <div>
-      <h1>คู่มือการจัดทำ วผ.29 โครงสร้างของแบบทดสอบ</h1>
-      <div class="muted">โรงเรียนพัฒนานิคม · ภาคเรียนที่ 2/2569</div>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Header (เหมือนหน้าเครื่องมือ) -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm w-full">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0 flex-1">
+        <div class="w-10 h-10 rounded-xl bg-blue-800 text-white flex items-center justify-center shrink-0 font-bold text-sm shadow-sm">วผ.29</div>
+        <div class="min-w-0 flex-1">
+          <h1 class="text-sm sm:text-lg font-bold text-slate-900 leading-snug">คู่มือการจัดทำ วผ.29 (โครงสร้างของแบบทดสอบ)</h1>
+          <p class="text-xs text-slate-500 leading-snug">โรงเรียนพัฒนานิคม · ภาคเรียนที่ 2/2569 · ขั้นตอน เกณฑ์ และคำสำคัญตามแนวคิดของบลูม</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <a href="index.html?tour=1" class="text-xs px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-semibold transition-colors">แนะนำการใช้งาน</a>
+        <a href="index.html" class="text-xs px-3 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold transition-colors">← กลับไปเครื่องมือ วผ.29</a>
+      </div>
     </div>
-    <a class="back" href="index.html">← กลับไปเครื่องมือ วผ.29</a>
-  </div>
-  <nav class="toc">
-    <a href="#steps">ขั้นตอนการใช้งาน</a>
-    <a href="#rules">เกณฑ์ที่ระบบตรวจ</a>
-    <a href="#bloom">ระดับบลูม 6 ระดับ</a>
-    <a href="#decide">วิธีตัดสินระดับ</a>
-    <a href="#faq">คำถามที่พบบ่อย</a>
-  </nav>
+  </header>
 
-  <h2 id="steps">ขั้นตอนการใช้งาน</h2>
-  <div class="box">
-    <ol class="steps">
-      <li><span class="num">1</span><div><b>เลือกรายวิชา</b><br>เลือกกลุ่มสาระฯ และชื่อครู หรือพิมพ์รหัสวิชา ระบบจะดึงหน่วยการเรียนรู้ ตัวชี้วัด และคะแนนสอบจากแผนวัดผล (วผ.19) มาให้ แล้วเลือกว่าเป็นสอบกลางภาคหรือปลายภาค</div></li>
-      <li><span class="num">2</span><div><b>กำหนดรูปแบบข้อสอบ</b><br>ใส่จำนวนข้อปรนัยและคะแนนต่อข้อ จำนวนข้ออัตนัยและคะแนนแต่ละข้อ หรือกดชุดสัดส่วนที่ระบบเสนอ คะแนนรวมต้องเท่ากับคะแนนสอบของวิชา</div></li>
-      <li><span class="num">3</span><div><b>กรอกตารางรายข้อ</b><br>หนึ่งแถวคือ หน่วย + ตัวชี้วัด + ระดับบลูม แล้วใส่เลขข้อที่วัดสิ่งนั้น เช่น <code>1-5, 8</code> ในช่องปรนัย และ <code>21</code> ในช่องอัตนัย กด "เพิ่มแถว" เมื่อตัวชี้วัดเดียวกันมีข้อสอบหลายระดับ ถ้าหน่วยไม่มีในรายการ เลือก "+ เพิ่มหน่วยเอง..."</div></li>
-      <li><span class="num">4</span><div><b>ดูผลการตรวจ</b><br>หัวข้อที่ 4 จะแสดงข้อผิดพลาด (สีแดง ต้องแก้) และข้อสังเกต (สีเหลือง) พร้อมกราฟสรุประดับบลูมทั้ง 6 ระดับ</div></li>
-      <li><span class="num">5</span><div><b>บันทึกและดาวน์โหลด</b><br>กด <b>☁ บันทึกขึ้นฐานข้อมูล</b> เมื่อทำเสร็จ (ระหว่างทำ ระบบเก็บร่างไว้ในเครื่องให้เอง) แล้วดาวน์โหลดไฟล์ Word เพื่อลงนามส่งงานวัดผล งานวัดผลจะเห็นสถานะในแดชบอร์ดหลังกดบันทึกเท่านั้น</div></li>
-    </ol>
-  </div>
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
 
-  <h2 id="rules">เกณฑ์ที่ระบบตรวจ</h2>
-  <div class="box rules">
-    <div class="rule"><span class="tag err">ต้องแก้</span><div><b>ระดับความรู้-ความจำไม่เกินร้อยละ 30</b> ของข้อสอบทั้งฉบับ</div></div>
-    <div class="rule"><span class="tag err">ต้องแก้</span><div><b>ต้องมีอย่างน้อย 3 ระดับแรก</b> คือ ความรู้-ความจำ, ความเข้าใจ และประยุกต์ใช้</div></div>
-    <div class="rule"><span class="tag err">ต้องแก้</span><div>เลขข้อต้องครบ ไม่ซ้ำ และไม่เกินจำนวนข้อที่กำหนด ทั้งปรนัยและอัตนัย</div></div>
-    <div class="rule"><span class="tag err">ต้องแก้</span><div>คะแนนรวมต้องเท่ากับคะแนนสอบของรายวิชาในแผนวัดผล</div></div>
-    <div class="rule"><span class="tag warn">ข้อสังเกต</span><div>จำนวนข้อปรนัยควรมากกว่าจำนวนข้ออัตนัย</div></div>
-    <div class="rule"><span class="tag warn">ข้อสังเกต</span><div>ตัวชี้วัดของหน่วยที่อยู่ในช่วงสอบแต่ยังไม่มีข้อสอบวัด</div></div>
-  </div>
-  <p class="muted" style="margin-top:12px">ตัวอย่างการคิดเพดานระดับความจำ (ร้อยละ 30 ปัดลง):</p>
-  <div class="scroll">
-    <table>
-      <tr><th>ข้อสอบทั้งฉบับ</th><td>10 ข้อ</td><td>15 ข้อ</td><td>20 ข้อ</td><td>23 ข้อ</td><td>30 ข้อ</td><td>40 ข้อ</td></tr>
-      <tr><th>ระดับความจำได้ไม่เกิน</th><td>3 ข้อ</td><td>4 ข้อ</td><td>6 ข้อ</td><td>6 ข้อ</td><td>9 ข้อ</td><td>12 ข้อ</td></tr>
-    </table>
-  </div>
+    <!-- สารบัญ -->
+    <nav class="flex flex-wrap gap-2 text-xs font-semibold">
+      <a href="#steps" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-slate-700">ขั้นตอนการใช้งาน</a>
+      <a href="#rules" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-slate-700">เกณฑ์ที่ระบบตรวจ</a>
+      <a href="#bloom" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-slate-700">บลูม 6 ระดับ</a>
+      <a href="#decide" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-slate-700">วิธีตัดสินระดับ</a>
+      <a href="#faq" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-slate-700">คำถามที่พบบ่อย</a>
+    </nav>
 
-  <h2 id="bloom">ระดับการเรียนรู้ตามแนวคิดของบลูม 6 ระดับ</h2>
-  <p class="muted">คำสำคัญคือคำกริยาที่บอกว่านักเรียนต้องทำอะไรกับความรู้ ใช้เป็นจุดตั้งต้นในการเขียนคำถาม ตัวอย่างคำถามเป็นแบบที่ครูนำไปปรับใช้กับเนื้อหาวิชาของตนได้</p>
+    <!-- ขั้นตอน -->
+    <section id="steps" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+      <div>
+        <h2 class="text-base font-bold text-slate-900">ขั้นตอนการใช้งาน</h2>
+        <p class="text-xs text-slate-500">ลำดับเดียวกับหัวข้อ 1–4 ในหน้าเครื่องมือ</p>
+      </div>
+      <ol class="space-y-3">
+        <li class="flex gap-3"><span class="w-7 h-7 rounded-lg bg-blue-800 text-white text-sm font-bold flex items-center justify-center shrink-0">1</span>
+          <div class="text-sm leading-relaxed"><b class="text-slate-900">เลือกรายวิชา</b><br>เลือกกลุ่มสาระฯ และชื่อครู หรือพิมพ์รหัสวิชา ระบบดึงหน่วยการเรียนรู้ ตัวชี้วัด และคะแนนสอบจากแผนวัดผล (วผ.19) มาให้ แล้วเลือกสอบกลางภาคหรือปลายภาค</div></li>
+        <li class="flex gap-3"><span class="w-7 h-7 rounded-lg bg-blue-800 text-white text-sm font-bold flex items-center justify-center shrink-0">2</span>
+          <div class="text-sm leading-relaxed"><b class="text-slate-900">รูปแบบแบบทดสอบและสัดส่วนคะแนน</b><br>ใส่จำนวนข้อปรนัยและคะแนนต่อข้อ จำนวนข้ออัตนัยและคะแนนแต่ละข้อ คะแนนรวมต้องเท่ากับคะแนนสอบของวิชา อัตนัยใช้เลขข้อต่อจากปรนัย</div></li>
+        <li class="flex gap-3"><span class="w-7 h-7 rounded-lg bg-blue-800 text-white text-sm font-bold flex items-center justify-center shrink-0">3</span>
+          <div class="text-sm leading-relaxed"><b class="text-slate-900">ตารางโครงสร้างแบบทดสอบรายข้อ</b><br>หนึ่งแถวคือ หน่วย + ตัวชี้วัด + ระดับบลูม แล้วใส่เลขข้อ เช่น <code>1-5, 8</code> ในช่องปรนัย และ <code>21</code> ในช่องอัตนัย กด "+ เพิ่มแถว" เมื่อตัวชี้วัดเดียวกันมีหลายระดับ ถ้าหน่วยไม่มีในรายการ เลือก "+ เพิ่มหน่วยเอง..."</div></li>
+        <li class="flex gap-3"><span class="w-7 h-7 rounded-lg bg-blue-800 text-white text-sm font-bold flex items-center justify-center shrink-0">4</span>
+          <div class="text-sm leading-relaxed"><b class="text-slate-900">ผลการตรวจสอบความถูกต้อง</b><br>รายการสีแดงต้องแก้ รายการสีเหลืองเป็นข้อสังเกต ดูกราฟสรุประดับบลูมใต้ตาราง</div></li>
+        <li class="flex gap-3"><span class="w-7 h-7 rounded-lg bg-blue-800 text-white text-sm font-bold flex items-center justify-center shrink-0">5</span>
+          <div class="text-sm leading-relaxed"><b class="text-slate-900">บันทึกและดาวน์โหลด</b><br>กด <span class="px-1.5 py-0.5 rounded-md bg-blue-700 text-white text-xs font-bold">☁ บันทึกขึ้นฐานข้อมูล</span> เมื่อทำเสร็จ แล้วกด <span class="px-1.5 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-bold">ดาวน์โหลด วผ.29 (.docx)</span> เพื่อพิมพ์และลงนาม งานวัดผลเห็นสถานะหลังกดบันทึกเท่านั้น</div></li>
+      </ol>
+    </section>
 
-  <div class="level" style="--c: var(--l1)">
-    <div class="lv-head"><h3><span class="lv-no">ระดับ 1</span> ความรู้-ความจำ</h3><span class="lv-note">ไม่เกินร้อยละ 30 ของทั้งฉบับ</span></div>
-    <p>นักเรียนระลึกข้อเท็จจริง ชื่อ คำนิยาม สูตร หรือลำดับเหตุการณ์ได้ตามที่เรียนมา โดยไม่ต้องตีความ</p>
-    <div class="label">คำสำคัญ</div>
-    <div class="kw"><span>บอก</span><span>ระบุ</span><span>ให้ความหมาย</span><span>ท่อง</span><span>จับคู่</span><span>เรียงลำดับ</span><span>เลือก</span><span>ยกชื่อ</span><span>บอกสูตร</span></div>
-    <div class="label">รูปแบบคำถาม</div>
-    <ul class="stems"><li>…คืออะไร / หมายถึงข้อใด</li><li>ข้อใดเป็นชื่อเรียกของ…</li><li>…เกิดขึ้นเมื่อใด / ที่ใด / ใครเป็นผู้…</li><li>สูตรการหา… คือข้อใด</li><li>จงเรียงลำดับ… จากก่อนไปหลัง</li></ul>
-    <div class="ex"><b>ตัวอย่าง (วิทยาศาสตร์)</b> ออร์แกเนลล์ใดทำหน้าที่สร้างพลังงานให้เซลล์<br><b>ตัวอย่าง (ภาษาไทย)</b> คำราชาศัพท์ของคำว่า "กิน" สำหรับพระมหากษัตริย์คือข้อใด</div>
-  </div>
+    <!-- เกณฑ์ -->
+    <section id="rules" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+      <h2 class="text-base font-bold text-slate-900">เกณฑ์ที่ระบบตรวจ</h2>
+      <div class="space-y-2 text-sm">
+        <div class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2"><span class="text-xs font-bold text-rose-700 shrink-0 mt-0.5">ต้องแก้</span><span><b>ระดับความรู้-ความจำไม่เกินร้อยละ 30</b> ของข้อสอบทั้งฉบับ</span></div>
+        <div class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2"><span class="text-xs font-bold text-rose-700 shrink-0 mt-0.5">ต้องแก้</span><span><b>ต้องมีอย่างน้อย 3 ระดับแรก</b> คือ ความรู้-ความจำ, ความเข้าใจ และประยุกต์ใช้</span></div>
+        <div class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2"><span class="text-xs font-bold text-rose-700 shrink-0 mt-0.5">ต้องแก้</span><span>เลขข้อครบ ไม่ซ้ำ และไม่เกินจำนวนข้อที่กำหนด ทั้งปรนัยและอัตนัย</span></div>
+        <div class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2"><span class="text-xs font-bold text-rose-700 shrink-0 mt-0.5">ต้องแก้</span><span>คะแนนรวมเท่ากับคะแนนสอบของรายวิชาในแผนวัดผล</span></div>
+        <div class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2"><span class="text-xs font-bold text-amber-700 shrink-0 mt-0.5">ข้อสังเกต</span><span>จำนวนข้อปรนัยควรมากกว่าจำนวนข้ออัตนัย</span></div>
+        <div class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2"><span class="text-xs font-bold text-amber-700 shrink-0 mt-0.5">ข้อสังเกต</span><span>ตัวชี้วัดของหน่วยในช่วงสอบที่ยังไม่มีข้อสอบวัด</span></div>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <p class="text-xs font-semibold text-slate-600 mb-2">เพดานระดับความจำ (ร้อยละ 30 ปัดลง)</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-center">
+            <tr class="text-slate-500 text-xs"><td class="text-left py-1 pr-3">ข้อสอบทั้งฉบับ</td><td>10</td><td>15</td><td>20</td><td>23</td><td>30</td><td>40</td></tr>
+            <tr class="font-bold text-slate-900"><td class="text-left py-1 pr-3 text-xs font-semibold text-slate-500">ความจำได้ไม่เกิน</td><td>3</td><td>4</td><td>6</td><td>6</td><td>9</td><td>12</td></tr>
+          </table>
+        </div>
+      </div>
+    </section>
 
-  <div class="level" style="--c: var(--l2)">
-    <div class="lv-head"><h3><span class="lv-no">ระดับ 2</span> ความเข้าใจ</h3><span class="lv-note">ต้องมี</span></div>
-    <p>นักเรียนอธิบายด้วยคำพูดของตนเอง แปลความ ตีความ สรุปใจความ หรือยกตัวอย่างใหม่ที่ไม่ใช่ตัวอย่างในหนังสือ</p>
-    <div class="label">คำสำคัญ</div>
-    <div class="kw"><span>อธิบาย</span><span>สรุป</span><span>แปลความ</span><span>ตีความ</span><span>ขยายความ</span><span>ยกตัวอย่าง</span><span>จำแนก</span><span>เปรียบเทียบ</span><span>เขียนใหม่ด้วยคำของตน</span></div>
-    <div class="label">รูปแบบคำถาม</div>
-    <ul class="stems"><li>ข้อใดอธิบาย… ได้ถูกต้อง</li><li>ใจความสำคัญของข้อความนี้คือข้อใด</li><li>ข้อใดเป็นตัวอย่างของ…</li><li>จากกราฟ/ตาราง ข้อใดสรุปได้ถูกต้อง</li><li>… แตกต่างจาก… อย่างไร</li></ul>
-    <div class="ex"><b>ตัวอย่าง (คณิตศาสตร์)</b> จากกราฟความสัมพันธ์ระหว่างเวลากับระยะทาง ข้อใดสรุปได้ถูกต้อง<br><b>ตัวอย่าง (สังคมศึกษา)</b> ข้อใดเป็นตัวอย่างของการใช้สิทธิตามรัฐธรรมนูญ</div>
-  </div>
+    <!-- บลูม -->
+    <section id="bloom" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+      <div>
+        <h2 class="text-base font-bold text-slate-900">ระดับการเรียนรู้ตามแนวคิดของบลูม 6 ระดับ</h2>
+        <p class="text-xs text-slate-500">คำสำคัญคือคำกริยาที่บอกว่านักเรียนต้องทำอะไรกับความรู้ ใช้เป็นจุดตั้งต้นในการเขียนคำถาม แล้วนำรูปแบบคำถามไปเติมเนื้อหาวิชาของตนเอง</p>
+      </div>
+      <div id="bloomLevels" class="space-y-3"></div>
+    </section>
 
-  <div class="level" style="--c: var(--l3)">
-    <div class="lv-head"><h3><span class="lv-no">ระดับ 3</span> ประยุกต์ใช้</h3><span class="lv-note">ต้องมี</span></div>
-    <p>นักเรียนนำหลักการ สูตร หรือวิธีการที่เรียน ไปใช้แก้ปัญหาในสถานการณ์ใหม่ที่ไม่เคยเห็นมาก่อน</p>
-    <div class="label">คำสำคัญ</div>
-    <div class="kw"><span>คำนวณ</span><span>แก้ปัญหา</span><span>ใช้</span><span>สาธิต</span><span>ทดลอง</span><span>ทำนาย</span><span>ปรับใช้</span><span>แสดงวิธี</span></div>
-    <div class="label">รูปแบบคำถาม</div>
-    <ul class="stems"><li>ถ้า… จะเกิดอะไรขึ้น</li><li>จงหาค่า… / จงคำนวณ…</li><li>นักเรียนจะใช้… แก้ปัญหานี้อย่างไร</li><li>สถานการณ์ใดใช้หลัก… ได้ถูกต้อง</li></ul>
-    <div class="ex"><b>ตัวอย่าง (คณิตศาสตร์)</b> ร้านค้าลดราคาเสื้อ 20% แล้วลดเพิ่มอีก 10% จากราคาที่ลดแล้ว เสื้อราคา 500 บาท ต้องจ่ายเท่าใด<br><b>ตัวอย่าง (การงานอาชีพ)</b> ถ้าต้องทำขนม 3 เท่าของสูตร ต้องใช้แป้งกี่กรัม</div>
-  </div>
+    <!-- วิธีตัดสินระดับ -->
+    <section id="decide" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+      <h2 class="text-base font-bold text-slate-900">วิธีตัดสินว่าข้อสอบอยู่ระดับใด</h2>
+      <div class="rounded-xl border border-blue-200 bg-blue-50 p-3.5 space-y-2 text-sm leading-relaxed text-slate-700">
+        <p><b class="text-slate-900">ดูที่สิ่งที่นักเรียนต้องทำ ไม่ใช่ดูคำกริยาอย่างเดียว</b> คำว่า "อธิบาย" อาจเป็นระดับความจำได้ ถ้าคำอธิบายนั้นท่องมาจากหนังสือตรง ๆ</p>
+        <p><b class="text-slate-900">ถามตัวเองว่า นักเรียนเคยเห็นคำตอบนี้ในบทเรียนแล้วหรือยัง</b> เคยเห็นและตอบตามนั้น = ความจำ · ต้องแปลงหรือยกตัวอย่างใหม่ = ความเข้าใจ · ต้องใช้ในสถานการณ์ใหม่ = ประยุกต์ใช้</p>
+        <p><b class="text-slate-900">ข้อปรนัยวัดระดับ 4 ได้</b> ถ้าให้ข้อมูลหรือสถานการณ์ใหม่ให้วิเคราะห์ ส่วนระดับ 5–6 เหมาะกับข้ออัตนัยที่ต้องเขียนเหตุผลหรือออกแบบเอง</p>
+      </div>
+    </section>
 
-  <div class="level" style="--c: var(--l4)">
-    <div class="lv-head"><h3><span class="lv-no">ระดับ 4</span> การวิเคราะห์</h3></div>
-    <p>นักเรียนแยกส่วนประกอบ หาความสัมพันธ์ หาสาเหตุและผล หรือแยกข้อเท็จจริงออกจากความคิดเห็น</p>
-    <div class="label">คำสำคัญ</div>
-    <div class="kw"><span>แยกแยะ</span><span>จัดประเภท</span><span>หาความสัมพันธ์</span><span>หาสาเหตุ</span><span>หาหลักการ</span><span>เปรียบเทียบความต่าง</span><span>ตรวจหาข้อบกพร่อง</span></div>
-    <div class="label">รูปแบบคำถาม</div>
-    <ul class="stems"><li>สาเหตุสำคัญที่สุดของ… คือข้อใด</li><li>ข้อใดไม่เกี่ยวข้องกับ…</li><li>ความสัมพันธ์ระหว่าง… กับ… คืออะไร</li><li>ข้อความใดเป็นข้อเท็จจริง ข้อความใดเป็นความคิดเห็น</li><li>ขั้นตอนใดในวิธีทำนี้ผิด</li></ul>
-    <div class="ex"><b>ตัวอย่าง (สังคมศึกษา)</b> จากเหตุการณ์ข่าว ปัจจัยใดส่งผลต่อราคาสินค้าเกษตรมากที่สุด เพราะเหตุใด<br><b>ตัวอย่าง (วิทยาศาสตร์)</b> จากผลการทดลอง ตัวแปรใดเป็นตัวแปรต้น</div>
-  </div>
+    <!-- FAQ -->
+    <section id="faq" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-2.5">
+      <h2 class="text-base font-bold text-slate-900">คำถามที่พบบ่อย</h2>
+      <div id="faqList" class="space-y-2"></div>
+    </section>
 
-  <div class="level" style="--c: var(--l5)">
-    <div class="lv-head"><h3><span class="lv-no">ระดับ 5</span> การประเมินค่า</h3><span class="lv-note">เหมาะกับอัตนัย</span></div>
-    <p>นักเรียนตัดสินคุณค่า ความเหมาะสม หรือความถูกต้อง โดยมีเกณฑ์และให้เหตุผลประกอบ</p>
-    <div class="label">คำสำคัญ</div>
-    <div class="kw"><span>ตัดสิน</span><span>วิจารณ์</span><span>ให้เหตุผล</span><span>ตรวจสอบ</span><span>เลือกพร้อมเหตุผล</span><span>ชั่งน้ำหนัก</span><span>โต้แย้ง</span></div>
-    <div class="label">รูปแบบคำถาม</div>
-    <ul class="stems"><li>วิธีใดเหมาะสมที่สุด เพราะเหตุใด</li><li>ข้อสรุปใดสมเหตุสมผลที่สุด</li><li>นักเรียนเห็นด้วยกับ… หรือไม่ จงให้เหตุผล</li><li>จงประเมินข้อดีข้อเสียของ…</li></ul>
-    <div class="ex"><b>ตัวอย่าง (ภาษาไทย)</b> บทความนี้ใช้หลักฐานสนับสนุนความเห็นของผู้เขียนได้น่าเชื่อถือหรือไม่ จงให้เหตุผล<br><b>ตัวอย่าง (สุขศึกษา)</b> เมนูอาหารกลางวันชุดใดเหมาะกับนักกีฬาที่สุด เพราะเหตุใด</div>
-  </div>
+    <p class="text-xs text-slate-400 pb-6">อ้างอิงระดับการเรียนรู้ตามแนวคิดของบลูม (Bloom's Taxonomy) ฉบับปรับปรุงโดย Anderson และ Krathwohl (2001) ใช้ชื่อระดับตามเอกสาร วผ.29 ของโรงเรียน</p>
+  </main>
 
-  <div class="level" style="--c: var(--l6)">
-    <div class="lv-head"><h3><span class="lv-no">ระดับ 6</span> ความคิดสร้างสรรค์</h3><span class="lv-note">เหมาะกับอัตนัย / ชิ้นงาน</span></div>
-    <p>นักเรียนรวมความรู้เป็นสิ่งใหม่ ออกแบบ วางแผน หรือเสนอแนวทางที่ไม่มีคำตอบตายตัว</p>
-    <div class="label">คำสำคัญ</div>
-    <div class="kw"><span>ออกแบบ</span><span>วางแผน</span><span>สร้าง</span><span>ประดิษฐ์</span><span>เสนอแนวทาง</span><span>แต่ง</span><span>ตั้งสมมติฐาน</span><span>ดัดแปลง</span></div>
-    <div class="label">รูปแบบคำถาม</div>
-    <ul class="stems"><li>จงออกแบบ… เพื่อแก้ปัญหา…</li><li>จงเสนอแนวทาง… พร้อมอธิบายขั้นตอน</li><li>ถ้านักเรียนเป็น… จะวางแผน… อย่างไร</li><li>จงแต่ง/เขียน… ใหม่ โดยใช้…</li></ul>
-    <div class="ex"><b>ตัวอย่าง (การงานอาชีพ)</b> จงออกแบบผลิตภัณฑ์จากวัสดุเหลือใช้ในโรงเรียน 1 ชิ้น พร้อมบอกวัสดุ ขั้นตอน และต้นทุน<br><b>ตัวอย่าง (วิทยาศาสตร์)</b> จงออกแบบการทดลองเพื่อทดสอบว่าแสงมีผลต่อการงอกของถั่วเขียวหรือไม่</div>
-  </div>
+  <script>
+  (function () {
+    const LEVELS = [
+      { n: 1, name: 'ความรู้-ความจำ', note: 'ไม่เกินร้อยละ 30', must: true,
+        mean: 'ระลึกข้อเท็จจริง ชื่อ คำนิยาม สูตร หรือลำดับเหตุการณ์ได้ตามที่เรียนมา โดยไม่ต้องตีความ',
+        kw: ['บอก', 'ระบุ', 'ให้ความหมาย', 'ท่อง', 'จับคู่', 'เรียงลำดับ', 'เลือก', 'ยกชื่อ', 'บอกสูตร'],
+        stems: ['…คืออะไร / หมายถึงข้อใด', 'ข้อใดเป็นชื่อเรียกของ…', '…เกิดขึ้นเมื่อใด / ที่ใด / ใครเป็นผู้…', 'สูตรการหา… คือข้อใด', 'จงเรียงลำดับ… จากก่อนไปหลัง'],
+        ex: [['วิทยาศาสตร์', 'ออร์แกเนลล์ใดทำหน้าที่สร้างพลังงานให้เซลล์'], ['ภาษาไทย', 'คำราชาศัพท์ของคำว่า "กิน" สำหรับพระมหากษัตริย์คือข้อใด']] },
+      { n: 2, name: 'ความเข้าใจ', note: 'ต้องมี', must: true,
+        mean: 'อธิบายด้วยคำพูดของตนเอง แปลความ ตีความ สรุปใจความ หรือยกตัวอย่างใหม่ที่ไม่ใช่ตัวอย่างในหนังสือ',
+        kw: ['อธิบาย', 'สรุป', 'แปลความ', 'ตีความ', 'ขยายความ', 'ยกตัวอย่าง', 'จำแนก', 'เปรียบเทียบ', 'เขียนใหม่ด้วยคำของตน'],
+        stems: ['ข้อใดอธิบาย… ได้ถูกต้อง', 'ใจความสำคัญของข้อความนี้คือข้อใด', 'ข้อใดเป็นตัวอย่างของ…', 'จากกราฟ/ตาราง ข้อใดสรุปได้ถูกต้อง', '… แตกต่างจาก… อย่างไร'],
+        ex: [['คณิตศาสตร์', 'จากกราฟความสัมพันธ์ระหว่างเวลากับระยะทาง ข้อใดสรุปได้ถูกต้อง'], ['สังคมศึกษา', 'ข้อใดเป็นตัวอย่างของการใช้สิทธิตามรัฐธรรมนูญ']] },
+      { n: 3, name: 'ประยุกต์ใช้', note: 'ต้องมี', must: true,
+        mean: 'นำหลักการ สูตร หรือวิธีการที่เรียนไปใช้แก้ปัญหาในสถานการณ์ใหม่ที่ไม่เคยเห็นมาก่อน',
+        kw: ['คำนวณ', 'แก้ปัญหา', 'ใช้', 'สาธิต', 'ทดลอง', 'ทำนาย', 'ปรับใช้', 'แสดงวิธี'],
+        stems: ['ถ้า… จะเกิดอะไรขึ้น', 'จงหาค่า… / จงคำนวณ…', 'นักเรียนจะใช้… แก้ปัญหานี้อย่างไร', 'สถานการณ์ใดใช้หลัก… ได้ถูกต้อง'],
+        ex: [['คณิตศาสตร์', 'เสื้อราคา 500 บาท ลด 20% แล้วลดเพิ่มอีก 10% จากราคาที่ลดแล้ว ต้องจ่ายเท่าใด'], ['การงานอาชีพ', 'ถ้าต้องทำขนม 3 เท่าของสูตร ต้องใช้แป้งกี่กรัม']] },
+      { n: 4, name: 'การวิเคราะห์', note: '', must: false,
+        mean: 'แยกส่วนประกอบ หาความสัมพันธ์ หาสาเหตุและผล หรือแยกข้อเท็จจริงออกจากความคิดเห็น',
+        kw: ['แยกแยะ', 'จัดประเภท', 'หาความสัมพันธ์', 'หาสาเหตุ', 'หาหลักการ', 'เปรียบเทียบความต่าง', 'ตรวจหาข้อบกพร่อง'],
+        stems: ['สาเหตุสำคัญที่สุดของ… คือข้อใด', 'ข้อใดไม่เกี่ยวข้องกับ…', 'ความสัมพันธ์ระหว่าง… กับ… คืออะไร', 'ข้อความใดเป็นข้อเท็จจริง ข้อความใดเป็นความคิดเห็น', 'ขั้นตอนใดในวิธีทำนี้ผิด'],
+        ex: [['สังคมศึกษา', 'จากข่าว ปัจจัยใดส่งผลต่อราคาสินค้าเกษตรมากที่สุด เพราะเหตุใด'], ['วิทยาศาสตร์', 'จากผลการทดลอง ตัวแปรใดเป็นตัวแปรต้น']] },
+      { n: 5, name: 'การประเมินค่า', note: 'เหมาะกับอัตนัย', must: false,
+        mean: 'ตัดสินคุณค่า ความเหมาะสม หรือความถูกต้อง โดยมีเกณฑ์และให้เหตุผลประกอบ',
+        kw: ['ตัดสิน', 'วิจารณ์', 'ให้เหตุผล', 'ตรวจสอบ', 'เลือกพร้อมเหตุผล', 'ชั่งน้ำหนัก', 'โต้แย้ง'],
+        stems: ['วิธีใดเหมาะสมที่สุด เพราะเหตุใด', 'ข้อสรุปใดสมเหตุสมผลที่สุด', 'นักเรียนเห็นด้วยกับ… หรือไม่ จงให้เหตุผล', 'จงประเมินข้อดีข้อเสียของ…'],
+        ex: [['ภาษาไทย', 'บทความนี้ใช้หลักฐานสนับสนุนความเห็นของผู้เขียนได้น่าเชื่อถือหรือไม่ จงให้เหตุผล'], ['สุขศึกษา', 'เมนูอาหารกลางวันชุดใดเหมาะกับนักกีฬาที่สุด เพราะเหตุใด']] },
+      { n: 6, name: 'ความคิดสร้างสรรค์', note: 'เหมาะกับอัตนัย / ชิ้นงาน', must: false,
+        mean: 'รวมความรู้เป็นสิ่งใหม่ ออกแบบ วางแผน หรือเสนอแนวทางที่ไม่มีคำตอบตายตัว',
+        kw: ['ออกแบบ', 'วางแผน', 'สร้าง', 'ประดิษฐ์', 'เสนอแนวทาง', 'แต่ง', 'ตั้งสมมติฐาน', 'ดัดแปลง'],
+        stems: ['จงออกแบบ… เพื่อแก้ปัญหา…', 'จงเสนอแนวทาง… พร้อมอธิบายขั้นตอน', 'ถ้านักเรียนเป็น… จะวางแผน… อย่างไร', 'จงแต่ง/เขียน… ใหม่ โดยใช้…'],
+        ex: [['การงานอาชีพ', 'จงออกแบบผลิตภัณฑ์จากวัสดุเหลือใช้ในโรงเรียน 1 ชิ้น พร้อมบอกวัสดุ ขั้นตอน และต้นทุน'], ['วิทยาศาสตร์', 'จงออกแบบการทดลองเพื่อทดสอบว่าแสงมีผลต่อการงอกของถั่วเขียวหรือไม่']] },
+    ];
 
-  <h2 id="decide">วิธีตัดสินว่าข้อสอบอยู่ระดับใด</h2>
-  <div class="tip">
-    <p><b>ดูที่สิ่งที่นักเรียนต้องทำ ไม่ใช่ดูที่คำกริยาอย่างเดียว</b> คำว่า "อธิบาย" อาจเป็นระดับความจำได้ ถ้าคำอธิบายนั้นท่องมาจากหนังสือตรง ๆ</p>
-    <p><b>ถามตัวเองว่า นักเรียนเคยเห็นคำตอบนี้ในบทเรียนแล้วหรือยัง</b> ถ้าเคยเห็นแล้วและแค่ตอบตามนั้น เป็นระดับความจำ ถ้าต้องแปลงหรือยกตัวอย่างใหม่ เป็นความเข้าใจ ถ้าต้องใช้ในสถานการณ์ใหม่ เป็นประยุกต์ใช้</p>
-    <p><b>ข้อปรนัยวัดระดับ 4 ได้</b> ถ้าให้สถานการณ์หรือข้อมูลใหม่ให้นักเรียนวิเคราะห์ ส่วนระดับ 5–6 ส่วนใหญ่เหมาะกับข้ออัตนัยที่นักเรียนต้องเขียนเหตุผลหรือออกแบบเอง</p>
-  </div>
+    document.getElementById('bloomLevels').innerHTML = LEVELS.map(l => `
+      <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-blue-800 text-white text-sm font-bold flex items-center justify-center shrink-0">${l.n}</span>
+          <span class="text-sm font-bold text-slate-900">${l.name}</span>
+          ${l.note ? `<span class="text-xs font-semibold px-2 py-0.5 rounded-full ${l.must ? 'bg-blue-100 text-blue-800' : 'bg-slate-200 text-slate-600'}">${l.note}</span>` : ''}
+        </div>
+        <p class="text-sm text-slate-600">${l.mean}</p>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div>
+            <div class="text-xs font-semibold text-slate-500 mb-1">คำสำคัญ</div>
+            <div class="flex flex-wrap gap-1.5">${l.kw.map(k => `<span class="text-xs px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700">${k}</span>`).join('')}</div>
+          </div>
+          <div>
+            <div class="text-xs font-semibold text-slate-500 mb-1">รูปแบบคำถาม</div>
+            <ul class="text-sm text-slate-700 list-disc pl-5 space-y-0.5">${l.stems.map(s => `<li>${s}</li>`).join('')}</ul>
+          </div>
+        </div>
+        <div class="rounded-lg bg-white border border-slate-200 px-3 py-2 text-sm space-y-1">
+          ${l.ex.map(e => `<div><span class="text-xs font-bold text-blue-800">ตัวอย่าง (${e[0]})</span> ${e[1]}</div>`).join('')}
+        </div>
+      </div>`).join('');
 
-  <h2 id="faq">คำถามที่พบบ่อย</h2>
-  <details><summary>ระบบแจ้งว่าระดับความจำเกินร้อยละ 30 ต้องทำอย่างไร</summary><p>ปรับบางข้อให้นักเรียนต้องตีความหรือใช้ความรู้ เช่น เปลี่ยน "…คืออะไร" เป็น "ข้อใดเป็นตัวอย่างของ…" (ความเข้าใจ) หรือใส่สถานการณ์ใหม่ให้ใช้หลักการ (ประยุกต์ใช้) แล้วย้ายเลขข้อนั้นไปแถวระดับใหม่</p></details>
-  <details><summary>ข้อสอบหนึ่งข้อวัดได้หลายตัวชี้วัด ใส่อย่างไร</summary><p>ใส่เลขข้อนั้นในแถวของตัวชี้วัดหลักเพียงแถวเดียว เพราะระบบตรวจว่าเลขข้อห้ามซ้ำ</p></details>
-  <details><summary>ทำเสร็จแล้ว แต่ในแดชบอร์ดของงานวัดผลยังขึ้นว่ายังไม่เริ่ม</summary><p>ต้องกดปุ่ม "☁ บันทึกขึ้นฐานข้อมูล" ก่อน ร่างที่เก็บไว้ในเครื่องจะไม่ถูกส่งขึ้นเอง</p></details>
-  <details><summary>สอนวิชาเดียวกันหลายคน ใครเป็นคนทำ</summary><p>ครูคนใดคนหนึ่งจัดทำก็นับครบทุกคน ควรตกลงกันให้ทำคนเดียว เพราะถ้าบันทึกคนละครั้ง ข้อมูลของคนที่บันทึกทีหลังจะทับของอีกคน</p></details>
-  <details><summary>หน่วยการเรียนรู้ที่สอนจริงไม่มีในรายการ</summary><p>ในช่องหน่วยการเรียนรู้ เลือก "+ เพิ่มหน่วยเอง..." แล้วใส่เลขและชื่อหน่วย จากนั้นพิมพ์ตัวชี้วัดเองในช่อง "✎ พิมพ์เอง..."</p></details>
-
-  <p class="muted" style="margin-top:40px;font-size:14px">อ้างอิงระดับการเรียนรู้ตามแนวคิดของบลูม (Bloom's Taxonomy) ฉบับปรับปรุงโดย Anderson และ Krathwohl (2001) ใช้ชื่อระดับตามเอกสาร วผ.29 ของโรงเรียน</p>
-</div>
+    const FAQ = [
+      ['ระบบแจ้งว่าระดับความจำเกินร้อยละ 30 ต้องทำอย่างไร', 'ปรับบางข้อให้นักเรียนต้องตีความหรือใช้ความรู้ เช่น เปลี่ยน "…คืออะไร" เป็น "ข้อใดเป็นตัวอย่างของ…" (ความเข้าใจ) หรือใส่สถานการณ์ใหม่ให้ใช้หลักการ (ประยุกต์ใช้) แล้วย้ายเลขข้อนั้นไปแถวระดับใหม่'],
+      ['ข้อสอบหนึ่งข้อวัดได้หลายตัวชี้วัด ใส่อย่างไร', 'ใส่เลขข้อนั้นในแถวของตัวชี้วัดหลักเพียงแถวเดียว เพราะระบบตรวจว่าเลขข้อห้ามซ้ำ'],
+      ['ทำเสร็จแล้ว แต่แดชบอร์ดของงานวัดผลยังขึ้นว่ายังไม่เริ่ม', 'ต้องกดปุ่ม "☁ บันทึกขึ้นฐานข้อมูล" ก่อน ร่างที่เก็บไว้ในเครื่องจะไม่ถูกส่งขึ้นเอง'],
+      ['สอนวิชาเดียวกันหลายคน ใครเป็นคนทำ', 'ครูคนใดคนหนึ่งจัดทำก็นับครบทุกคน ควรตกลงให้ทำคนเดียว เพราะถ้าบันทึกคนละครั้ง ข้อมูลของคนที่บันทึกทีหลังจะทับของอีกคน'],
+      ['หน่วยการเรียนรู้ที่สอนจริงไม่มีในรายการ', 'ในช่องหน่วยการเรียนรู้ เลือก "+ เพิ่มหน่วยเอง..." แล้วใส่เลขและชื่อหน่วย จากนั้นพิมพ์ตัวชี้วัดเองในช่อง "✎ พิมพ์เอง..."'],
+    ];
+    document.getElementById('faqList').innerHTML = FAQ.map(f => `
+      <details class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+        <summary class="text-sm font-semibold text-slate-900 cursor-pointer">${f[0]}</summary>
+        <p class="text-sm text-slate-600 mt-1.5 leading-relaxed">${f[1]}</p>
+      </details>`).join('');
+  })();
+  </script>
 </body>
 </html>
