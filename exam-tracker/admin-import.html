@@ -102,7 +102,7 @@
       <div id="stQr" style="width:180px"></div>
       <input type="text" id="stUrl" readonly style="width:100%;margin-top:8px">
       <p class="muted" id="stNote"></p>
-      <button id="stCopy">📋 คัดลอกลิงก์</button>
+      <button id="stCopy">📋 คัดลอกลิงก์</button> <button id="stPrint">🖨️ พิมพ์โปสเตอร์ QR (A4)</button>
     </div>
     <p class="muted">ยกเลิกทุกลิงก์ทันที: ให้ตั้งค่า <code>EXAM_STATION_EPOCH</code> บน Cloud Run เป็นค่าใหม่</p>
   </section>
@@ -168,6 +168,31 @@ document.getElementById('planUp').addEventListener('click', async () => {
   try { const r = await ExamCore.uploadBundles(document.getElementById('term').value.trim(), planBundles, document.getElementById('kind').value);
     note.textContent += ` → ✅ ส่งแล้ว ${r.total} วิชา (ใหม่ ${r.added})`; }
   catch (e) { note.textContent += ' → ❌ ' + e.message; }
+});
+// โปสเตอร์ A4 สำหรับติดที่ตู้/ห้องวัดผล
+document.getElementById('stPrint').addEventListener('click', () => {
+  const url = document.getElementById('stUrl').value; if (!url) return;
+  const box = document.createElement('div');
+  new QRCode(box, { text: url, width: 900, height: 900, correctLevel: QRCode.CorrectLevel.L });
+  const img = box.querySelector('canvas').toDataURL('image/png');
+  const submit = document.getElementById('stKind').value === 'submit';
+  const term = document.getElementById('term').value.trim();
+  const title = submit ? 'สแกนส่งข้อสอบเข้าตู้' : 'สแกนจุดรับ–ส่งซองข้อสอบ (กองกลาง)';
+  const steps = submit
+    ? ['สแกน QR ด้วยกล้องมือถือ', 'เลือกชื่อตัวเอง (ครั้งแรกครั้งเดียว)', 'กดวิชาที่จะส่ง ใส่จำนวนซอง แล้วกดยืนยัน', 'วางซองในตู้ — ส่งแทนครูท่านอื่นได้โดยพิมพ์รหัสวิชา']
+    : ['สแกน QR ด้วยมือถือของจุดสแกน', 'เลือกชื่อผู้สแกน', 'เลือกขั้นตอน แล้วสแกน QR บนซอง'];
+  const exp = (document.getElementById('stNote').textContent.match(/หมดอายุ (.+)$/) || [])[1] || '';
+  const w = window.open('', '_blank');
+  w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${title}</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+<style>@page{size:A4;margin:15mm}body{font-family:'Sarabun','TH SarabunPSK',sans-serif;text-align:center;margin:0;color:#111}
+h1{font-size:34pt;margin:4mm 0 2mm}.sub{font-size:18pt;margin:0 0 6mm}img{width:125mm;height:125mm;image-rendering:pixelated}
+ol{font-size:18pt;text-align:left;display:inline-block;margin:6mm 0 0;line-height:1.5}.foot{font-size:13pt;color:#555;margin-top:6mm}</style></head>
+<body><h1>📥 ${title}</h1><p class="sub">งานวัดผล โรงเรียนพัฒนานิคม · ภาค ${term.slice(-1)}/25${term.slice(0, 2)} · ${document.getElementById('kind').selectedOptions[0].text}</p>
+<img src="${img}" alt="QR"><br><ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol>
+<p class="foot">ไม่ต้องล็อกอิน · ลิงก์ใช้ได้ถึง ${exp}</p>
+${window.__noPrint ? '' : '<script>document.fonts.ready.then(()=>setTimeout(()=>print(),300))<\/script>'}</body></html>`);
+  w.document.close();
 });
 document.getElementById('stCopy').addEventListener('click', () => navigator.clipboard.writeText(document.getElementById('stUrl').value));
 </script>
