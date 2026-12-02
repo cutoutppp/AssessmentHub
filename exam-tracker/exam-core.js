@@ -194,6 +194,28 @@
     };
   }
 
+  // รายวิชาจากแผนวัดผลที่ครูยืนยัน (survey_config type sgs_confirmation_*) → มัดรายวิชา สำหรับรอบส่งข้อสอบ
+  // ไม่ต้องรอตารางสอบ: ID เดียวกับที่ build() ใช้ (B{term}-{subj}) ตารางสอบที่นำเข้าทีหลังจะต่อกันได้
+  function bundlesFromPlan(plan, courses, term, directory) {
+    const byName = {};
+    Object.values(directory || {}).forEach(t => { byName[nameKey(t.name)] = t; });
+    const issues = [], bundles = [];
+    for (const p of Object.values(plan || {})) {
+      const code = norm(p.course_code); if (!code) continue;
+      const teacher_codes = [], teacher_names = [];
+      (p.teachers || []).forEach(n => {
+        const t = byName[nameKey(n)];
+        if (t) { teacher_codes.push(String(t.code)); teacher_names.push(t.name); }
+        else { teacher_codes.push('N:' + norm(n)); teacher_names.push(norm(n)); issues.push({ level: 'warn', kind: 'ไม่พบชื่อครู', msg: `${code}: ${n}` }); }
+      });
+      const c = (courses || {})[code] || {};
+      bundles.push({ id: `B${term}-${subjAscii(code)}`, subj_code: code, subj_name: c.course_name || '', grade: c.grade_level || '',
+        classrooms: p.classrooms || '', teacher_codes, teacher_names, state: 'PENDING', source: 'plan' });
+    }
+    bundles.sort((a, b) => a.subj_code.localeCompare(b.subj_code, 'th'));
+    return { bundles, issues };
+  }
+
   // "ม.3/2" → "M3-2", "ม.4/1-3" → "M4-1-3"
   function classKey(c) {
     return thaiDigits(norm(c)).replace(/^ม\.?\s*/, 'M').replace(/\//g, '-').replace(/[^A-Za-z0-9-]/g, '');
@@ -217,8 +239,8 @@
     ? { apiKey: 'demo-key', projectId: 'demo-ptnk-exam' }
     : { apiKey: 'AIzaSyC2E6tJKGhq07Useb5rF_xyAq46LFbFtd0', authDomain: 'tradesimschool.firebaseapp.com', projectId: 'tradesimschool' };
 
-  // ส่งขึ้น Firestore: ต้องมี sgs_token (ล็อกอิน AssessmentHub) และ Backend ออก custom token ให้
-  async function upload(res, kind = 'mid') {
+  // เชื่อม Firestore แบบแอดมิน: ต้องมี sgs_token (ล็อกอิน AssessmentHub) และ Backend ออก custom token ให้
+  async function adminDb() {
     const sgs = root.localStorage && localStorage.getItem('sgs_token');
     if (!sgs) throw new Error('ยังไม่ได้ล็อกอิน AssessmentHub');
     const tr = await fetch(BACKEND + '/api/exam/firebase-token', { method: 'POST', headers: { Authorization: 'Bearer ' + sgs } });
@@ -237,18 +259,48 @@
       fs.connectFirestoreEmulator(db, '127.0.0.1', 8080);
     }
     await signInWithCustomToken(auth, tok.firebase_token);
-    const doc = toSessionDoc(res);
-    const writes = [[['exam_sessions', res.term], { term: res.term, exam_kind: kind, dates: doc.dates, states: STATES, imported_at: fs.serverTimestamp(), imported_by: tok.teaccode }]];
-    doc.bundles.forEach(b => writes.push([['exam_sessions', res.term, 'bundles', b.id], b]));
-    doc.packets.forEach(p => writes.push([['exam_sessions', res.term, 'packets', p.id], p]));
+    return { fs, db, tok };
+  }
+  const KEEP = ['state', 'updated_at', 'updated_by', 'last_event_id', 'envelope_count'];   // ห้ามนำเข้าซ้ำทับ
+  async function existing(fs, db, term, sub) {
+    const snap = await fs.getDocs(fs.collection(db, 'exam_sessions', term, sub));
+    return Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
+  }
+  const keepState = (row, old) => { const out = { ...row }; if (old) KEEP.forEach(k => { if (k in old) out[k] = old[k]; else delete out[k]; }); return out; };
+  async function commitAll(fs, db, writes) {
     for (let i = 0; i < writes.length; i += 400) {
       const batch = fs.writeBatch(db);
-      writes.slice(i, i + 400).forEach(([path, data]) => batch.set(fs.doc(db, ...path), data));
+      writes.slice(i, i + 400).forEach(([path, data, merge]) => batch.set(fs.doc(db, ...path), data, merge ? { merge: true } : {}));
       await batch.commit();
     }
+  }
+
+  // นำเข้ารายวิชาจากแผนวัดผล: วิชาใหม่ = ยังไม่ส่ง · วิชาเดิมอัปเดตชื่อครูแต่สถานะคงเดิม
+  async function uploadBundles(term, bundles, kind = 'mid') {
+    const { fs, db, tok } = await adminDb();
+    const old = await existing(fs, db, term, 'bundles');
+    const writes = [[['exam_sessions', term], { term, exam_kind: kind, states: STATES, bundles_imported_at: fs.serverTimestamp(), imported_by: tok.teaccode }, true]];
+    bundles.forEach(b => writes.push([['exam_sessions', term, 'bundles', b.id], keepState(b, old[b.id]), true]));
+    await commitAll(fs, db, writes);
+    return { total: bundles.length, added: bundles.filter(b => !old[b.id]).length };
+  }
+
+  // นำเข้าตารางสอบ: ซองเดิมคงสถานะ · ซองใหม่ของวิชาที่ส่งเข้าตู้แล้ว = ส่งเข้าตู้แล้ว
+  async function upload(res, kind = 'mid') {
+    const { fs, db, tok } = await adminDb();
+    const doc = toSessionDoc(res);
+    const oldB = await existing(fs, db, res.term, 'bundles'), oldP = await existing(fs, db, res.term, 'packets');
+    const writes = [[['exam_sessions', res.term], { term: res.term, exam_kind: kind, dates: doc.dates, states: STATES, imported_at: fs.serverTimestamp(), imported_by: tok.teaccode }, true]];
+    doc.bundles.forEach(b => writes.push([['exam_sessions', res.term, 'bundles', b.id], keepState(b, oldB[b.id]), true]));
+    doc.packets.forEach(p => {
+      const row = keepState(p, oldP[p.id]);
+      if (!oldP[p.id] && oldB[p.bundle_id]?.state === 'SUBMITTED') row.state = 'SUBMITTED';
+      writes.push([['exam_sessions', res.term, 'packets', p.id], row]);
+    });
+    await commitAll(fs, db, writes);
     return writes.length;
   }
 
-  const api = { LOCAL, BACKEND, SUBJ_PREFIX, STATES, subjAscii, parseRoom, normDate, fromLegacyExamDb, build, toTemplateRows, toSessionDoc, upload };
+  const api = { LOCAL, BACKEND, SUBJ_PREFIX, STATES, subjAscii, parseRoom, normDate, fromLegacyExamDb, build, bundlesFromPlan, toTemplateRows, toSessionDoc, upload, uploadBundles, keepState };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ExamCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

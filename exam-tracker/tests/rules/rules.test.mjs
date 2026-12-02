@@ -46,6 +46,28 @@ const setState = s => env.withSecurityRulesDisabled(c => updateDoc(doc(c.firesto
 test('ใครก็อ่านสถานะซองได้ (จอกองกลาง)', async () => {
   await assertSucceeds(getDoc(doc(anon(), `exam_sessions/${T}/packets/${PKT}`)));
 });
+// มัดรายวิชา: ส่งเข้าตู้พร้อมจำนวนซอง
+function moveB(db, code, to, extra = {}, evId = 'ev' + Math.random().toString(36).slice(2)) {
+  const b = writeBatch(db);
+  b.update(doc(db, `exam_sessions/${T}/bundles/${BND}`), { state: to, updated_by: code, updated_at: serverTimestamp(), last_event_id: evId, ...extra });
+  b.set(doc(db, `exam_sessions/${T}/events/${evId}`), { target_id: `bundles/${BND}`, to, by_teaccode: code, at: serverTimestamp() });
+  return b.commit();
+}
+test('ส่งรายวิชาเข้าตู้พร้อมจำนวนซอง (ลิงก์ส่งข้อสอบ ไม่มีสิทธิ์กองกลาง)', async () => {
+  await assertSucceeds(moveB(as('SUB:ส่งข้อสอบ'), 'SUB:ส่งข้อสอบ', 'SUBMITTED', { envelope_count: 8 }));
+});
+test('จำนวนซองต้องเป็นเลข 1–200 และใส่ได้ตอนส่งเท่านั้น', async () => {
+  await assertFails(moveB(as('999'), '999', 'SUBMITTED', { envelope_count: 0 }));
+  await assertFails(moveB(as('999'), '999', 'SUBMITTED', { envelope_count: '8' }));
+  await assertFails(moveB(as('999'), '999', 'SUBMITTED', { subj_name: 'แก้ชื่อ' }));
+  await moveB(as('999'), '999', 'SUBMITTED', { envelope_count: 3 });
+  await assertFails(moveB(as('999'), '999', 'PENDING', { envelope_count: 9 }));
+  await assertSucceeds(moveB(as('999'), '999', 'PENDING'));   // ยกเลิกของตัวเอง
+});
+test('ลิงก์ส่งข้อสอบจ่ายซองไม่ได้', async () => {
+  await setState('SUBMITTED');
+  await assertFails(move(as('SUB:ส่งข้อสอบ'), 'SUB:ส่งข้อสอบ', `packets/${PKT}`, 'DISPATCHED'));
+});
 test('คนไม่ล็อกอินเปลี่ยนสถานะไม่ได้', async () => {
   await setState('PENDING');
   await assertFails(move(anon(), '', `packets/${PKT}`, 'SUBMITTED'));
@@ -132,7 +154,11 @@ test('ระบบเดิมยังทำงาน: แบบประเม
   await assertSucceeds(setDoc(doc(collection(db, 'final_exam_surveys')), { a: 1 }));
   await assertSucceeds(setDoc(doc(collection(db, 'assessment_tool_surveys')), { a: 1 }));
   await assertSucceeds(setDoc(doc(db, 'survey_config/x'), { a: 1 }));
-  await assertSucceeds(setDoc(doc(db, 'test_blueprints/x'), { a: 1 }));
+  // TestBlueprint: รูปแบบ วผ.29 ที่ถูกต้องเท่านั้น (กฎจาก 6c792b19) · ลบไม่ได้
+  await assertSucceeds(setDoc(doc(db, 'test_blueprints/2569_2_ค20206_MID'),
+    { course_code: 'ค20206', exam_type: 'MID', term: '2', year: '2569', rows: [], teacher_name: 'ครู' }));
+  await assertFails(setDoc(doc(db, 'test_blueprints/x'), { a: 1 }));
+  await assertFails(deleteDoc(doc(db, 'test_blueprints/2569_2_ค20206_MID')));
   await assertSucceeds(setDoc(doc(db, 'asset_allocation_teams/x'), { a: 1 }));
   await assertSucceeds(getDoc(doc(db, 'student_list/x')));
 });
