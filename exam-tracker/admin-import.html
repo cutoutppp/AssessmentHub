@@ -266,7 +266,7 @@ document.getElementById('stCopy').addEventListener('click', () => navigator.clip
 
   $('upload').addEventListener('click', async () => {
     $('uploadNote').textContent = 'กำลังส่ง…';
-    try { const n = await ExamCore.upload(result, $('kind').value); $('uploadNote').textContent = `ส่งขึ้นฐานข้อมูลแล้ว ${n} รายการ`; }
+    try { const r = await ExamCore.upload(result, $('kind').value); $('uploadNote').textContent = `ส่งขึ้นฐานข้อมูลแล้ว ${r.writes} รายการ${r.removed ? ` · ลบซองที่ไม่อยู่ในตารางแล้ว ${r.removed}` : ''}${r.kept.length ? ` · ⚠️ ซองที่ไม่อยู่ในตารางแต่ออกจากตู้ไปแล้ว (เก็บไว้): ${r.kept.join(', ')}` : ''}`; }
     catch (err) { $('uploadNote').textContent = 'ส่งไม่สำเร็จ: ' + err.message; }
   });
 })();

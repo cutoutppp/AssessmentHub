@@ -94,7 +94,7 @@
       const line = `แถว ${i + 2}`;
       const date = normDate(r.date), s = toMin(r.start), e = toMin(r.end);
       const room = parseRoom(r.room);
-      const subj = norm(r.subj_code).replace(/\s/g, '');
+      const raw = norm(r.subj_code).replace(/\s/g, ''), subj = CODE_FIX[raw] || raw;
       if (!date) return add('err', 'วันที่ไม่ถูกต้อง', `${line}: "${r.date}"`);
       if (isNaN(s) || isNaN(e) || e <= s) return add('err', 'เวลาไม่ถูกต้อง', `${line}: "${r.start}"–"${r.end}"`);
       if (!subj) return add('err', 'ไม่มีรหัสวิชา', line);
@@ -276,7 +276,8 @@
   async function commitAll(fs, db, writes) {
     for (let i = 0; i < writes.length; i += 400) {
       const batch = fs.writeBatch(db);
-      writes.slice(i, i + 400).forEach(([path, data, merge]) => batch.set(fs.doc(db, ...path), data, merge ? { merge: true } : {}));
+      writes.slice(i, i + 400).forEach(([path, data, merge]) => data === null ? batch.delete(fs.doc(db, ...path))
+        : batch.set(fs.doc(db, ...path), data, merge ? { merge: true } : {}));
       await batch.commit();
     }
   }
@@ -300,11 +301,17 @@
     doc.bundles.forEach(b => writes.push([['exam_sessions', res.term, 'bundles', b.id], keepState(b, oldB[b.id]), true]));
     doc.packets.forEach(p => {
       const row = keepState(p, oldP[p.id]);
-      if (!oldP[p.id] && oldB[p.bundle_id]?.state === 'SUBMITTED') row.state = 'SUBMITTED';
+      // วิชาที่ครูส่งเข้าตู้แล้ว: ซองที่ยังไม่ส่ง (ใหม่ หรือค้างจากก่อนแก้) = ส่งแล้ว
+      if (oldB[p.bundle_id]?.state === 'SUBMITTED' && (row.state || 'PENDING') === 'PENDING') row.state = 'SUBMITTED';
       writes.push([['exam_sessions', res.term, 'packets', p.id], row]);
     });
+    // ซองที่ไม่อยู่ในตารางใหม่แล้ว: ยังไม่ออกจากตู้ = ลบ · ออกจากตู้ไปแล้ว = เก็บไว้ (ซองจริงยังอยู่) และรายงาน
+    const now = new Set(doc.packets.map(p => p.id)), gone = Object.keys(oldP).filter(id => !now.has(id));
+    const removed = gone.filter(id => ['PENDING', 'SUBMITTED', undefined].includes(oldP[id].state));
+    const kept = gone.filter(id => !removed.includes(id));
+    removed.forEach(id => writes.push([['exam_sessions', res.term, 'packets', id], null]));
     await commitAll(fs, db, writes);
-    return writes.length;
+    return { writes: writes.length, removed: removed.length, kept };
   }
 
   const api = { CODE_FIX, LOCAL, BACKEND, SUBJ_PREFIX, STATES, subjAscii, parseRoom, normDate, fromLegacyExamDb, build, bundlesFromPlan, toTemplateRows, toSessionDoc, upload, uploadBundles, keepState };

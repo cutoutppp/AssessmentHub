@@ -36,23 +36,35 @@ if (fresh && LOCAL) {
 export let me = null; // { teaccode, exam_role, name }
 
 // ลิงก์จุดสแกน: ?key=… ใช้ครั้งแรกแล้วจำไว้ในเครื่อง (ลบออกจากแถบที่อยู่ ไม่ให้ติดไปกับภาพหน้าจอ)
+// เก็บแยกตามหน้า: ลิงก์ส่งข้อสอบ (submit.html) กับลิงก์จุดสแกน (scan.html) ไม่ทับกัน
+// เครื่องจุดกองกลางที่เผลอสแกนโปสเตอร์ส่งข้อสอบ จะไม่เสียสิทธิ์กองกลาง
+const PAGE_KIND = /submit\.html$/.test(location.pathname) ? 'submit' : 'center';
+const SLOT = 'exam_station_key_' + PAGE_KIND, LEGACY = 'exam_station_key';
+const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }, del: k => { try { localStorage.removeItem(k); } catch {} } };
 const urlKey = new URLSearchParams(location.search).get('key');
 if (urlKey) {
-  try { localStorage.setItem('exam_station_key', urlKey); } catch {}
+  ls.set(SLOT, urlKey);
   const u = new URL(location.href); u.searchParams.delete('key'); history.replaceState(null, '', u);
 }
-export const stationKey = () => { try { return localStorage.getItem('exam_station_key'); } catch { return null; } };
-export function leaveStation() { try { localStorage.removeItem('exam_station_key'); } catch {} }
+export const stationKey = () => ls.get(SLOT) || ls.get(LEGACY);
+export function leaveStation() { ls.del(SLOT); }
 
 /** ล็อกอิน: ลิงก์จุดสแกน (ไม่ต้องล็อกอิน) หรือ token ของ AssessmentHub (localStorage.sgs_token) */
 export async function login({ allowStation = false } = {}) {
   const key = allowStation && stationKey();
   if (key) {
+    const legacy = !ls.get(SLOT);   // กุญแจรุ่นเก่า (ช่องรวม) ใช้ได้เฉพาะถ้าเป็นประเภทของหน้านี้
     const r = await fetch(BACKEND + '/api/exam/station-token', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
-    if (r.status === 401) { leaveStation(); throw new Error('STATION_LINK_INVALID'); }
+    if (r.status === 401) { ls.del(legacy ? LEGACY : SLOT); throw new Error('STATION_LINK_INVALID'); }
     if (!r.ok) throw new Error('TOKEN_FAILED_' + r.status);
     const t = await r.json();
+    if ((t.kind || 'center') !== PAGE_KIND) {
+      if (!legacy) { ls.del(SLOT); throw new Error('STATION_LINK_WRONG_PAGE'); }
+      return login({ allowStation: false });   // กุญแจเก่าเป็นของอีกหน้า: ไม่ใช้ ไม่ลบ
+    }
+    if (legacy) { ls.set(SLOT, key); ls.del(LEGACY); }
     await signInWithCustomToken(auth, t.firebase_token);
     me = { teaccode: t.teaccode, exam_role: t.exam_role, name: t.name, station: t.name, kind: t.kind || 'center' };
     return me;
@@ -119,14 +131,18 @@ export async function getSession(term) {
 }
 
 /** เปลี่ยนสถานะ 1 รายการ + เขียน event ใน batch เดียว (ตาม firestore.rules) */
-export async function transition(term, kind, item, to, note = '', byName = null, extra = {}) {
+export async function transition(term, kind, item, to, note = '', byName = null, extra = {}, also = []) {
   if (!me) throw new Error('NOT_LOGGED_IN');
   const evRef = doc(collection(db, 'exam_sessions', term, 'events'));
   const b = writeBatch(db);
   b.update(doc(db, 'exam_sessions', term, kind, item.id),
     { state: to, updated_by: me.teaccode, updated_at: serverTimestamp(), last_event_id: evRef.id, ...extra });
+  // also = [[sub, id], ...] เปลี่ยนสถานะพร้อมกันด้วย event เดียว (เช่น ส่งวิชา -> ซองรายห้องของวิชานั้น)
+  also.forEach(([sub, id]) => b.update(doc(db, 'exam_sessions', term, sub, id),
+    { state: to, updated_by: me.teaccode, updated_at: serverTimestamp(), last_event_id: evRef.id }));
   b.set(evRef, { target_id: `${kind}/${item.id}`, from: item.state, to, by_teaccode: me.teaccode,
-    by_name: byName || me.name || '', at: serverTimestamp(), device: navigator.userAgent.slice(0, 120), note });
+    by_name: byName || me.name || '', at: serverTimestamp(), device: navigator.userAgent.slice(0, 120), note,
+    ...(also.length ? { also: also.map(([sub, id]) => `${sub}/${id}`) } : {}) });
   await b.commit();
 }
 

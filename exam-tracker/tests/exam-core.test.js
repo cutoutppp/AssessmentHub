@@ -88,3 +88,10 @@ test('bundlesFromPlan maps typo code ว22320 to SGS code ว23220 without dupli
   assert.equal(bundles[0].subj_name, 'วิทยาศาสตร์พลังสิบ 6');
   assert.equal(bundles[0].teacher_names[0], 'x');
 });
+
+test('build (ตารางสอบ) แก้รหัส ว22320 → ว23220 ให้ต่อกับวิชาที่ครูส่งแล้ว', () => {
+  const rows = [{ date: '2026-12-21', start: '08:30', end: '09:30', room: '3208', class_name: 'ม.3/1', subj_code: 'ว22320', subj_name: 'พลังสิบ 6', teachers: '', proctors: 'x' }];
+  const r = C.build(rows, '692', {});
+  assert.equal(r.packets[0].subj_code, 'ว23220');
+  assert.equal(r.packets[0].bundle_id, 'B692-SC23220');
+});
