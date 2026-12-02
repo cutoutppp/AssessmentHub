@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, BookOpen, ClipboardCheck, GraduationCap, AlertCircle, CheckCircle2, ChevronRight, BarChart3, Clock, FileText, Package } from 'lucide-react';
+import { LogOut, BookOpen, ClipboardCheck, GraduationCap, AlertCircle, CheckCircle2, ChevronRight, BarChart3, Clock, FileText } from 'lucide-react';
 
 export default function TeacherHub() {
   const navigate = useNavigate();
@@ -500,13 +500,14 @@ export default function TeacherHub() {
           <SystemCard color="purple" icon={BookOpen} title="ตรวจคะแนน SGS" desc="เปรียบเทียบคะแนนจาก ปพ.5 กับหน้าเว็บ NextSchool เพื่อหาข้อผิดพลาด" cta="เข้าสู่ระบบ" onClick={() => window.open(sgsUrl, '_blank')} />
           <SystemCard color="emerald" icon={CheckCircle2} title="ประเมิน IOC" desc="ประเมินความสอดคล้องของแบบทดสอบรายวิชาตามวัตถุประสงค์" cta="เข้าสู่ระบบ" onClick={() => window.open(iocUrl, '_blank')} />
           <SystemCard color="rose" icon={AlertCircle} title="แจ้ง ม.ส. (MoreSor)" desc="ตรวจสอบและรายงานรายชื่อนักเรียนที่ไม่มีสิทธิ์สอบ (ม.ส.)" cta="เข้าสู่ระบบ" onClick={() => window.open(moresorUrl, '_blank')} />
-          <SystemCard color="amber" icon={FileText} badge="2569-1" title="ระบบใบปะหน้าข้อสอบ" desc="สร้างและพิมพ์ใบปะหน้าซองข้อสอบ พร้อมดาวน์โหลดไฟล์ Word (.doc)" cta="พิมพ์ใบปะหน้า" onClick={() => window.open('https://cutoutppp.github.io/AssessmentHub/exam-cover/index.html', '_blank')} />
+          <SystemCard color="cyan" icon={BookOpen} badge="กรรมการคุมสอบ" title="คู่มือเย็บกระดาษคำตอบ" desc="ลำดับเรียงเอกสาร วิธีเขียนขาดสอบ/มส และการลงชื่อในกระดาษคำตอบ" cta="เปิดคู่มือ" onClick={() => window.open('https://cutoutppp.github.io/AssessmentHub/exam-tracker/guide.html', '_blank')} />
 
           {isMeasurementStaff && (
             <>
-              <SystemCard color="teal" accentBorder icon={Clock} badge="เฉพาะ 444 / วัดผล" title="มอนิเตอร์ 55 ห้องสอบ" desc="ผังมอนิเตอร์ 55 ห้องสด นาฬิกาคลื่นเวลา เรดาร์ และระบบแนะนำสายเดิน" cta="เปิดจอใหญ่" onClick={() => window.open('https://cutoutppp.github.io/AssessmentHub/exam-tracker/monitor.html', '_blank')} />
-              <SystemCard color="indigo" accentBorder icon={ClipboardCheck} badge="ม.1 - ม.6" title="บันทึกรับ-ส่งข้อสอบ" desc="บันทึกรับ-ส่งข้อสอบทางการแยกชั้น ม.1 - ม.6 พร้อมพิมพ์รายงานทางการ" cta="บันทึกส่งข้อสอบ" onClick={() => window.open('https://cutoutppp.github.io/AssessmentHub/exam-tracker/record.html', '_blank')} />
-              <SystemCard color="cyan" accentBorder icon={Package} badge="880 ซอง" title="ตรวจรับซอง (รอบ 0)" desc="โต๊ะตรวจรับซองข้อสอบเย็บชุดก่อนวันสอบ และติดตามกลุ่มสาระฯ" cta="ตรวจรับซอง" onClick={() => window.open('https://cutoutppp.github.io/AssessmentHub/exam-tracker/round0.html', '_blank')} />
+              <SystemCard color="teal" accentBorder icon={Clock} badge="วัดผล · 2569-2" title="จอกองกลาง วันสอบ" desc="ผังโรงเรียน สถานะซองทุกห้อง จอติดผนัง ตารางสอบ และเส้นทางเดินส่งซอง" cta="เปิดจอกองกลาง" onClick={() => window.open('https://cutoutppp.github.io/AssessmentHub/exam-tracker/center.html', '_blank')} />
+              <SystemCard color="indigo" accentBorder icon={BarChart3} badge="วัดผล · 2569-2" title="ติดตามการส่งข้อสอบ" desc="ดูว่าวิชาไหนส่งข้อสอบเข้าตู้แล้ว / ยังไม่ส่ง แบบสด" cta="ดูการส่ง" onClick={() => window.open('https://cutoutppp.github.io/AssessmentHub/exam-tracker/handin.html', '_blank')} />
+              <SystemCard color="amber" accentBorder icon={FileText} badge="วัดผล · 2569-2" title="พิมพ์ใบปะหน้าซอง" desc="ใบปะหน้า 1 ห้อง = 1 แผ่น A4 พร้อม QR ซองและ QR คู่มือกรรมการ" cta="พิมพ์ใบปะหน้า" onClick={() => window.open('https://cutoutppp.github.io/AssessmentHub/exam-tracker/cover.html', '_blank')} />
+              <SystemCard color="cyan" accentBorder icon={ClipboardCheck} badge="วัดผล · ผู้ดูแล" title="นำเข้าข้อมูลสอบ / ลิงก์จุดสแกน" desc="นำเข้ารายวิชาและตารางสอบ สร้างลิงก์กองกลาง/จุดตรวจ และโปสเตอร์ QR" cta="จัดการ" onClick={() => window.open('https://cutoutppp.github.io/AssessmentHub/exam-tracker/admin-import.html', '_blank')} />
             </>
           )}
 
