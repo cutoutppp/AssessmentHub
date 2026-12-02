@@ -8,7 +8,8 @@
 <style>
   :root { --bg:#0f172a; --panel:#111c33; --line:#1e2b47; --ink:#e2e8f0; --muted:#94a3b8;
           --PENDING:#475569; --SUBMITTED:#64748b; --DISPATCHED:#2563eb; --ARRIVED_ROOM:#0d9488; --RETURNED_CENTER:#d97706;
-          --FLAGGED:#dc2626; --VERIFIED:#16a34a; --DELIVERED_TEACHER:#7c3aed; --none:#1e293b; --alert:#ef4444; }
+          --FLAGGED:#dc2626; --VERIFIED:#16a34a; --DELIVERED_TEACHER:#7c3aed; --none:#1e293b; --alert:#ef4444;
+          --red:#dc2626; --yellow:#ca8a04; --green:#15803d; --gray:#334155; }
   * { box-sizing:border-box; } [hidden] { display:none !important; }
   body { margin:0; font-family:Sarabun,sans-serif; background:var(--bg); color:var(--ink); font-size:16px; }
   header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 16px; border-bottom:1px solid var(--line); }
@@ -19,25 +20,37 @@
   .live { font-size:13px; color:var(--muted); }
   main { padding:12px 16px; display:grid; gap:12px; grid-template-columns:minmax(0,1fr) 340px; align-items:start; }
   @media (max-width:1000px) { main { grid-template-columns:minmax(0,1fr); } }
-  .counts { grid-column:1/-1; display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; }
-  .count { background:var(--panel); border:1px solid var(--line); border-left:6px solid var(--c); border-radius:10px; padding:8px 10px; }
-  .count b { display:block; font-size:30px; line-height:1.1; font-variant-numeric:tabular-nums; } .count span { color:var(--muted); font-size:14px; }
+  .counts { grid-column:1/-1; display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; }
+  .count { background:var(--panel); border:1px solid var(--line); border-left:8px solid var(--c); border-radius:12px; padding:10px 14px; }
+  .count b { display:block; font-size:44px; line-height:1.05; font-variant-numeric:tabular-nums; } .count span { color:var(--ink); font-size:17px; }
+  .count small { display:block; color:var(--muted); font-size:14px; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .split { display:grid; grid-template-columns:minmax(260px, 36%) minmax(0,1fr); gap:14px; align-items:start; }
+  @media (max-width:800px) { .split { grid-template-columns:minmax(0,1fr); } }
+  .campus { position:sticky; top:8px; } .campus svg { width:100%; height:auto; max-height:calc(100vh - 24px); display:block; margin:0 auto; }
+  .campus .ctx { fill:#1b2740; stroke:#26344f; stroke-width:1.5; } .campus .ctx.field { fill:#14261c; stroke:#1d3a28; }
+  .campus .ctx.road { fill:#3a475e; stroke:none; } .campus .ex.none { fill:none; stroke:#475569; stroke-width:2; stroke-dasharray:6 5; }
+  .campus .ex { stroke:#0f172a; stroke-width:2; cursor:pointer; } .campus .ex:hover { stroke:#fff; }
+  .campus .ex.red { animation:blink 1.4s infinite; } @keyframes blink { 50% { opacity:.6; } }
+  .campus text { font-family:Sarabun,sans-serif; font-weight:800; fill:#fff; paint-order:stroke; stroke:#0f172a; stroke-width:5px; text-anchor:middle; pointer-events:none; }
+  .campus text.ctxl { fill:#64748b; font-weight:600; stroke-width:4px; }
+  .bld.hl { outline:2px solid #fff; outline-offset:4px; border-radius:8px; }
   .bld { margin-bottom:14px; } .bld h3 { margin:0 0 6px; font-size:17px; } .bld h3 small { color:var(--muted); font-weight:400; }
   .floor { display:grid; grid-template-columns:48px minmax(0,1fr); gap:6px; margin-bottom:6px; align-items:stretch; }
   .floor > span { color:var(--muted); font-size:13px; display:flex; align-items:center; }
   .rooms { display:flex; gap:6px; flex-wrap:wrap; }
-  .room { width:92px; min-height:64px; border-radius:8px; padding:4px 6px; background:var(--c, var(--none)); color:#fff; cursor:pointer; border:2px solid transparent; font:inherit; text-align:left; }
-  .room b { display:block; font-size:20px; line-height:1.1; } .room small { display:block; font-size:12px; opacity:.9; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .room.idle { opacity:.45; }
+  .room { width:108px; min-height:66px; border-radius:10px; padding:5px 8px; background:var(--c, var(--gray)); color:#fff; cursor:pointer; border:2px solid transparent; font:inherit; text-align:left; }
+  .room b { display:block; font-size:26px; line-height:1.05; } .room small { display:block; font-size:15px; font-weight:600; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .room.alert { border-color:#fff; box-shadow:0 0 0 3px var(--alert); animation:pulse 1.4s infinite; }
   @keyframes pulse { 50% { box-shadow:0 0 0 6px rgba(239,68,68,.25); } }
   .legend { display:flex; gap:10px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin-bottom:10px; }
   .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; background:var(--c); vertical-align:-1px; margin-right:4px; }
   h2 { margin:0 0 8px; font-size:18px; }
-  .al { border-left:5px solid var(--alert); background:#2a1420; border-radius:8px; padding:7px 10px; margin-bottom:6px; cursor:pointer; }
+  .al { border-left:6px solid var(--alert); background:#2a1420; border-radius:8px; padding:8px 10px; margin-bottom:8px; }
   .al.warn { border-color:#f59e0b; background:#2a2414; }
-  .al b { font-size:16px; } .al div { font-size:13px; color:var(--muted); }
+  .al b { font-size:17px; display:block; } .al .rms { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+  .al .rms span { background:#0008; border:1px solid #fff3; border-radius:6px; padding:1px 7px; font-size:15px; font-weight:700; cursor:pointer; }
+  h3.sec { font-size:15px; color:var(--muted); margin:12px 0 6px; }
   .muted { color:var(--muted); }
   dialog { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:12px; max-width:720px; width:92vw; }
   dialog table { width:100%; border-collapse:collapse; font-size:14px; } dialog td, dialog th { padding:6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
@@ -50,6 +63,7 @@
   <div class="ctl">
     <select id="date"></select>
     <label class="muted">เวลา <input type="time" id="at" step="300"></label>
+    <label class="muted" title="ซองที่สอบจบก่อนเวลานี้ ต้องคืนก่อนพักกลางวัน · ที่เหลือคืนหลังสอบวิชาสุดท้ายของวัน">พักกลางวัน <input type="time" id="lunch" step="300"></label>
     <button id="nowBtn" style="font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer">ตอนนี้</button>
     <span class="clock" id="clock">--:--</span>
     <span class="live" id="live">● กำลังเชื่อมต่อ</span>
@@ -59,7 +73,8 @@
   <section class="counts" id="counts"></section>
   <section class="panel">
     <div class="legend" id="legend"></div>
-    <div id="map"><p class="muted">กำลังโหลด…</p></div>
+    <div class="split"><div class="campus" id="campus"></div>
+    <div id="map"><p class="muted">กำลังโหลด…</p></div></div>
   </section>
   <aside class="panel">
     <h2>⚠️ ต้องจัดการเดี๋ยวนี้</h2>
@@ -68,6 +83,7 @@
 </main>
 <dialog id="dlg"><div id="dlgBody"></div><p style="text-align:right;margin:8px 0 0"><button onclick="dlg.close()" style="font:inherit">ปิด</button></p></dialog>
 <script src="../assessment-plan/data/teacher_directory.js"></script>
+<script src="data/campus.js"></script>
 <script type="module">
 import { watch, list, getSession, LOCAL, STATE_TH } from './exam-db.js';
 const $ = id => document.getElementById(id);
@@ -79,8 +95,8 @@ const nm = c => dir[c]?.name || (String(c).startsWith('N:') ? String(c).slice(2)
 const ORDER = ['PENDING', 'SUBMITTED', 'DISPATCHED', 'ARRIVED_ROOM', 'RETURNED_CENTER', 'FLAGGED', 'VERIFIED', 'DELIVERED_TEACHER'];
 const SHORT = { PENDING: 'ยังไม่ส่ง', SUBMITTED: 'ในตู้', DISPATCHED: 'จ่ายแล้ว', ARRIVED_ROOM: 'ถึงห้อง', RETURNED_CENTER: 'รับคืน', FLAGGED: 'ไม่ผ่าน', VERIFIED: 'ตรวจผ่าน', DELIVERED_TEACHER: 'ครูรับแล้ว' };
 const BLD = { '-': 'ยังไม่ระบุห้อง (ตรวจตารางสอบ)', '1': 'อาคาร 1', '2': 'อาคาร 2', '3': 'อาคาร 3 (อาคารหลัก)', '4': 'อาคาร 4', 'ชค': 'ชั่วคราว (ชค)', 'ฝ': 'อาคารฝึกงาน (ฝ)' };
-// เกณฑ์แจ้งเตือน (นาที)
-const WARN_BEFORE = 15, LATE_RETURN = 15;
+// เกณฑ์แจ้งเตือน (นาที) · คืนซองเป็น 2 รอบ: ก่อนพักกลางวัน และหลังสอบวิชาสุดท้ายของวัน
+const WARN_BEFORE = 15, GRACE = 20;
 
 const toMin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + m; };
 const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -90,7 +106,10 @@ const rank = s => ORDER.indexOf(s);
 
 let packets = [], follow = !P.get('at');   // follow = เวลาเดินตามนาฬิกา
 
-$('legend').innerHTML = ORDER.map(s => `<span><i style="--c:var(--${s})"></i>${SHORT[s]}</span>`).join('') + '<span><i style="--c:var(--alert)"></i>เลยเวลา</span>';
+$('legend').innerHTML = [['red', 'ต้องจัดการเดี๋ยวนี้'], ['yellow', 'ใกล้เวลา / ตรวจไม่ผ่าน'], ['green', 'ปกติ'], ['gray', 'ยังไม่ถึงเวลา / ไม่มีสอบ']]
+  .map(([c, t]) => `<span><i style="--c:var(--${c})"></i>${t}</span>`).join('');
+$('lunch').value = P.get('lunch') || '12:00';
+$('lunch').addEventListener('change', () => render());
 
 const session = await getSession(TERM).catch(() => null);
 if (!session?.dates?.length) { $('map').innerHTML = `<p>ยังไม่มีตารางสอบของภาค ${esc(TERM)} — นำเข้าที่หน้า "นำเข้าข้อมูลจัดสอบ"</p>`; $('sub').textContent = ''; $('live').textContent = ''; throw new Error('no timetable'); }
@@ -106,9 +125,10 @@ const stamp = t => $('live').textContent = t + ' · ' + new Date().toLocaleTimeS
 async function load() {
   if (unwatch) unwatch(); if (poll) clearInterval(poll); liveOk = false;
   const d = $('date').value;
-  const refresh = async () => { try { packets = await list(TERM, 'packets', d); stamp(liveOk ? '● สด' : '↻ อัปเดต'); render(); } catch { $('live').textContent = '⚠️ เชื่อมต่อไม่ได้ — กำลังลองใหม่'; } };
+  const refresh = async () => { try { packets = await list(TERM, 'packets', d); stamp(liveOk ? '● สด' : '↻ อัปเดต'); render(); } catch (e) { console.error(e); $('live').textContent = '⚠️ เชื่อมต่อไม่ได้ — กำลังลองใหม่'; } };
   await refresh();
-  unwatch = watch(TERM, 'packets', m => { liveOk = true; if (poll) { clearInterval(poll); poll = null; } packets = Object.values(m); stamp('● สด'); render(); }, d);
+  // ข้ามภาพจากแคชในเครื่อง (อาจมีแค่บางซอง) — ใช้เฉพาะข้อมูลที่ยืนยันจากเซิร์ฟเวอร์
+  unwatch = watch(TERM, 'packets', (m, meta) => { if (meta?.fromCache) return; liveOk = true; if (poll) { clearInterval(poll); poll = null; } packets = Object.values(m); stamp('● สด'); render(); }, d);
   setTimeout(() => { if (!liveOk && !poll) poll = setInterval(refresh, 60000); }, 20000);
 }
 $('date').addEventListener('change', load);
@@ -123,24 +143,44 @@ function currentOf(list, t) {
   const s = [...list].sort((a, b) => toMin(a.start) - toMin(b.start));
   return s.find(p => toMin(p.start) <= t && t < toMin(p.end)) || s.find(p => toMin(p.start) > t) || s[s.length - 1];
 }
-// แจ้งเตือน: ใกล้เวลาแต่ยังไม่จ่าย / เลยเวลาแล้วยังไม่จ่าย / สอบจบนานแล้วยังไม่คืน / ตรวจไม่ผ่าน
+// กำหนดคืนซอง: สอบจบก่อน/ตอนพักกลางวัน → คืนรอบพักกลางวัน · ที่เหลือ → คืนหลังสอบวิชาสุดท้ายของวัน
+let LAST_END = 0;
+const lunchMin = () => toMin($('lunch').value || '12:00');
+const dueOf = p => toMin(p.end) <= lunchMin()
+  ? { at: lunchMin(), label: `รอบพักกลางวัน (${$('lunch').value})` }
+  : { at: LAST_END, label: `รอบหลังสอบวิชาสุดท้าย (${hhmm(LAST_END)})` };
+const out = p => rank(p.state) >= rank('DISPATCHED') && rank(p.state) < rank('RETURNED_CENTER');
+// แจ้งเตือน (key = รวมห้องที่ปัญหาเดียวกันเป็นบรรทัดเดียว)
 function alertOf(p, t) {
-  const st = toMin(p.start), en = toMin(p.end), r = rank(p.state);
-  // pri: 1 เร่งที่สุด
-  if (r < rank('DISPATCHED') && t >= st && t < en) return { lvl: 'red', pri: 1, msg: `เริ่มสอบแล้ว (${p.start}) ยังไม่จ่ายซอง` };
-  if (r < rank('DISPATCHED') && t >= st - WARN_BEFORE && t < st) return { lvl: 'warn', pri: 2, msg: `อีก ${st - t} นาทีเริ่มสอบ ยังไม่จ่ายซอง` };
-  if (r >= rank('DISPATCHED') && r < rank('RETURNED_CENTER') && t >= en + LATE_RETURN) return { lvl: 'red', pri: 3, msg: `สอบจบ ${p.end} แล้ว ยังไม่คืนซอง` };
-  if (p.state === 'FLAGGED') return { lvl: 'warn', pri: 4, msg: 'ตรวจไม่ผ่าน — รอแก้' };
-  if (r < rank('DISPATCHED') && t >= en) return { lvl: 'warn', pri: 5, msg: `คาบสอบผ่านไปแล้ว (${p.start}–${p.end}) ไม่มีบันทึกจ่ายซอง` };
+  const st = toMin(p.start), en = toMin(p.end), r = rank(p.state), due = dueOf(p);
+  if (r < rank('DISPATCHED') && t >= st && t < en) return { lvl: 'red', pri: 1, short: 'ยังไม่จ่าย!', key: `เริ่มสอบ ${p.start} แล้ว ยังไม่จ่ายซอง` };
+  if (out(p) && t >= due.at + GRACE) return { lvl: 'red', pri: 2, short: 'ยังไม่คืน!', key: `ยังไม่คืนซอง ${due.label}` };
+  if (r < rank('DISPATCHED') && t >= st - WARN_BEFORE && t < st) return { lvl: 'warn', pri: 3, short: `จ่ายก่อน ${p.start}`, key: `สอบ ${p.start} ยังไม่จ่ายซอง` };
+  if (out(p) && t >= en && t >= due.at) return { lvl: 'warn', pri: 4, short: 'รอคืนซอง', key: `ถึงรอบคืนซอง ${due.label} — รอคืน` };
+  if (p.state === 'FLAGGED') return { lvl: 'warn', pri: 5, short: 'ตรวจไม่ผ่าน', key: 'ตรวจไม่ผ่าน — รอแก้' };
+  if (r < rank('DISPATCHED') && t >= en) return { lvl: 'warn', pri: 6, short: 'ไม่มีบันทึกจ่าย', key: 'คาบที่ผ่านไปแล้ว ไม่มีบันทึกจ่ายซอง (ตรวจว่าสอบจริงไหม)' };
   return null;
+}
+// สถานะห้อง 1 คำ + สี
+function roomView(r, t) {
+  const p = r.cur, st = toMin(p.start), en = toMin(p.end);
+  const lvl = r.alert.some(x => x.a.lvl === 'red') ? 'red' : r.alert.some(x => x.a.lvl === 'warn') ? 'yellow' : null;
+  // ห้องที่มีปัญหา: บอกปัญหาที่ด่วนที่สุดก่อน · ไม่มีปัญหา: บอกสถานะซองที่กำลังสอบ/ถัดไป
+  const top = [...r.alert].sort((a, b) => a.a.pri - b.a.pri)[0];
+  let word;
+  if (top) word = top.a.short;
+  else if (rank(p.state) < rank('DISPATCHED')) word = `รอจ่าย ${p.start}`;
+  else if (out(p)) word = t < st ? 'จ่ายแล้ว' : t < en ? `สอบถึง ${p.end}` : 'รอคืนซอง';
+  else word = 'คืนแล้ว';
+  const left = r.list.filter(out).length;
+  const idle = !lvl && rank(p.state) < rank('DISPATCHED') && st > t + 60;
+  const allBack = r.list.every(x => rank(x.state) >= rank('RETURNED_CENTER'));
+  return { word: allBack ? 'คืนครบ' : word, c: lvl || (idle || allBack ? 'gray' : 'green'), left };
 }
 
 function render() {
   const t = toMin($('at').value);
-  // ตัวเลขรวมทั้งวัน
-  const c = {}; packets.forEach(p => c[p.state] = (c[p.state] || 0) + 1);
-  $('counts').innerHTML = ORDER.filter(s => s !== 'PENDING' || c.PENDING).map(s => `<div class="count" style="--c:var(--${s})"><b>${c[s] || 0}</b><span>${SHORT[s]}</span></div>`).join('')
-    + `<div class="count" style="--c:var(--muted)"><b>${packets.length}</b><span>ซองทั้งวัน</span></div>`;
+  LAST_END = Math.max(0, ...packets.map(p => toMin(p.end)));
 
   // ห้อง → ซอง
   const rooms = {};
@@ -153,30 +193,87 @@ function render() {
     r.alert.forEach(x => alerts.push({ ...x, room: r }));
     ((blds[r.building] ||= {})[r.floor] ||= []).push(r);
   });
+  // ตัวเลขด้านบน: ตอบว่า "ตอนนี้ต้องทำอะไร"
+  const rv = Object.values(rooms).map(r => ({ r, v: roomView(r, t) }));
+  const urgent = rv.filter(x => x.v.c === 'red').length;
+  const running = Object.values(rooms).filter(r => r.list.some(p => toMin(p.start) <= t && t < toMin(p.end))).length;
+  const outNow = packets.filter(out), back = packets.filter(p => rank(p.state) >= rank('RETURNED_CENTER')).length;
+  const morningOut = outNow.filter(p => toMin(p.end) <= lunchMin()).length;
+  const nextDue = t <= lunchMin() + GRACE && packets.some(p => toMin(p.end) <= lunchMin()) ? `รอบพักกลางวัน ${$('lunch').value} · ซองรอบเช้า ${morningOut} ซอง` : `รอบหลังสอบวิชาสุดท้าย ${hhmm(LAST_END)}`;
+  $('counts').innerHTML = [
+    ['red', urgent, 'ห้องต้องจัดการเดี๋ยวนี้', urgent ? 'ดูรายการด้านขวา' : 'ไม่มี ✅'],
+    ['green', running, 'ห้องกำลังสอบ', `เวลา ${$('at').value}`],
+    ['yellow', outNow.length, 'ซองยังอยู่นอกกองกลาง', 'คืน' + nextDue],
+    ['gray', `${back}/${packets.length}`, 'ซองคืนแล้ว (ทั้งวัน)', `${Object.keys(rooms).length} ห้อง`],
+  ].map(([c, n, l, s]) => `<div class="count" style="--c:var(--${c})"><b>${n}</b><span>${l}</span><small>${esc(s)}</small></div>`).join('');
+
+  drawCampus(rv);
   const bOrder = k => ({ '1': 1, '2': 2, '3': 3, '4': 4 })[k] || 9;
   $('map').innerHTML = Object.entries(blds).sort((a, b) => bOrder(a[0]) - bOrder(b[0]) || a[0].localeCompare(b[0], 'th')).map(([b, floors]) => {
     const all = Object.values(floors).flat();
-    const back = all.filter(r => r.list.every(p => rank(p.state) >= rank('RETURNED_CENTER'))).length;
-    return `<div class="bld"><h3>${esc(BLD[b] || 'อาคาร ' + b)} <small>· ${all.length} ห้อง · คืนครบแล้ว ${back}</small></h3>`
+    const backR = all.filter(r => r.list.every(p => rank(p.state) >= rank('RETURNED_CENTER'))).length;
+    return `<div class="bld" data-bld="${esc(b)}"><h3>${esc(BLD[b] || 'อาคาร ' + b)} <small>· ${all.length} ห้อง · คืนครบแล้ว ${backR}</small></h3>`
       + Object.entries(floors).sort((x, y) => String(y[0]).localeCompare(String(x[0]))).map(([f, rs]) => `<div class="floor"><span>ชั้น ${esc(f)}</span><div class="rooms">${
         rs.sort((x, y) => x.room.localeCompare(y.room)).map(r => {
-          const p = r.cur, running = toMin(p.start) <= t && t < toMin(p.end), done = r.list.filter(x => rank(x.state) >= rank('RETURNED_CENTER')).length;
-          return `<button class="room ${r.alert.some(x => x.a.lvl === 'red') ? 'alert' : ''} ${!running && toMin(p.start) > t + 60 ? 'idle' : ''}" style="--c:var(--${p.state})" data-room="${esc(r.room)}"
-            title="${esc(p.subj_code + ' ' + p.subj_name)}"><b>${esc(r.label)}</b><small>${esc(p.start)}–${esc(p.end)} ${esc(p.subj_code)}</small><small>${SHORT[p.state]} · คืน ${done}/${r.list.length}</small></button>`;
+          const p = r.cur, v = roomView(r, t);
+          return `<button class="room ${v.c === 'red' ? 'alert' : ''}" style="--c:var(--${v.c})" data-room="${esc(r.room)}"
+            title="${esc(p.start + '–' + p.end + ' ' + p.subj_code + ' ' + p.subj_name + ' · ' + SHORT[p.state])}"><b>${esc(r.label)}</b><small>${esc(v.word)}</small></button>`;
         }).join('')}</div></div>`).join('') + '</div>';
   }).join('') || '<p class="muted">ไม่มีการสอบในวันนี้</p>';
 
-  alerts.sort((a, b) => a.a.pri - b.a.pri || toMin(a.p.start) - toMin(b.p.start));
-  $('alerts').innerHTML = alerts.length ? alerts.slice(0, 40).map(x => `<div class="al ${x.a.lvl === 'warn' ? 'warn' : ''}" data-room="${esc(x.room.room)}">
-      <b>ห้อง ${esc(x.room.label)}</b> · ${esc(x.a.msg)}<div>${esc(x.p.subj_code)} ${esc(x.p.class_name)} · กรรมการ ${esc((x.p.proctor_codes || []).map(nm).join(', ') || '-')}</div></div>`).join('')
+  // รวมห้องที่ปัญหาเดียวกันเป็นบรรทัดเดียว · แยก ด่วน / ติดตาม
+  const groups = {};
+  alerts.forEach(x => { const g = groups[x.a.key] ||= { ...x.a, rooms: new Map() }; g.rooms.set(x.room.room, x.room.label); });
+  const sec = (lvl, title) => {
+    const gs = Object.values(groups).filter(g => g.lvl === lvl).sort((a, b) => a.pri - b.pri || a.key.localeCompare(b.key));
+    return gs.length ? `<h3 class="sec">${title}</h3>` + gs.map(g => `<div class="al ${lvl === 'warn' ? 'warn' : ''}"><b>${esc(g.key)} · ${g.rooms.size} ห้อง</b>
+      <div class="rms">${[...g.rooms].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([k, l]) => `<span data-room="${esc(k)}">${esc(l)}</span>`).join('')}</div></div>`).join('') : '';
+  };
+  $('alerts').innerHTML = alerts.length ? sec('red', '🔴 ด่วน') + sec('warn', '🟡 ติดตาม')
     : '<p class="muted">✅ ไม่มีรายการค้าง ณ เวลา ' + esc($('at').value) + '</p>';
 }
+
+// ---------- ผังโรงเรียนแบบเรียบ (จาก PTNK_map) : สีอาคาร = ห้องที่แย่ที่สุดในอาคาร ----------
+const C = window.CAMPUS;
+// ห้องในตารางสอบ → บล็อกบนผัง: ฝ.N แยกหลัง · ชค.1–3 กับ ชค.4–10 คนละอาคาร
+const keyOf = r => r.building === 'ฝ' ? r.label.replace(/\s/g, '')
+  : r.building === 'ชค' ? ((parseInt(r.label.replace(/\D/g, ''), 10) || 0) <= 3 ? 'ชค1' : 'ชค4') : r.building;
+const RANK = { red: 3, yellow: 2, green: 1, gray: 0 };
+function drawCampus(rv) {
+  if (!C) { $('campus').hidden = true; return; }
+  const agg = {};
+  rv.forEach(({ r, v }) => { const a = agg[keyOf(r)] ||= { c: 'gray', red: 0, n: 0 }; a.n++; if (v.c === 'red') a.red++; if (RANK[v.c] > RANK[a.c]) a.c = v.c; });
+  const [x0, y0, w, h] = C.box;
+  let body = '', labels = '';
+  C.shapes.forEach(sh => {
+    const [x, y, rw, rh] = sh.r, cx = x + rw / 2, cy = y + rh / 2, a = sh.key && agg[sh.key];
+    if (sh.key) {   // อาคารที่ใช้สอบ: มีห้องสอบวันนี้ = ระบายสี · ไม่มี = เส้นขอบ
+      body += `<rect class="ex ${a ? a.c : 'none'}" x="${x}" y="${y}" width="${rw}" height="${rh}" rx="8" ${a ? `fill="var(--${a.c})" data-key="${esc(sh.key)}"` : ''}><title>${esc(sh.label)}</title></rect>`;
+      const big = Math.min(36, rw / Math.max(3, sh.label.length * 0.55));
+      labels += `<text x="${cx}" y="${cy + (a?.red ? -4 : big / 3)}" font-size="${big}">${esc(sh.label)}</text>`
+        + (a?.red ? `<text x="${cx}" y="${cy + big * 0.85}" font-size="${Math.min(24, big * 0.75)}">${a.red} ห้อง</text>` : '');
+    } else {
+      body += `<rect class="ctx ${sh.kind}" x="${x}" y="${y}" width="${rw}" height="${rh}" rx="${sh.kind === 'road' ? 0 : 8}"/>`;
+      labels += `<text class="ctxl" x="${cx}" y="${cy + 6}" font-size="${sh.kind === 'road' ? 20 : 18}">${esc(sh.label)}</text>`;
+    }
+  });
+  $('campus').innerHTML = `<svg viewBox="${x0} ${y0} ${w} ${h}" role="img" aria-label="ผังโรงเรียน">${body}${labels}</svg>`;
+}
+
+// กดอาคารบนผัง → เลื่อนไปที่รายการห้องของอาคารนั้น
+$('campus').addEventListener('click', e => {
+  const k = e.target.closest('[data-key]')?.dataset.key; if (!k) return;
+  const b = k.startsWith('ฝ') ? 'ฝ' : k.startsWith('ชค') ? 'ชค' : k;
+  const el = document.querySelector(`.bld[data-bld="${CSS.escape(b)}"]`); if (!el) return;
+  document.querySelectorAll('.bld.hl').forEach(x => x.classList.remove('hl'));
+  el.classList.add('hl'); el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 
 // รายละเอียดห้อง: ทุกซองของวันนั้น
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-room]'); if (!el) return;
   const rs = packets.filter(p => (p.room || '-') === el.dataset.room).sort((a, b) => toMin(a.start) - toMin(b.start));
-  $('dlgBody').innerHTML = `<h2>ห้อง ${esc(rs[0]?.room_label || el.dataset.room)} · ${esc($('date').selectedOptions[0].text)}</h2><table><tr><th>เวลา</th><th>วิชา / ชั้น</th><th>กรรมการ</th><th>สถานะ</th></tr>${
+  $('dlgBody').innerHTML = `<h2>ห้อง ${esc(rs[0]?.room_label || (el.dataset.room === "-" ? "ไม่ระบุ" : el.dataset.room))} · ${esc($('date').selectedOptions[0].text)}</h2><table><tr><th>เวลา</th><th>วิชา / ชั้น</th><th>กรรมการ</th><th>สถานะ</th></tr>${
     rs.map(p => `<tr><td>${esc(p.start)}–${esc(p.end)}</td><td>${esc(p.subj_code)} ${esc(p.subj_name)}<br><span class="muted">${esc(p.class_name)}</span></td>
       <td>${esc((p.proctor_codes || []).map(nm).join(', '))}</td><td><span class="st" style="--c:var(--${p.state})">${esc(STATE_TH[p.state] || p.state)}</span></td></tr>`).join('')}</table>`;
   $('dlg').showModal();

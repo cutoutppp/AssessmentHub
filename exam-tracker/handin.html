@@ -116,7 +116,7 @@ async function refresh() {
   catch (e) { $('live').textContent = '⚠️ เชื่อมต่อไม่ได้ — กำลังลองใหม่'; }
 }
 await refresh();
-watch(TERM, 'bundles', m => { liveOk = true; if (poll) { clearInterval(poll); poll = null; } bundles = Object.values(m); stamp('● สด'); render(); });
+watch(TERM, 'bundles', (m, meta) => { if (meta?.fromCache) return; liveOk = true; if (poll) { clearInterval(poll); poll = null; } bundles = Object.values(m); stamp('● สด'); render(); });
 setTimeout(() => { if (!liveOk) poll = setInterval(refresh, 120000); }, 20000);
 watchRecent(TERM, evs => {
   if (!evs) { $('events').innerHTML = '<p class="muted">โหลดไม่ได้</p>'; return; }
