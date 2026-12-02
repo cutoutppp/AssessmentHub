@@ -10,6 +10,7 @@
 <script src="exam-core.js"></script>
 <script src="../TestBlueprint/data/assessment_plan_sync.js"></script>
 <script src="../assessment-plan/data/courses_2_2569.js"></script>
+<script src="data/taught_2_2569.js"></script>
 <style>
   :root { --bg:#f6f7fb; --card:#fff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
           --ok:#059669; --warn:#b45309; --err:#dc2626; --accent:#4f46e5; }
@@ -82,10 +83,10 @@
     </div>
   </section>
   <section class="card" id="planCard">
-    <h2>รายวิชาสำหรับรอบส่งข้อสอบ — ทุกวิชาของภาค (ไม่ต้องรอตารางสอบ)</h2>
+    <h2>รายวิชาสำหรับรอบส่งข้อสอบ — วิชาที่เปิดสอนภาคนี้ (ไม่ต้องรอตารางสอบ)</h2>
     <p class="muted">ดึงรายวิชาและครูผู้สอนจากแผนวัดผลที่ครูยืนยันใน AssessmentHub → ครูเห็นวิชาของตัวเองในหน้าส่งข้อสอบทันที ·
       กดซ้ำได้ (วิชาใหม่เพิ่มเข้า วิชาที่ส่งแล้วสถานะไม่หาย) · ตารางสอบที่นำเข้าทีหลังจะต่อกับรายวิชาเหล่านี้เอง</p>
-    <div class="row"><button id="planLoad">ดึงรายวิชาทั้งภาค</button><button id="planUp" disabled>ส่งขึ้นฐานข้อมูล</button></div>
+    <div class="row"><button id="planLoad">ดึงรายวิชาที่สอนภาคนี้</button><button id="planUp" disabled>ส่งขึ้นฐานข้อมูล</button></div>
     <p id="planNote" class="muted"></p>
   </section>
   <section class="card" id="stationCard">
@@ -151,15 +152,13 @@ document.getElementById('planLoad').addEventListener('click', async () => {
   const note = document.getElementById('planNote'); note.textContent = 'กำลังดึง…';
   const { plan, src } = await fetchPlan();
   const term = document.getElementById('term').value.trim();
-  // ทุกวิชาของภาค (ครู 2 ธ.ค.): วิชาที่ครูยืนยันในแผนวัดผลใช้ครูจากแผน · ที่เหลือใช้ครูจากรายวิชา (ถ้ามี)
-  const courses = window.COURSES_2_2569 || {}, all = {};
-  for (const [code, c] of Object.entries(courses))
-    all[code] = { course_code: code, teachers: (c.teachers || []).filter(t => String(t).replace(/[.\s]/g, '')) };
-  Object.assign(all, plan);
+  // วิชาที่เปิดสอนจริงภาคนี้ (ภาระงานสอนภาค 2) · วิชาที่ครูยืนยันในแผนวัดผลใช้ครูจากแผน
+  const courses = window.COURSES_2_2569 || {};
+  const all = { ...(window.TAUGHT_2_2569 || {}), ...plan };
   const r = ExamCore.bundlesFromPlan(all, courses, term, window.TEACHER_CODE_MAP || {});
   planBundles = r.bundles;
   const noTeach = r.bundles.filter(b => !b.teacher_codes.length).length;
-  note.textContent = `${src} + รายวิชาทั้งภาค: ${r.bundles.length} วิชา (ยืนยันในแผน ${Object.keys(plan).length}, ยังไม่มีชื่อครู ${noTeach} — ส่งได้โดยค้นรหัสวิชา) · ครู ${new Set(r.bundles.flatMap(b => b.teacher_codes)).size} คน · ภาค ${term}`
+  note.textContent = `${src} + ภาระงานสอนภาค 2: ${r.bundles.length} วิชา (ยืนยันในแผน ${Object.keys(plan).length}, ยังไม่มีชื่อครู ${noTeach} — ส่งได้โดยค้นรหัสวิชา) · ครู ${new Set(r.bundles.flatMap(b => b.teacher_codes)).size} คน · ภาค ${term}`
     + (r.issues.length ? ` · ⚠️ หาชื่อครูไม่เจอ ${r.issues.length}: ${r.issues.map(i => i.msg).join('; ')}` : '');
   document.getElementById('planUp').disabled = !planBundles.length;
 });
