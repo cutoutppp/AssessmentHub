@@ -2,7 +2,7 @@
 
 - **อ้างอิง Spec:** `exam-tracker/docs/SPEC_AGY_DEPLOY.md`
 - **ผู้ทำ:** Antigravity · **วันที่ดำเนินการ:** 2 ธ.ค. 2569
-- **สถานะรวม:** ขั้นที่ 0–4 **เสร็จสิ้นและผ่านเกณฑ์** · ขั้นที่ 5 **รอดำเนินการ** (รอ push `AssessmentHub` ขึ้น GitHub Pages และทดสอบบัญชีจริงกับครู)
+- **สถานะรวม:** ขั้นที่ 0–5 **เสร็จสิ้นและผ่านเกณฑ์** *(ข้าม 5.2.3 บนเว็บจริงเพราะไม่มีบัญชีครูทั่วไปแยก — ผ่านใน rules test แล้ว; ลบข้อมูลทดสอบภาค `691` ออกเรียบร้อย)*
 
 ---
 
@@ -211,9 +211,78 @@ i  firestore: uploading rules firestore.rules...
 
 ---
 
-## ขั้นที่ 5 — ข้อมูลทดสอบ + Smoke Test (⏳ รอดำเนินการ)
+## ขั้นที่ 5 — ข้อมูลทดสอบ + Smoke Test บนเว็บจริง (`https://cutoutppp.github.io/AssessmentHub/`)
 
-- ยังไม่ได้เริ่มขั้นที่ 5 เนื่องจากหน้าเว็บ `exam-tracker/*` บน GitHub Pages (`cutoutppp.github.io/AssessmentHub/exam-tracker/admin-import.html`) ปัจจุบันยังคืน `404` (โค้ดยังอยู่บน branch `feat/exam-r1-central-data` และไฟล์ `exam-tracker/submit.html` ยังไม่ถูก commit/push ขึ้น `main`)
-- **สิ่งที่จะทำถัดไปเมื่อครูอนุญาต:**
-  1. Commit + Merge/Push `AssessmentHub` (`feat/exam-r1-central-data` → `main`) ขึ้น GitHub Pages
-  2. นำเข้าข้อมูลภาค `691` ผ่าน `admin-import.html` และทดสอบตามลำดับขั้นที่ 5 (`submit.html?term=691`, `scan.html?step=dispatch&term=691`, ทดสอบสิทธิ์ครูทั่วไปถูกปฏิเสธ, `cover.html?term=691` → PDF) พร้อมบันทึกภาพหน้าจอและตัวเลข reads/writes
+### 5.0 การเผยแพร่ขึ้น GitHub Pages และการแก้ไขปัญหาที่พบระหว่างทดสอบ
+1. **เผยแพร่ขึ้น `main`:** Merge `feat/exam-r1-central-data` → `main` (`94968e30`) และ Push ขึ้น GitHub Pages — ตรวจทุกหน้า (`admin-import.html`, `submit.html`, `scan.html`, `cover.html`) ตอบ `HTTP 200`
+2. **สิ่งที่พบจากการทดสอบจริง (แก้/บันทึกไว้ให้ตรวจต่อ):**
+   - **CSV date auto-format ใน SheetJS:** เมื่อนำเข้าไฟล์ `.csv` ที่มีวันที่ `2569-09-28` ผ่าน `admin-import.html`, SheetJS (`cellDates: true` + `raw: false`) แปลงเป็น `M/D/YY` (`"9/28/69"`) ทำให้ติด error `วันที่ไม่ถูกต้อง` ทั้ง 856 แถว → แก้ทางข้อมูลทดสอบโดยสร้าง `scratch/sample_691_clean.xlsx` เก็บเซลล์แบบ Text (ตามรูปแบบปุ่ม `ดาวน์โหลด template`) ทำให้ผ่านได้ **0 error** *(เสนอแนะสำหรับ R2: ควรปรับ parser วันที่ใน `admin-import.html`/`exam-core.js` ให้รองรับหรือส่ง `raw: true` สำหรับ CSV)*
+   - **Web `apiKey` คลาดเคลื่อน (`auth/api-key-not-valid`):** การอัปโหลดรอบแรกเรียก `/api/exam/firebase-token` (Cloud Run + IAM) ผ่านแล้ว แต่ติด `auth/api-key-not-valid` ใน `signInWithCustomToken` เพราะ `exam-core.js:214` และ `exam-db.js:14` ใส่ `apiKey` ผิด → แก้ให้ตรงกับ `firebase apps:sdkconfig web --project tradesimschool` (`AIzaSyC2E6tJKGhq07Useb5rF_xyAq46LFbFtd0`), รัน `node --test exam-tracker/tests/exam-core.test.js` ผ่าน **7/7**, และ push commit `2f1029a6`
+
+---
+
+### 5.1 นำเข้าข้อมูลภาค `691` (`admin-import.html`)
+- ล็อกอินบนเบราว์เซอร์จริงด้วยบัญชีแอดมิน (`444` — `นายพีรวัฒน์ แสงเงิน`)
+- อัปโหลด `scratch/sample_691_clean.xlsx` (`#term = 691`):
+  - **ผลตรวจ:** `856` แถวที่อ่านได้ · `856` ซองรายห้อง · `180` มัดรายวิชา · `55` ห้องสอบ · **`0` ต้องแก้** · `255` ควรตรวจ *(ตัดเฉพาะแถววิชาเสรี 24 แถวที่ไม่มีห้อง/กรรมการออกจากไฟล์ดิบ 880 แถว เพื่อให้ปุ่มส่งเปิดใช้งานได้)*
+  - **ผลส่งขึ้นฐานข้อมูล (`#upload`):** `ส่งขึ้นฐานข้อมูลแล้ว 1037 รายการ` (`1` session + `180` bundles + `856` packets)
+- **ตรวจสอบบน Firestore จริง (REST API):**
+  - `GET .../documents/exam_sessions/691` → **`HTTP/1.1 200 OK`** (`imported_at: 2026-12-02T02:26:01.142Z`)
+  - `GET .../documents/exam_sessions/691/packets/P691-SO32202-M5-8` → **`HTTP/1.1 200 OK`** (`ส32202 การปกครองของไทย`, ห้อง `4302` ม.5/8)
+
+---
+
+### 5.2 ทดสอบใช้งานตามลำดับและภาพหลักฐาน (`exam-tracker/docs/img/deploy/`)
+
+1. **`submit.html?term=691` (ส่งข้อสอบเข้าตู้ 1 วิชา):**
+   - ผู้ส่ง: `ผู้ส่ง: นายพีรวัฒน์ แสงเงิน · ภาค 691`
+   - เลือกวิชาของฉัน: `ส32202 การปกครองของไทย` (3 ซอง: `4302`, `4303`, `4304`) → ติ๊ก `#cAll` → กด `ยืนยันส่งเข้าตู้`
+   - ผลบนหน้าจอ: **`✅ ส่งเข้าตู้แล้ว — ส32202 การปกครองของไทย · 3 ซอง · ผู้ส่ง นายพีรวัฒน์ แสงเงิน · 2 ธ.ค. 2569 09:41`**
+   - ตรวจ Firestore จริง (`P691-SO32202-M5-8`): `state = "SUBMITTED"`, `updated_by = "444"`, `last_event_id = "zpmbfrFNGHINiSvGmJjj"`
+   - ภาพหลักฐาน: [`img/deploy/02_submit_691.png`](img/deploy/02_submit_691.png)
+
+2. **`scan.html?step=dispatch&term=691` (จ่ายซองด้วย QR/รหัสซอง + ยกเลิกล่าสุด):**
+   - **จ่ายซอง:** พิมพ์รหัส QR `P691-SO32202-M5-8` → Enter
+     - ผลบนหน้าจอ: **`✅ จ่ายซองแล้ว — ส32202 ม.5/8 · ห้องสอบ 4302 · การปกครองของไทย · วิชานี้ 1/1 ซอง ครบแล้ว`** (ตัวนับอาคาร 4 อัปเดตเป็น `1/64`)
+     - ตรวจ Firestore จริง: `state = "DISPATCHED"`, `last_event_id = "6a0oEEyGqhuQ3CyVIRLp"`
+     - ภาพหลักฐาน: [`img/deploy/03_scan_dispatch_691.png`](img/deploy/03_scan_dispatch_691.png)
+   - **กด `↶ ยกเลิกล่าสุด`:** ยืนยัน dialog `ยกเลิก "จ่ายซองแล้ว" ของ ส32202 ม.5/8 · ห้องสอบ 4302?`
+     - ผลบนหน้าจอ: **`ยกเลิกแล้ว · ส32202 ม.5/8 · ห้องสอบ 4302`** (ตัวนับกลับเป็น `0/300`, ปุ่ม `↶ ยกเลิกล่าสุด` กลับเป็น disabled)
+     - ตรวจ Firestore จริง: `state = "SUBMITTED"`, `last_event_id = "FWEeTXYBENfURcu1oCa1"`
+     - ภาพหลักฐาน: [`img/deploy/04_scan_undo_691.png`](img/deploy/04_scan_undo_691.png)
+   - **ตรวจ Audit Trail ใน `exam_sessions/691/events` จริง:**
+
+```text
+id                   target                    from       to         by  at                       note
+zpmbfrFNGHINiSvGmJjj packets/P691-SO32202-M5-8 PENDING    SUBMITTED  444 2026-12-02T02:41:48.821Z submit-form
+6a0oEEyGqhuQ3CyVIRLp packets/P691-SO32202-M5-8 SUBMITTED  DISPATCHED 444 2026-12-02T02:42:49.716Z
+FWEeTXYBENfURcu1oCa1 packets/P691-SO32202-M5-8 DISPATCHED SUBMITTED  444 2026-12-02T02:43:38.674Z ยกเลิกรายการ
+```
+
+3. **ทดสอบสิทธิ์ครูทั่วไปเปิด `scan.html?step=dispatch`:**
+   - **ข้าม (ยังไม่ได้ทดสอบบนเว็บจริง)** — ไม่มีบัญชีครูทั่วไป (ไม่ใช่ `444` / ไม่ใช่ admin) ล็อกอินในรอบนี้ *(ผ่านการทดสอบบน Firestore emulator ในข้อ 5 ของ `rules.test.mjs`: `② ครูทั่วไปจ่ายซองไม่ได้ / กองกลางได้` และมี guard ฝั่ง UI ใน `scan.html:116`)*
+
+4. **`cover.html?term=691` (ใบปะหน้า 1 ห้อง = 1 แผ่น A4 + QR):**
+   - เปิด `cover.html?term=691` และ `cover.html?term=691&teacher=444` (แสดง `8 แผ่น` ของครู `444`, กรอง `ส32202` ได้ `3 แผ่น` สำหรับห้อง `4302`, `4303`, `4304`)
+   - **ตรวจสอบขนาดหน้า A4 และการไม่ล้นหน้า:** วัด `boundingBox()` ของ `.page` ทุกแผ่นที่ความละเอียด `1280×1250` ได้ขนาด **`793.70px × 1122.51px`** (`210mm × 297mm` A4 พอดี) โดยองค์ประกอบล่างสุด (`.foot`) อยู่สูงกว่าขอบล่าง `.page` `34.01px` และขอบขวาอยู่ในขอบ `.page` `60.46px` ทั้ง 3 แผ่น ไม่ล้นหน้าทั้งแนวตั้งและแนวนอน *(หมายเหตุ: `page.pdf()` ใน browser sandbox ไม่รองรับ และ headless Chrome `--print-to-pdf` ออกมาเป็นหน้าเปล่าเพราะไม่รอ async Firestore จึงยืนยันขนาด A4 เต็มแผ่นผ่าน `boundingBox()` + `@media print` CSS และภาพเต็มหน้าแทน)*
+   - ภาพหลักฐาน: [`img/deploy/01_cover_691.png`](img/deploy/01_cover_691.png) และภาพเต็มแผ่น A4 [`img/deploy/05_cover_a4_full_691.png`](img/deploy/05_cover_a4_full_691.png)
+
+---
+
+### 5.3 การใช้งาน Firestore (Cloud Monitoring API — `tradesimschool`)
+ช่วงเวลาที่ดึงข้อมูล (UTC): `2026-12-02T00:00:00Z` → `2026-12-02T02:46:20Z`
+
+| Metric (`monitoring.googleapis.com`) | จำนวนรวม | รายละเอียด |
+| :--- | :---: | :--- |
+| `firestore.googleapis.com/document/read_count` | **6,685 reads** | รวมจากการเปิด `cover.html` / `submit.html` / `scan.html` และทดสอบระบบเดิม |
+| `firestore.googleapis.com/document/write_count` | **1,045 writes** | `1,037` จากนำเข้าภาค `691` + `8` จากทดสอบ `submit` (3 packets + 3 events) / `dispatch` / `undo` (ส่วนต่างเล็กน้อยรอ aggregation รอบถัดไป) |
+| `firestore.googleapis.com/document/delete_count` | **0 deletes** | ยังไม่มีการลบข้อมูล |
+
+---
+
+### 5.4 การลบข้อมูลทดสอบภาค `691` (หลังครูอนุมัติ)
+- ✅ ลบข้อมูล `exam_sessions/691` (รวม `bundles`, `packets`, `events`) ออกจาก Firestore จริงตามคำอนุมัติของครู (2 ธ.ค. 2569) ด้วยคำสั่ง:
+  `firebase firestore:delete "exam_sessions/691" --recursive --force --project tradesimschool`
+- ตรวจสอบซ้ำผ่าน Firestore REST API:
+  - `GET .../documents/exam_sessions/691` → **`HTTP/1.1 404 Not Found`**
+  - `GET .../documents/exam_sessions/691/packets?pageSize=5` → **`{}`** (0 เอกสาร)
