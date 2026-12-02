@@ -153,7 +153,7 @@ const TOTAL = session.packet_count || null;
 async function load() {
   if (unwatch) { unwatch(); unwatch = null; }
   try {
-    if (S.perDay) { unwatch = watch(TERM, 'packets', m => { packets = m; render(); }, $('date').value); return; }   // สด รายวัน
+    if (S.perDay) { unwatch = watch(TERM, 'packets', (m, meta) => { if (meta?.fromCache && Object.keys(packets).length) return; packets = m; render(); }, $('date').value); return; }   // สด รายวัน
     const rows = STAFF ? await listWhere(TERM, 'packets', 'state', 'in', S.from)                             // รอทำขั้นนี้ (เช่น ตรวจสอบ: รับคืนแล้ว/ไม่ผ่าน)
                        : await list(TERM, 'packets', null, me.teaccode);                                     // ของฉัน
     packets = Object.fromEntries(rows.map(p => [p.id, p])); render();
