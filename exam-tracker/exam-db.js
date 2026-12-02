@@ -13,10 +13,11 @@ const CONFIG = LOCAL
   ? { apiKey: 'demo-key', projectId: 'demo-ptnk-exam' }
   : { apiKey: 'AIzaSyC2E6tJKGhq07Useb5rF_xyAq46LFbFtd0', authDomain: 'tradesimschool.firebaseapp.com', projectId: 'tradesimschool' };
 
-export const STATES = ['PENDING', 'SUBMITTED', 'DISPATCHED', 'ARRIVED_ROOM', 'RETURNED_CENTER', 'DELIVERED_TEACHER'];
+// ลำดับใช้นับความคืบหน้า: FLAGGED (ตรวจไม่ผ่าน) อยู่ก่อน VERIFIED
+export const STATES = ['PENDING', 'SUBMITTED', 'DISPATCHED', 'ARRIVED_ROOM', 'RETURNED_CENTER', 'FLAGGED', 'VERIFIED', 'DELIVERED_TEACHER'];
 export const STATE_TH = {
   PENDING: 'ยังไม่ส่ง', SUBMITTED: 'ส่งเข้าตู้แล้ว', DISPATCHED: 'จ่ายซองแล้ว', ARRIVED_ROOM: 'ถึงห้องสอบ',
-  RETURNED_CENTER: 'รับคืนแล้ว', DELIVERED_TEACHER: 'ครูรับไปตรวจแล้ว',
+  RETURNED_CENTER: 'รับคืนแล้ว', FLAGGED: 'ตรวจไม่ผ่าน', VERIFIED: 'ตรวจสอบผ่าน รอครูรับ', DELIVERED_TEACHER: 'ครูรับไปตรวจแล้ว',
 };
 
 let app = getApps().find(a => a.name === 'exam-live');
@@ -31,8 +32,28 @@ if (fresh && LOCAL) {
 
 export let me = null; // { teaccode, exam_role, name }
 
-/** ล็อกอินด้วย token ของ AssessmentHub (localStorage.sgs_token) */
-export async function login() {
+// ลิงก์จุดสแกน: ?key=… ใช้ครั้งแรกแล้วจำไว้ในเครื่อง (ลบออกจากแถบที่อยู่ ไม่ให้ติดไปกับภาพหน้าจอ)
+const urlKey = new URLSearchParams(location.search).get('key');
+if (urlKey) {
+  try { localStorage.setItem('exam_station_key', urlKey); } catch {}
+  const u = new URL(location.href); u.searchParams.delete('key'); history.replaceState(null, '', u);
+}
+export const stationKey = () => { try { return localStorage.getItem('exam_station_key'); } catch { return null; } };
+export function leaveStation() { try { localStorage.removeItem('exam_station_key'); } catch {} }
+
+/** ล็อกอิน: ลิงก์จุดสแกน (ไม่ต้องล็อกอิน) หรือ token ของ AssessmentHub (localStorage.sgs_token) */
+export async function login({ allowStation = false } = {}) {
+  const key = allowStation && stationKey();
+  if (key) {
+    const r = await fetch(BACKEND + '/api/exam/station-token', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
+    if (r.status === 401) { leaveStation(); throw new Error('STATION_LINK_INVALID'); }
+    if (!r.ok) throw new Error('TOKEN_FAILED_' + r.status);
+    const t = await r.json();
+    await signInWithCustomToken(auth, t.firebase_token);
+    me = { teaccode: t.teaccode, exam_role: t.exam_role, name: t.name, station: t.name };
+    return me;
+  }
   const sgs = localStorage.getItem('sgs_token');
   if (!sgs) throw new Error('NO_HUB_LOGIN');
   const r = await fetch(BACKEND + '/api/exam/firebase-token', { method: 'POST', headers: { Authorization: 'Bearer ' + sgs } });
@@ -95,13 +116,13 @@ export async function getSession(term) {
 }
 
 /** เปลี่ยนสถานะ 1 รายการ + เขียน event ใน batch เดียว (ตาม firestore.rules) */
-export async function transition(term, kind, item, to, note = '') {
+export async function transition(term, kind, item, to, note = '', byName = null) {
   if (!me) throw new Error('NOT_LOGGED_IN');
   const evRef = doc(collection(db, 'exam_sessions', term, 'events'));
   const b = writeBatch(db);
   b.update(doc(db, 'exam_sessions', term, kind, item.id),
     { state: to, updated_by: me.teaccode, updated_at: serverTimestamp(), last_event_id: evRef.id });
   b.set(evRef, { target_id: `${kind}/${item.id}`, from: item.state, to, by_teaccode: me.teaccode,
-    by_name: me.name || '', at: serverTimestamp(), device: navigator.userAgent.slice(0, 120), note });
+    by_name: byName || me.name || '', at: serverTimestamp(), device: navigator.userAgent.slice(0, 120), note });
   await b.commit();
 }

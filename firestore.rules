@@ -63,7 +63,10 @@ service cloud.firestore {
     //   ② จ่ายซอง      SUBMITTED → DISPATCHED      กองกลาง
     //   (กรรมการถึงห้อง DISPATCHED → ARRIVED_ROOM    ไม่บังคับ: กรรมการของซอง/กองกลาง)
     //   ③ รับคืน       DISPATCHED|ARRIVED_ROOM → RETURNED_CENTER   กองกลาง
-    //   ④ ครูรับไปตรวจ RETURNED_CENTER → DELIVERED_TEACHER         กองกลาง
+    //   ③.5 ตรวจสอบ   RETURNED_CENTER → VERIFIED (ผ่าน) | FLAGGED (ไม่ผ่าน)   กองกลาง
+    //                  FLAGGED → VERIFIED (แก้แล้ว)                            กองกลาง
+    //   ④ ครูรับไปตรวจ VERIFIED → DELIVERED_TEACHER                   กองกลาง
+    // กองกลาง = exam_role 'center'|'admin' (ครูที่กำหนด หรือ "ลิงก์จุดสแกน" ที่ backend ออกให้)
     // ย้อนกลับ (กดผิด) 1 ขั้น: กองกลาง หรือคนที่บันทึกขั้นนั้นเอง
     function stFrom() { return resource.data.state; }
     function stTo() { return request.resource.data.state; }
@@ -72,7 +75,9 @@ service cloud.firestore {
         || (stFrom() == 'SUBMITTED' && stTo() == 'DISPATCHED' && isCenter())
         || (stFrom() == 'DISPATCHED' && stTo() == 'ARRIVED_ROOM' && (isCenter() || isProctor))
         || (stFrom() in ['DISPATCHED', 'ARRIVED_ROOM'] && stTo() == 'RETURNED_CENTER' && isCenter())
-        || (stFrom() == 'RETURNED_CENTER' && stTo() == 'DELIVERED_TEACHER' && isCenter());
+        || (stFrom() == 'RETURNED_CENTER' && stTo() in ['VERIFIED', 'FLAGGED'] && isCenter())
+        || (stFrom() == 'FLAGGED' && stTo() == 'VERIFIED' && isCenter())
+        || (stFrom() == 'VERIFIED' && stTo() == 'DELIVERED_TEACHER' && isCenter());
     }
     function undoOk() {
       let mine = resource.data.get('updated_by', '') == myCode();
@@ -80,7 +85,8 @@ service cloud.firestore {
         || (stFrom() == 'DISPATCHED' && stTo() == 'SUBMITTED')
         || (stFrom() == 'ARRIVED_ROOM' && stTo() == 'DISPATCHED')
         || (stFrom() == 'RETURNED_CENTER' && stTo() in ['DISPATCHED', 'ARRIVED_ROOM'])
-        || (stFrom() == 'DELIVERED_TEACHER' && stTo() == 'RETURNED_CENTER'))
+        || (stFrom() in ['VERIFIED', 'FLAGGED'] && stTo() == 'RETURNED_CENTER')
+        || (stFrom() == 'DELIVERED_TEACHER' && stTo() == 'VERIFIED'))
         && (isCenter() || mine);
     }
     // ผู้ใช้ทั่วไปแก้ได้เฉพาะฟิลด์สถานะ
