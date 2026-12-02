@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>แดชบอร์ด วผ.29 (ผู้ดูแล) - โรงเรียนพัฒนานิคม</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { fontFamily: { sans: ['Sarabun', 'system-ui', 'sans-serif'] } } } };
+  </script>
+  <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore-compat.js"></script>
+  <style>
+    html, body { font-family: 'Sarabun', system-ui, sans-serif; background: #F8FAFC; }
+    .bar { height: 8px; border-radius: 9999px; background: #E2E8F0; overflow: hidden; }
+    .bar > span { display: block; height: 100%; background: #059669; }
+    th { position: sticky; top: 0; background: #F1F5F9; z-index: 1; }
+  </style>
+</head>
+<body class="text-slate-800">
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold text-slate-900">แดชบอร์ดติดตามการจัดทำ วผ.29</h1>
+        <p class="text-sm text-slate-500">โครงสร้างของแบบทดสอบ · ภาคเรียนที่ 2/2569 · สำหรับงานวัดผล/ฝ่ายวิชาการ</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="examSel" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+          <option value="MID">สอบกลางภาค</option>
+          <option value="FINAL">สอบปลายภาค</option>
+        </select>
+        <span id="liveBadge" class="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">กำลังเชื่อมต่อ...</span>
+        <a href="index.html" class="text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">← เครื่องมือ วผ.29</a>
+        <a href="../index.html" class="text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">หน้าหลัก Hub</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+    <section id="kpis" class="grid grid-cols-2 md:grid-cols-4 gap-3"></section>
+
+    <section class="bg-white border border-slate-200 rounded-xl p-4">
+      <h2 class="font-bold text-slate-900 mb-3">ความคืบหน้ารายกลุ่มสาระฯ</h2>
+      <div id="areaProgress" class="grid md:grid-cols-2 gap-x-8 gap-y-2.5"></div>
+    </section>
+
+    <section class="bg-white border border-slate-200 rounded-xl">
+      <div class="p-4 flex flex-wrap gap-2 items-center border-b border-slate-200">
+        <input id="q" type="search" placeholder="ค้นหารหัสวิชา / ชื่อวิชา / ชื่อครู" class="flex-1 min-w-[200px] border border-slate-300 rounded-lg px-3 py-2 text-sm">
+        <select id="areaSel" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"><option value="">ทุกกลุ่มสาระฯ</option></select>
+        <select id="statusSel" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+          <option value="">ทุกสถานะ</option>
+          <option value="none">ยังไม่เริ่ม</option>
+          <option value="draft">กำลังทำ / ยังมีข้อผิดพลาด</option>
+          <option value="complete">ครบถ้วน</option>
+        </select>
+        <button id="csvBtn" class="text-sm px-3 py-2 rounded-lg bg-slate-800 text-white hover:bg-slate-700">ดาวน์โหลด CSV</button>
+      </div>
+      <div class="overflow-auto max-h-[70vh]">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-slate-600">
+              <th class="px-3 py-2">รหัสวิชา</th>
+              <th class="px-3 py-2">รายวิชา</th>
+              <th class="px-3 py-2">ครูผู้สอน</th>
+              <th class="px-3 py-2">สถานะ</th>
+              <th class="px-3 py-2 text-right">ข้อ/คะแนน</th>
+              <th class="px-3 py-2">บลูม (จำ·เข้าใจ·ใช้·วิเคราะห์·ประเมิน·สร้าง %)</th>
+              <th class="px-3 py-2">อัปเดตล่าสุด</th>
+              <th class="px-3 py-2"></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p id="foot" class="px-4 py-3 text-xs text-slate-500 border-t border-slate-200"></p>
+    </section>
+  </main>
+
+  <script src="../assessment-plan/data/courses_2_2569.js"></script>
+  <script src="data/assessment_plan_sync.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/courses.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/cloud.js"></script>
+  <script>
+  (function () {
+    const WP29 = window.WP29;
+    const COURSES = WP29.mergeAssessmentPlanOverrides(window.COURSES_2_2569 || {}, window.ASSESSMENT_PLAN_SYNC || {});
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const STATUS = {
+      none: { label: 'ยังไม่เริ่ม', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+      draft: { label: 'กำลังทำ', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+      complete: { label: 'ครบถ้วน', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    };
+    let docs = {};      // docId -> data
+    let rows = [];      // computed
+    let unsub = null;
+
+    function targetCourses(exam) {
+      // วิชาที่เปิดสอนภาคนี้และมีคะแนนสอบ + วิชาใดก็ตามที่ครูบันทึก วผ.29 ไว้แล้ว
+      return Object.values(COURSES).filter(c =>
+        (c.is_scheduled_term2 && WP29.getCourseExamTotal(c, exam)) ||
+        docs[WP29.cloud.docIdFor(c.course_code, exam)]);
+    }
+
+    function evaluate(course, exam) {
+      const id = WP29.cloud.docIdFor(course.course_code, exam);
+      const d = docs[id];
+      const teachers = WP29.validCourseTeachers(course).join(', ') || (d && d.teacher_name) || '-';
+      if (!d) return { course, exam, teachers, status: 'none', doc: null };
+      const draft = { ...d, exam_type: exam, course_code: course.course_code };
+      let errors = [];
+      try { errors = (WP29.validate(draft, course) || []).filter(i => i.level === 'error'); } catch (_) {}
+      let bloom = [];
+      try { bloom = WP29.calcBloomSummary(draft).levels.map(l => l.pct); } catch (_) {}
+      const hasRows = Array.isArray(d.rows) && d.rows.some(r => r.obj_items || r.subj_items);
+      const status = hasRows && errors.length === 0 ? 'complete' : 'draft';
+      return { course, exam, teachers: d.teacher_name || teachers, status, doc: d, errors, bloom };
+    }
+
+    function recompute() {
+      const exam = $('examSel').value;
+      rows = targetCourses(exam).map(c => evaluate(c, exam))
+        .sort((a, b) => String(a.course.learning_area).localeCompare(String(b.course.learning_area), 'th') ||
+          String(a.course.course_code).localeCompare(String(b.course.course_code), 'th'));
+      const areas = Array.from(new Set(rows.map(r => r.course.learning_area || 'ไม่ระบุ')));
+      const areaSel = $('areaSel');
+      const keep = areaSel.value;
+      areaSel.innerHTML = '<option value="">ทุกกลุ่มสาระฯ</option>' + areas.map(a => `<option ${a === keep ? 'selected' : ''}>${esc(a)}</option>`).join('');
+      renderKpis(); renderAreas(areas); renderTable();
+    }
+
+    function renderKpis() {
+      const n = rows.length;
+      const c = s => rows.filter(r => r.status === s).length;
+      const done = c('complete');
+      const pct = n ? Math.round(done / n * 100) : 0;
+      const card = (label, val, sub, tone) => `
+        <div class="bg-white border border-slate-200 rounded-xl p-4">
+          <div class="text-xs text-slate-500">${label}</div>
+          <div class="text-2xl font-bold ${tone}">${val}</div>
+          <div class="text-xs text-slate-500">${sub}</div>
+        </div>`;
+      $('kpis').innerHTML =
+        card('รายวิชาที่ต้องทำ', n, 'มีคะแนนสอบในภาคนี้', 'text-slate-900') +
+        card('ครบถ้วน', done, `${pct}% ของทั้งหมด`, 'text-emerald-700') +
+        card('กำลังทำ', c('draft'), 'บันทึกแล้วแต่ยังมีข้อผิดพลาด', 'text-amber-700') +
+        card('ยังไม่เริ่ม', c('none'), 'ยังไม่มีข้อมูลในฐานข้อมูล', 'text-rose-700');
+    }
+
+    function renderAreas(areas) {
+      $('areaProgress').innerHTML = areas.map(a => {
+        const list = rows.filter(r => (r.course.learning_area || 'ไม่ระบุ') === a);
+        const done = list.filter(r => r.status === 'complete').length;
+        const pct = list.length ? Math.round(done / list.length * 100) : 0;
+        return `<div>
+          <div class="flex justify-between text-sm"><span>${esc(a)}</span><span class="text-slate-500">${done}/${list.length} (${pct}%)</span></div>
+          <div class="bar"><span style="width:${pct}%"></span></div>
+        </div>`;
+      }).join('');
+    }
+
+    function filtered() {
+      const q = $('q').value.trim().toLowerCase();
+      const area = $('areaSel').value;
+      const st = $('statusSel').value;
+      return rows.filter(r => {
+        if (area && (r.course.learning_area || 'ไม่ระบุ') !== area) return false;
+        if (st && r.status !== st) return false;
+        if (q && ![r.course.course_code, r.course.course_name, r.teachers].some(v => String(v || '').toLowerCase().includes(q))) return false;
+        return true;
+      });
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso);
+      return isNaN(d) ? '-' : d.toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function renderTable() {
+      const list = filtered();
+      $('tbody').innerHTML = list.map(r => {
+        const s = STATUS[r.status];
+        const d = r.doc;
+        const errTip = r.errors && r.errors.length ? ` title="${esc(r.errors.map(e => e.msg).join('\n'))}"` : '';
+        const errTxt = r.status === 'draft' && r.errors && r.errors.length ? ` · ${r.errors.length} ข้อผิดพลาด` : '';
+        const bloom = r.bloom && r.bloom.length
+          ? r.bloom.map((p, i) => `<span class="${i === 0 && p > WP29.BLOOM_RULES.rememberMaxPct ? 'text-rose-600 font-bold' : (i < 3 && !p ? 'text-rose-600' : '')}">${Math.round(p)}</span>`).join(' · ')
+          : '<span class="text-slate-400">-</span>';
+        const link = `index.html?code=${encodeURIComponent(r.course.course_code)}&exam=${r.exam}`;
+        return `<tr class="border-t border-slate-100 hover:bg-slate-50">
+          <td class="px-3 py-2 font-semibold whitespace-nowrap">${esc(r.course.course_code)}</td>
+          <td class="px-3 py-2">${esc(r.course.course_name)}<div class="text-xs text-slate-500">${esc(r.course.learning_area || '')} · ${esc(r.course.grade_level || '')}</div></td>
+          <td class="px-3 py-2 text-xs">${esc(r.teachers)}</td>
+          <td class="px-3 py-2 whitespace-nowrap"><span${errTip} class="text-xs px-2 py-0.5 rounded-full border ${s.cls}">${s.label}${errTxt}</span></td>
+          <td class="px-3 py-2 text-right whitespace-nowrap">${d ? `${d.total_items ?? '-'} / ${d.total_score ?? '-'}` : '-'}<div class="text-xs text-slate-500">เต็ม ${WP29.getCourseExamTotal(r.course, r.exam) ?? '-'}</div></td>
+          <td class="px-3 py-2 whitespace-nowrap text-xs">${bloom}</td>
+          <td class="px-3 py-2 text-xs whitespace-nowrap">${d ? esc(fmtTime(d.updated_at)) : '-'}</td>
+          <td class="px-3 py-2"><a class="text-blue-700 hover:underline text-xs whitespace-nowrap" href="${link}" target="_blank" rel="noopener">เปิด</a></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="8" class="px-3 py-6 text-center text-slate-500">ไม่พบรายวิชา</td></tr>';
+      $('foot').textContent = `แสดง ${list.length} จาก ${rows.length} รายวิชา · สถานะ "ครบถ้วน" = บันทึกแล้วและผ่านการตรวจทุกข้อ (รวมเกณฑ์บลูม: จำ ≤ ${WP29.BLOOM_RULES.rememberMaxPct}% และต้องมีระดับ 1–3)`;
+    }
+
+    function downloadCsv() {
+      const head = ['รหัสวิชา', 'รายวิชา', 'กลุ่มสาระ', 'ระดับชั้น', 'ครูผู้สอน', 'สถานะ', 'จำนวนข้อ', 'คะแนน', 'จำ%', 'เข้าใจ%', 'ประยุกต์%', 'วิเคราะห์%', 'ประเมิน%', 'สร้างสรรค์%', 'อัปเดตล่าสุด'];
+      const lines = [head].concat(filtered().map(r => [
+        r.course.course_code, r.course.course_name, r.course.learning_area, r.course.grade_level, r.teachers,
+        STATUS[r.status].label, r.doc ? r.doc.total_items : '', r.doc ? r.doc.total_score : '',
+        ...(r.bloom && r.bloom.length ? r.bloom.map(p => Math.round(p * 10) / 10) : ['', '', '', '', '', '']),
+        r.doc ? r.doc.updated_at : '',
+      ]));
+      const csv = '﻿' + lines.map(l => l.map(v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `wp29_status_${$('examSel').value}_2_2569.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    function subscribe() {
+      if (!WP29.cloud.isAvailable()) {
+        $('liveBadge').textContent = 'เชื่อมต่อฐานข้อมูลไม่ได้';
+        $('liveBadge').className = 'text-xs px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+        recompute();
+        return;
+      }
+      const db = firebase.firestore();
+      if (unsub) unsub();
+      unsub = db.collection(WP29.cloud.COLLECTION).where('year', '==', '2569').where('term', '==', '2')
+        .onSnapshot(snap => {
+          docs = {};
+          snap.forEach(doc => { docs[doc.id] = doc.data(); });
+          $('liveBadge').textContent = `● ข้อมูลสด · ${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}`;
+          $('liveBadge').className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+          recompute();
+        }, err => {
+          $('liveBadge').textContent = `โหลดไม่สำเร็จ: ${err.code || err.message}`;
+          $('liveBadge').className = 'text-xs px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+          recompute();
+        });
+    }
+
+    $('examSel').addEventListener('change', recompute);
+    $('q').addEventListener('input', renderTable);
+    $('areaSel').addEventListener('change', renderTable);
+    $('statusSel').addEventListener('change', renderTable);
+    $('csvBtn').addEventListener('click', downloadCsv);
+    const p = new URLSearchParams(location.search);
+    if (String(p.get('exam') || '').toUpperCase() === 'FINAL') $('examSel').value = 'FINAL';
+    subscribe();
+  })();
+  </script>
+</body>
+</html>
