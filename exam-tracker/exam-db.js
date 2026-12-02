@@ -4,7 +4,7 @@
 import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js';
 import { getAuth, initializeAuth, inMemoryPersistence, signInWithCustomToken, connectAuthEmulator } from 'https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js';
 import {
-  getFirestore, initializeFirestore, connectFirestoreEmulator, query, where, orderBy, documentId, startAfter, limit, collection, doc, onSnapshot, writeBatch, serverTimestamp, getDoc, getDocs,
+  getFirestore, initializeFirestore, connectFirestoreEmulator, query, where, orderBy, documentId, startAfter, limit, collection, doc, onSnapshot, writeBatch, serverTimestamp, getDoc, getDocs, getDocsFromServer,
 } from 'https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js';
 
 export const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
@@ -101,7 +101,8 @@ export async function list(term, sub, date = null, teacher = null) {
   for (;;) {
     const q = query(ref, ...base, orderBy(documentId()), ...(last ? [startAfter(last)] : []), limit(150));
     // การเชื่อมต่อบางครั้งค้าง → ลองใหม่ 1 ครั้งก่อนแจ้งผิดพลาด
-    const snap = await withTimeout(getDocs(q), 8000).catch(() => withTimeout(getDocs(q)));
+    // อ่านจากเซิร์ฟเวอร์เท่านั้น: ถ้าเน็ตหลุด getDocs จะคืนข้อมูลในเครื่องที่อาจมีแค่บางซอง (ตัวเลขผิดแบบเงียบ)
+    const snap = await withTimeout(getDocsFromServer(q), 8000).catch(() => withTimeout(getDocsFromServer(q)));
     snap.docs.forEach(d => out.push({ id: d.id, ...d.data() }));
     if (snap.size < 150) return out;
     last = snap.docs[snap.size - 1].id;
