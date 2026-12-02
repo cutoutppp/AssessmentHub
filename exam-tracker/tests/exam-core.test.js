@@ -50,3 +50,12 @@ test('two classes in one room = one envelope', () => {
   const r = C.build([{ ...row, class_name: 'ม.1/1' }, { ...row, class_name: 'ม.1/2' }], '692', {});
   assert.equal(r.packets.length, 1); assert.equal(r.packets[0].id, 'P692-SC20201-M1-1_M1-2');
 });
+
+test('normDate: ISO, พ.ศ., วัน/เดือน/ปี แบบไทย, ค่าผิด', () => {
+  assert.equal(C.normDate('2026-09-28'), '2026-09-28');
+  assert.equal(C.normDate('2569-9-28'), '2026-09-28');
+  assert.equal(C.normDate('28/9/2569'), '2026-09-28');
+  assert.equal(C.normDate('21/12/2026'), '2026-12-21');
+  assert.equal(C.normDate('9/28/69'), '');      // รูปแบบกำกวมจาก SheetJS → ให้ขึ้น error แทนเดาผิด
+  assert.equal(C.normDate('31/13/2569'), '');
+});

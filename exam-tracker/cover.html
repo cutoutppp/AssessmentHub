@@ -97,6 +97,7 @@ const bName = b => /^\d$/.test(b) ? `อาคาร ${b}` : b === 'ชค' ? '�
 let packets = [];
 const keep = (sel, vals, label) => { const v = sel.value; sel.innerHTML = (label ? `<option value="">${label}</option>` : '') + vals.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join(''); if ([...sel.options].some(o => o.value === v)) sel.value = v; };
 let sessionDates = [];
+let examKind = new URLSearchParams(location.search).get('kind') || 'mid'; // mid | final
 // ครูที่ล็อกอิน AssessmentHub → เห็นของตัวเองทันที (?teacher= ใช้แทนได้)
 const myCode = new URLSearchParams(location.search).get('teacher') || localStorage.getItem('teacher_code') || '';
 keep($('teacher'), Object.values(dir).sort((a, b) => a.name.localeCompare(b.name, 'th')).map(t => [String(t.code), t.name]), '— งานวัดผล: ทุกวิชา (รายวัน) —');
@@ -112,6 +113,7 @@ try {
     const session = await getSession(TERM);
     if (!session) throw new Error(`ยังไม่มีข้อมูลภาค ${TERM}`);
     sessionDates = [...session.dates].sort();
+    examKind = session.exam_kind || examKind;
   }
   await load();
 } catch (e) { $('count').textContent = 'โหลดข้อมูลไม่สำเร็จ: ' + e.message; }
@@ -156,7 +158,7 @@ function page(p) {
       <div class="title">ใบปะหน้ากระดาษคำตอบ</div>
       <div class="school">โรงเรียนพัฒนานิคม อำเภอพัฒนานิคม จังหวัดลพบุรี</div>
       <div>ภาคเรียนที่ ${dotted(TERM[2], '14mm')} ปีการศึกษา ${dotted('25' + TERM.slice(0, 2), '22mm')}</div>
-      <div class="kind"><span>○ กลางภาค</span><span>● ปลายภาค</span><span>○ อื่นๆ ระบุ ..................</span></div>
+      <div class="kind"><span>${examKind === 'mid' ? '●' : '○'} กลางภาค</span><span>${examKind === 'final' ? '●' : '○'} ปลายภาค</span><span>○ อื่นๆ ระบุ ..................</span></div>
       <div>ชั้นมัธยมศึกษาปีที่ ${dotted(p.class_name.replace(/ม\./g, ''), '50mm')}</div>
     </div>
     <div class="row">วิชา ${dotted(p.subj_name, '88mm')} รหัส ${dotted(p.subj_code, '32mm')}</div>
