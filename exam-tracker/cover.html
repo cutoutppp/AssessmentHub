@@ -57,7 +57,9 @@
   .sign .line { border-bottom:1px dotted #000; height:7mm; margin-bottom:1mm; }
   .sign .who { text-align:center; } .sign small { font-size:13pt; color:var(--muted); }
   .sign .full { grid-column:1 / -1; }
-  .foot { font-size:12pt; color:var(--muted); margin-top:3mm; display:flex; justify-content:space-between; }
+  .gq { display:flex; align-items:center; gap:2mm; text-align:right; line-height:1.1; } .gq small { font-size:10pt; }
+  .gq [data-guide] img, .gq [data-guide] canvas { width:16mm !important; height:16mm !important; } .gq [data-guide] canvas { display:none !important; }
+  .foot { align-items:flex-end; font-size:12pt; color:var(--muted); margin-top:3mm; display:flex; justify-content:space-between; }
   .empty { background:#fff; padding:40px; border-radius:10px; }
 
   @media print {
@@ -180,7 +182,8 @@ function page(p) {
       ${signRow('ผู้ทานคะแนน')}
     </div>
     <div class="note">บันทึกเหตุการณ์ (กรรมการคุมสอบ) <span class="ln"></span><br><span class="ln full"></span></div>
-    <div class="foot"><span>สแกน QR ทุกครั้งที่ส่ง–รับซอง</span><span>งานวัดผล</span></div>
+    <div class="foot"><span>สแกน QR มุมบนทุกครั้งที่ส่ง–รับซอง</span>
+      <span class="gq"><span>📖 วิธีเย็บกระดาษคำตอบ<br><small>สแกนด้วยกล้องมือถือ</small></span><span data-guide></span></span><span>งานวัดผล</span></div>
   </section>`;
 }
 
@@ -191,6 +194,8 @@ function render() {
   $('count').textContent = `${list.length} แผ่น`;
   $('pages').innerHTML = list.length ? list.map(page).join('') : '<div class="empty">ไม่มีซองตามเงื่อนไข</div>';
   document.querySelectorAll('[data-qr]').forEach(el => new QRCode(el, { text: el.dataset.qr, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M }));
+  const guideUrl = new URL('guide.html', location.href).href;   // คู่มือกรรมการ (แทนคำชี้แจงด้านหลังเดิม)
+  document.querySelectorAll('[data-guide]').forEach(el => new QRCode(el, { text: guideUrl, width: 128, height: 128, correctLevel: QRCode.CorrectLevel.L }));
 }
 const reload = () => load().catch(e => $('count').textContent = 'โหลดไม่สำเร็จ: ' + e.message);
 $('teacher').addEventListener('change', reload);
