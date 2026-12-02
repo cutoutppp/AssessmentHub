@@ -93,6 +93,7 @@ try { await login({ allowStation: true }); }
 catch (e) {
   const hub = LOCAL ? 'http://localhost:8765/' : 'https://cutoutppp.github.io/AssessmentHub/';
   if (e.message === 'STATION_LINK_INVALID') gate('<p>ลิงก์นี้หมดอายุหรือถูกยกเลิกแล้ว</p><p>ขอลิงก์ใหม่จากงานวัดผล</p>');
+  else if (e.message === 'STATION_LINK_WRONG_PAGE') gate('<p>QR นี้เป็นของจุดสแกนกองกลาง ไม่ใช่ลิงก์ส่งข้อสอบ</p><p>สแกน QR ที่ติดตู้ข้อสอบแทน</p>');
   else gate(/HUB_LOGIN/.test(e.message) || e.message === 'NO_HUB_LOGIN'
     ? `<p>กรุณาเข้าสู่ระบบ AssessmentHub ก่อน</p><p><a href="${hub}">ไปหน้าเข้าสู่ระบบ →</a></p>`
     : `<p>เชื่อมต่อระบบไม่สำเร็จ (${esc(e.message)}) — ลองรีเฟรช</p>`);
@@ -168,7 +169,10 @@ $('cGo').addEventListener('click', async () => {
   const n = count(); if (!(n >= 1 && n <= 200)) return;
   $('cGo').disabled = true; $('cGo').textContent = 'กำลังบันทึก…';
   try {
-    await transition(TERM, 'bundles', cur, 'SUBMITTED', `${n} ซอง`, LINK ? `${senderName()} (ลิงก์ ${me.station})` : null, { envelope_count: n });
+    // ซองรายห้องของวิชานี้ (ถ้านำเข้าตารางสอบแล้ว) เปลี่ยนเป็น "ส่งแล้ว" พร้อมกัน ไม่งั้นวันสอบจ่ายซองไม่ได้
+    const pk = (await listWhere(TERM, 'packets', 'bundle_id', '==', cur.id)).filter(p => p.state === 'PENDING');
+    await transition(TERM, 'bundles', cur, 'SUBMITTED', `${n} ซอง`, LINK ? `${senderName()} (ลิงก์ ${me.station})` : null,
+      { envelope_count: n }, pk.map(p => ['packets', p.id]));
     last = { ...cur }; Object.assign(cur, { state: 'SUBMITTED', envelope_count: n });
     show('ok', `✅ ส่งเข้าตู้แล้ว — ${esc(cur.subj_code)} ${esc(cur.subj_name || '')}<small>${n} ซอง · ผู้ส่ง ${esc(senderName())} · ${fmtTime(new Date())}</small>
       <button class="ghost" id="undo">↶ กดผิด ยกเลิก</button>`);
@@ -183,7 +187,9 @@ document.addEventListener('click', async e => {
   if (e.target.id !== 'undo' || !last) return;
   if (!confirm(`ยกเลิกการส่ง ${last.subj_code}?`)) return;
   try {
-    await transition(TERM, 'bundles', { ...cache[last.id] }, 'PENDING', 'ยกเลิกรายการ', LINK ? `${senderName()} (ลิงก์ ${me.station})` : null);
+    const pk = (await listWhere(TERM, 'packets', 'bundle_id', '==', last.id)).filter(p => p.state === 'SUBMITTED');
+    await transition(TERM, 'bundles', { ...cache[last.id] }, 'PENDING', 'ยกเลิกรายการ', LINK ? `${senderName()} (ลิงก์ ${me.station})` : null,
+      {}, pk.map(p => ['packets', p.id]));
     Object.assign(cache[last.id], { state: 'PENDING' }); last = null;
     show('ok', 'ยกเลิกแล้ว<small>ส่งใหม่ได้เมื่อพร้อม</small>'); await loadMine();
   } catch (err) { show('err', `ยกเลิกไม่สำเร็จ<small>${esc(err.message)}</small>`); }

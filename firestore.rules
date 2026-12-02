@@ -85,7 +85,8 @@ service cloud.firestore {
     //                  FLAGGED → VERIFIED (แก้แล้ว)                            กองกลาง
     //   ④ ครูรับไปตรวจ VERIFIED → DELIVERED_TEACHER                   กองกลาง
     // กองกลาง = exam_role 'center'|'admin' (ครูที่กำหนด หรือ "ลิงก์จุดสแกน" ที่ backend ออกให้)
-    // ย้อนกลับ (กดผิด) 1 ขั้น: กองกลาง หรือคนที่บันทึกขั้นนั้นเอง
+    // ย้อนกลับ (กดผิด) 1 ขั้น: กองกลาง ได้ตลอด · คนที่บันทึกขั้นนั้นเอง ภายใน 15 นาที
+    // (ลิงก์ส่งข้อสอบใช้รหัสร่วมกัน: กันคนถือ QR ไปยกเลิกของคนอื่นย้อนหลัง)
     function stFrom() { return resource.data.state; }
     function stTo() { return request.resource.data.state; }
     function forwardOk(isProctor) {
@@ -105,7 +106,7 @@ service cloud.firestore {
         || (stFrom() == 'RETURNED_CENTER' && stTo() in ['DISPATCHED', 'ARRIVED_ROOM'])
         || (stFrom() in ['VERIFIED', 'FLAGGED'] && stTo() == 'RETURNED_CENTER')
         || (stFrom() == 'DELIVERED_TEACHER' && stTo() == 'VERIFIED'))
-        && (isCenter() || mine);
+        && (isCenter() || (mine && request.time < resource.data.updated_at + duration.value(15, 'm')));
     }
     // ผู้ใช้ทั่วไปแก้ได้เฉพาะฟิลด์สถานะ
     function onlyStateFields() {

@@ -162,3 +162,19 @@ test('ระบบเดิมยังทำงาน: แบบประเม
   await assertSucceeds(setDoc(doc(db, 'asset_allocation_teams/x'), { a: 1 }));
   await assertSucceeds(getDoc(doc(db, 'student_list/x')));
 });
+
+test('ส่งวิชา + ซองรายห้องของวิชานั้นพร้อมกันด้วย event เดียว (ลิงก์ส่งข้อสอบ)', async () => {
+  await setState('PENDING');
+  const db = as('SUB:ส่งข้อสอบ'), evId = 'evBoth', b = writeBatch(db);
+  const f = { state: 'SUBMITTED', updated_by: 'SUB:ส่งข้อสอบ', updated_at: serverTimestamp(), last_event_id: evId };
+  b.update(doc(db, `exam_sessions/${T}/bundles/${BND}`), { ...f, envelope_count: 3 });
+  b.update(doc(db, `exam_sessions/${T}/packets/${PKT}`), f);
+  b.set(doc(db, `exam_sessions/${T}/events/${evId}`), { target_id: `bundles/${BND}`, to: 'SUBMITTED', by_teaccode: 'SUB:ส่งข้อสอบ', at: serverTimestamp() });
+  await assertSucceeds(b.commit());
+});
+test('ยกเลิกของตัวเองได้ภายใน 15 นาที · เกินแล้วต้องให้กองกลางยกเลิก', async () => {
+  await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), `exam_sessions/${T}/bundles/${BND}`),
+    { state: 'SUBMITTED', updated_by: 'SUB:ส่งข้อสอบ', updated_at: new Date(Date.now() - 20 * 60e3) }));
+  await assertFails(moveB(as('SUB:ส่งข้อสอบ'), 'SUB:ส่งข้อสอบ', 'PENDING'));
+  await assertSucceeds(moveB(as('440', 'center'), '440', 'PENDING'));
+});
