@@ -593,5 +593,190 @@
       });
       observer.observe(document.body, { childList: true, subtree: true });
     </script>
+    <script>
+      // ===== วผ.29 (Test Blueprint): การ์ดเครื่องมือ + แถบแจ้งเตือนตามบัญชีครู =====
+      (function () {
+        const WP29_EXAM = 'MID';            // สอบที่ต้องเตือน: 'MID' = กลางภาค, 'FINAL' = ปลายภาค
+        const WP29_EXAM_LABEL = WP29_EXAM === 'FINAL' ? 'ปลายภาค' : 'กลางภาค';
+        const WP29_DISMISS_KEY = 'wp29_reminder_dismissed_' + WP29_EXAM;
+        const WP29_CACHE_KEY = 'wp29_status_cache_2569_2_' + WP29_EXAM;
+        let wp29Docs = {};                  // course_code -> { status, error_count, updated_at }
+        let wp29Loaded = false;
+        try {
+          const cached = JSON.parse(localStorage.getItem(WP29_CACHE_KEY) || 'null');
+          if (cached && typeof cached === 'object') { wp29Docs = cached; wp29Loaded = true; }
+        } catch (e) {}
+
+        function wp29Esc(s) {
+          return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function wp29ExamTotal(c) {
+          const v = WP29_EXAM === 'FINAL' ? c.fin_exam : c.mid_exam;
+          const ov = (typeof portalSgsConfirmations !== 'undefined' && portalSgsConfirmations[c.course_code]) || {};
+          const o = WP29_EXAM === 'FINAL' ? ov.fin_exam : ov.mid_exam;
+          const n = Number(o !== undefined && o !== null && o !== '' ? o : v);
+          return Number.isFinite(n) && n > 0 ? n : 0;
+        }
+
+        function wp29MyCourses() {
+          const user = typeof getPortalLoggedInUser === 'function' ? getPortalLoggedInUser() : null;
+          if (!user || !user.name) return { user: null, list: [] };
+          const key = normalizePortalTeacherKey(user.name);
+          const all = Object.values(window.COURSES_2_2569 || {});
+          const list = all.filter(c => {
+            if (!c || !c.is_scheduled_term2 || !wp29ExamTotal(c)) return false;
+            const ov = (typeof portalSgsConfirmations !== 'undefined' && portalSgsConfirmations[c.course_code]) || {};
+            const teachers = [].concat(Array.isArray(c.teachers) ? c.teachers : [], Array.isArray(ov.teachers) ? ov.teachers : []);
+            return teachers.some(t => normalizePortalTeacherKey(t) === key);
+          });
+          return { user, list };
+        }
+
+        function wp29ToolUrl(user) {
+          const code = user && user.teaccode ? String(user.teaccode).trim() : '';
+          return code ? `TestBlueprint/index.html?teachcode=${encodeURIComponent(code)}` : 'TestBlueprint/index.html';
+        }
+
+        function renderWp29Banner() {
+          const overviewGrid = document.querySelectorAll('.grid')[0];
+          if (!overviewGrid || !overviewGrid.parentNode) return;
+          const { user, list } = wp29MyCourses();
+          let el = document.getElementById('wp29-reminder-banner');
+          let dismissed = false;
+          try { dismissed = sessionStorage.getItem(WP29_DISMISS_KEY) === '1'; } catch (e) {}
+          if (!user || list.length === 0 || !wp29Loaded) {
+            if (el) el.remove();
+            return;
+          }
+          const pending = list.filter(c => (wp29Docs[c.course_code] || {}).status !== 'complete');
+          const sig = JSON.stringify([user.userid || user.name, list.length, pending.map(c => c.course_code + ':' + ((wp29Docs[c.course_code] || {}).status || '')), dismissed]);
+          if (!el) {
+            el = document.createElement('div');
+            el.id = 'wp29-reminder-banner';
+          }
+          // วางต่อจากแถบแจ้งเตือน SGS (ถ้ามี) ไม่เช่นนั้นวางเหนือ overview grid
+          const anchor = document.getElementById('sgs-account-alert-banner');
+          const wantParent = overviewGrid.parentNode;
+          const wantBefore = anchor && anchor.parentNode === wantParent ? anchor.nextSibling : overviewGrid;
+          if (el.parentNode !== wantParent || (el.nextSibling !== wantBefore && el !== wantBefore)) {
+            wantParent.insertBefore(el, wantBefore);
+          }
+          if (el.getAttribute('data-sig') === sig) return;
+          el.setAttribute('data-sig', sig);
+          const url = wp29ToolUrl(user);
+          const name = typeof formatPortalTeacherName === 'function' ? formatPortalTeacherName(user.name) : user.name;
+
+          if (pending.length === 0) {
+            el.className = 'mb-6 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3';
+            el.style.cssText = 'border:1px solid #a5f3fc;background:linear-gradient(90deg,#ecfeff,#ffffff);';
+            el.innerHTML = `
+              <div class="text-sm font-bold" style="color:#155e75">✅ ${wp29Esc(name)} — จัดทำ วผ.29 (สอบ${WP29_EXAM_LABEL}) ครบทั้ง ${list.length} รายวิชาแล้ว</div>
+              <a href="${url}" class="px-4 py-2 rounded-xl bg-white font-bold text-xs decoration-transparent shrink-0" style="border:1px solid #a5f3fc;color:#0e7490">ดู / แก้ไข วผ.29 →</a>`;
+            return;
+          }
+          if (dismissed) { el.className = 'hidden'; el.style.cssText = ''; el.innerHTML = ''; return; }
+
+          const items = pending.map(c => {
+            const d = wp29Docs[c.course_code];
+            const tag = d ? `<span style="color:#b45309">(ยังไม่ผ่านการตรวจ${d.error_count ? ' ' + d.error_count + ' จุด' : ''})</span>` : '<span style="color:#be123c">(ยังไม่เริ่ม)</span>';
+            return `<a style="text-decoration:underline dotted" href="TestBlueprint/index.html?code=${encodeURIComponent(c.course_code)}&exam=${WP29_EXAM}">${wp29Esc(c.course_code)} ${wp29Esc(c.course_name)}</a> ${tag}`;
+          }).join(' • ');
+          el.className = 'mb-6 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4';
+          el.style.cssText = 'border:2px solid #67e8f9;background:linear-gradient(90deg,#ecfeff,#f0fdfa 55%,#ffffff);';
+          el.innerHTML = `
+            <div class="flex items-start gap-3.5">
+              <div class="w-11 h-11 rounded-2xl text-white flex items-center justify-center shrink-0 shadow-sm mt-0.5" style="background:#0891b2">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+              </div>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full text-white text-[10px] font-black tracking-wider" style="background:#0891b2">เตือนจัดทำ วผ.29</span>
+                  <span class="text-sm sm:text-base font-extrabold text-slate-900">${wp29Esc(name)} — ยังต้องจัดทำโครงสร้างแบบทดสอบ (สอบ${WP29_EXAM_LABEL}) ${pending.length} จาก ${list.length} วิชา</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1 font-medium leading-relaxed">${items}</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button type="button" id="wp29-dismiss-btn" class="px-3 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-500 border border-slate-200 font-bold text-xs">ไว้ทีหลัง</button>
+              <a href="${url}" class="px-4 py-2.5 rounded-xl text-white font-black text-xs shadow-sm flex items-center gap-2 decoration-transparent" style="background:#0891b2"><span>จัดทำ วผ.29 ของฉัน</span><span>→</span></a>
+            </div>`;
+          const btn = el.querySelector('#wp29-dismiss-btn');
+          if (btn) btn.onclick = () => {
+            try { sessionStorage.setItem(WP29_DISMISS_KEY, '1'); } catch (e) {}
+            renderWp29Banner();
+          };
+        }
+
+        function injectWp29Card() {
+          const grids = document.querySelectorAll('.grid');
+          if (grids.length < 2) return;
+          const targetGrid = grids[grids.length - 1];
+          let card = document.getElementById('test-blueprint-injected-card');
+          const { user } = wp29MyCourses();
+          const url = wp29ToolUrl(user);
+          if (!card) {
+            card = document.createElement('a');
+            card.id = 'test-blueprint-injected-card';
+            card.className = 'group bg-white rounded-xl p-3.5 border border-slate-200/80 hover:border-cyan-500/40 cursor-pointer shadow-xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between block text-left decoration-transparent';
+            card.innerHTML = `
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <div class="w-8 h-8 rounded-lg bg-cyan-50 text-cyan-600 flex items-center justify-center group-hover:bg-cyan-600 group-hover:text-white transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18M10 3v18M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"></path></svg>
+                  </div>
+                  <svg class="w-4 h-4 text-slate-300 group-hover:text-cyan-600 group-hover:translate-x-0.5 transition-all" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m9 18 6-6-6-6"></path></svg>
+                </div>
+                <h3 class="text-sm font-bold text-slate-900 group-hover:text-cyan-600 transition-colors">โครงสร้างแบบทดสอบ (วผ.29)</h3>
+                <p class="text-xs text-slate-500 line-clamp-2 mt-1 leading-relaxed">จัดทำผังข้อสอบตามตัวชี้วัด ตรวจเกณฑ์บลูมอัตโนมัติ และดาวน์โหลด วผ.29 (.docx)</p>
+              </div>
+              <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold text-cyan-600">
+                <span>จัดทำ วผ.29</span>
+                <span onclick="event.preventDefault();event.stopPropagation();location.href='TestBlueprint/admin.html';" class="hover:underline">แดชบอร์ดผู้ดูแล →</span>
+              </div>`;
+            targetGrid.appendChild(card);
+          }
+          if (card.getAttribute('href') !== url) card.setAttribute('href', url);
+        }
+
+        function wp29Tick() { injectWp29Card(); renderWp29Banner(); }
+
+        try {
+          if (typeof firebase !== 'undefined') {
+            if (!firebase.apps.length) {
+              firebase.initializeApp({
+                apiKey: "AIzaSyCGjC6w1a795yZ858-V3q9-wD2_8zH1770",
+                authDomain: "tradesimschool.firebaseapp.com",
+                projectId: "tradesimschool",
+                storageBucket: "tradesimschool.firebasestorage.app",
+                messagingSenderId: "903283363810",
+                appId: "1:903283363810:web:5cb5c8e5898ab114284e77"
+              });
+            }
+            firebase.firestore().collection('test_blueprints')
+              .where('year', '==', '2569').where('term', '==', '2').where('exam_type', '==', WP29_EXAM)
+              .onSnapshot(snap => {
+                const next = {};
+                snap.forEach(doc => {
+                  const d = doc.data() || {};
+                  if (!d.course_code) return;
+                  next[d.course_code] = {
+                    status: d.status || 'draft',
+                    error_count: Number(d.error_count) || 0,
+                    updated_at: d.updated_at || '',
+                  };
+                });
+                wp29Docs = next;
+                wp29Loaded = true;
+                try { localStorage.setItem(WP29_CACHE_KEY, JSON.stringify(next)); } catch (e) {}
+                wp29Tick();
+              }, () => { wp29Tick(); });
+          }
+        } catch (e) {}
+
+        new MutationObserver(wp29Tick).observe(document.body, { childList: true, subtree: true });
+        window.addEventListener('storage', e => { if (e.key === 'sgs_user') wp29Tick(); });
+      })();
+    </script>
   </body>
 </html>

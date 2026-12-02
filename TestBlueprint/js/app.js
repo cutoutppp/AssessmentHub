@@ -265,8 +265,66 @@
       .join('');
   }
 
+  let cloudSaveTimer = null;
+  let cloudSaving = false;
+  let cloudSavePending = false;
+  let suppressCloudSave = false;
+
+  function scheduleCloudSave() {
+    if (suppressCloudSave || !currentCourse) return;
+    if (!WP29.cloud || !WP29.cloud.isAvailable()) return;
+    clearTimeout(cloudSaveTimer);
+    setCloudStatus('☁ มีการแก้ไข · จะบันทึกขึ้นฐานข้อมูลอัตโนมัติ...', 'blue');
+    cloudSaveTimer = setTimeout(() => { doCloudSave(false); }, 4000);
+  }
+
+  async function doCloudSave(manual) {
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = null;
+    if (!currentCourse || !currentDraft) return;
+    if (!WP29.cloud || !WP29.cloud.isAvailable()) {
+      setCloudStatus('⚠ ไม่สามารถเชื่อมต่อ Firebase ได้ในขณะนี้', 'amber');
+      return;
+    }
+    if (cloudSaving) { cloudSavePending = true; return; }
+    cloudSaving = true;
+    if (els.saveCloudBtn && manual) {
+      els.saveCloudBtn.disabled = true;
+      els.saveCloudBtn.textContent = 'กำลังบันทึก...';
+    }
+    setCloudStatus('☁ กำลังบันทึกขึ้นฐานข้อมูล...', 'blue');
+    try {
+      const res = await WP29.cloud.saveBlueprint(currentDraft, currentCourse);
+      if (res.ok) {
+        currentDraft.updated_at = res.updated_at;
+        suppressCloudSave = true;
+        try { saveDraft(); } finally { suppressCloudSave = false; }
+        const t = formatThaiTime(res.updated_at);
+        setCloudStatus(`☁ บันทึกขึ้นฐานข้อมูลแล้ว${t ? ` (${t})` : ''}`, 'emerald');
+      } else if (res.code === 'permission-denied') {
+        setCloudStatus('⚠ ยังไม่ได้เปิดสิทธิ์ collection test_blueprints ใน Firestore Rules', 'rose');
+        if (manual) alert('บันทึกไม่สำเร็จ: กรุณา Publish กฎ collection test_blueprints ใน Firebase Console (firestore.rules) ก่อนครับ');
+      } else {
+        setCloudStatus(`⚠ บันทึกไม่สำเร็จ: ${res.error}`, 'rose');
+        if (manual) alert(`บันทึกขึ้นฐานข้อมูลไม่สำเร็จ: ${res.error}`);
+      }
+    } finally {
+      cloudSaving = false;
+      if (els.saveCloudBtn) {
+        els.saveCloudBtn.disabled = false;
+        els.saveCloudBtn.textContent = '☁ บันทึกขึ้นฐานข้อมูล';
+      }
+      if (cloudSavePending) { cloudSavePending = false; scheduleCloudSave(); }
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && cloudSaveTimer) doCloudSave(false);
+  });
+
   function saveDraft() {
     if (!currentDraft || !currentDraft.course_code) return;
+    scheduleCloudSave();
     currentDraft.updated_at = new Date().toISOString();
     const ok = safeSetItem(
       storageKey(currentDraft.course_code, currentDraft.exam_type),
@@ -427,6 +485,7 @@
   }
 
   function selectCourse(course, examTypeOverride, teacherOverride) {
+    if (cloudSaveTimer) doCloudSave(false);
     currentCourse = course;
     const examType = examTypeOverride || (currentDraft ? currentDraft.exam_type : 'MID');
     currentDraft = loadDraft(course, examType);
@@ -458,7 +517,8 @@
     populateTeacherSuggestions(course);
     updateAssessmentPlanLinks();
     renderAll();
-    saveDraft();
+    suppressCloudSave = true;
+    try { saveDraft(); } finally { suppressCloudSave = false; }
     syncFromCloud(course, examType);
   }
 
@@ -533,10 +593,12 @@
         currentDraft.teacher_name = defaultTeachersForCourse(course, els.filterTeacherSelect.value);
       }
       renderAll();
-      saveDraft();
+      suppressCloudSave = true;
+      try { saveDraft(); } finally { suppressCloudSave = false; }
       setCloudStatus(`☁ โหลดจากฐานข้อมูลแล้ว${timeLabel ? ` (${timeLabel})` : ''}`, 'emerald');
     } else {
       setCloudStatus(`☁ มีข้อมูลในฐานข้อมูล${timeLabel ? ` (${timeLabel})` : ''} · เครื่องนี้ใหม่กว่า`, 'blue');
+      scheduleCloudSave();
     }
   }
 
@@ -1333,36 +1395,12 @@
   });
 
   if (els.saveCloudBtn) {
-    els.saveCloudBtn.addEventListener('click', async () => {
+    els.saveCloudBtn.addEventListener('click', () => {
       if (!currentCourse) {
         alert('กรุณาเลือกรายวิชาก่อนบันทึกขึ้นฐานข้อมูล');
         return;
       }
-      if (!WP29.cloud || !WP29.cloud.isAvailable()) {
-        setCloudStatus('⚠ ไม่สามารถเชื่อมต่อ Firebase ได้ในขณะนี้', 'amber');
-        return;
-      }
-      try {
-        els.saveCloudBtn.disabled = true;
-        els.saveCloudBtn.textContent = 'กำลังบันทึก...';
-        setCloudStatus('☁ กำลังบันทึกขึ้น test_blueprints...', 'blue');
-        const res = await WP29.cloud.saveBlueprint(currentDraft, currentCourse);
-        if (res.ok) {
-          currentDraft.updated_at = res.updated_at;
-          saveDraft();
-          const t = formatThaiTime(res.updated_at);
-          setCloudStatus(`☁ บันทึกขึ้นฐานข้อมูลแล้ว${t ? ` (${t})` : ''}`, 'emerald');
-        } else if (res.code === 'permission-denied') {
-          setCloudStatus('⚠ ยังไม่ได้เปิดสิทธิ์ collection test_blueprints ใน Firestore Rules', 'rose');
-          alert('บันทึกไม่สำเร็จ: กรุณา Publish กฎ collection test_blueprints ใน Firebase Console (firestore.rules) ก่อนครับ');
-        } else {
-          setCloudStatus(`⚠ บันทึกไม่สำเร็จ: ${res.error}`, 'rose');
-          alert(`บันทึกขึ้นฐานข้อมูลไม่สำเร็จ: ${res.error}`);
-        }
-      } finally {
-        els.saveCloudBtn.disabled = false;
-        els.saveCloudBtn.textContent = '☁ บันทึกขึ้นฐานข้อมูล';
-      }
+      doCloudSave(true);
     });
   }
 

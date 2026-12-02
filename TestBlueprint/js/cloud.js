@@ -17,7 +17,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (configMod, modelMod) {
   const COLLECTION = 'test_blueprints';
   const { DEFAULT_TERM, DEFAULT_YEAR } = configMod || { DEFAULT_TERM: '2', DEFAULT_YEAR: '2569' };
-  const { calcDraftSummary } = modelMod || {};
+  const { calcDraftSummary, calcBloomSummary, validate } = modelMod || {};
 
   const FIREBASE_CONFIG = {
     apiKey: 'AIzaSyCGjC6w1a795yZ858-V3q9-wD2_8zH1770',
@@ -62,6 +62,16 @@
     const year = String(draft?.year || DEFAULT_YEAR);
     const examType = String(draft?.exam_type || 'MID').toUpperCase() === 'FINAL' ? 'FINAL' : 'MID';
     const courseCode = String(course?.course_code || draft?.course_code || '').trim();
+    let issues = [];
+    try { issues = typeof validate === 'function' ? validate(draft, course) || [] : []; } catch (_) { issues = []; }
+    const errorCount = issues.filter(i => i && i.level === 'error').length;
+    const warnCount = issues.filter(i => i && i.level === 'warn').length;
+    let bloomPct = [];
+    try {
+      bloomPct = typeof calcBloomSummary === 'function'
+        ? calcBloomSummary(draft).levels.map(l => Math.round((Number(l.pct) || 0) * 10) / 10)
+        : [];
+    } catch (_) { bloomPct = []; }
 
     return {
       v: 1,
@@ -100,6 +110,10 @@
         : [],
       total_items: summary.totalItems,
       total_score: summary.grandTotal,
+      error_count: errorCount,
+      warn_count: warnCount,
+      status: errorCount === 0 && summary.totalItems > 0 ? 'complete' : 'draft',
+      bloom_pct: bloomPct,
       updated_at: nowIso,
       saved_by: String(draft?.teacher_name || '').trim(),
     };
