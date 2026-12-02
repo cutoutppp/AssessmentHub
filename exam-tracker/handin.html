@@ -149,6 +149,7 @@ function render() {
     && (F.st === 'all' || (F.st === 'done') === done(b))
     && (!q || [b.subj_code, b.subj_name, ...(b.teacher_codes || []).map(nm)].join(' ').toLowerCase().includes(q)));
 
+  if (!all.length) { $('list').innerHTML = `<p>ยังไม่มีรายวิชาของภาค ${esc(TERM)} — งานวัดผลนำเข้าที่หน้า "นำเข้าข้อมูลจัดสอบ" → "ดึงรายวิชาจากแผนวัดผล"</p>`; return; }
   if (F.view === 'subj') {
     rows.sort((a, b) => a.subj_code.localeCompare(b.subj_code, 'th'));
     $('list').innerHTML = rows.length ? `<table><thead><tr><th>วิชา</th><th>ชั้น</th><th>ครูผู้สอน</th><th>ส่งโดย</th><th>สถานะ</th></tr></thead><tbody>${rows.map(b => `<tr>
