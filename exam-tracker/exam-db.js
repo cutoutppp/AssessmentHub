@@ -4,7 +4,7 @@
 import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js';
 import { getAuth, initializeAuth, inMemoryPersistence, signInWithCustomToken, connectAuthEmulator } from 'https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js';
 import {
-  getFirestore, connectFirestoreEmulator, query, where, orderBy, documentId, startAfter, limit, collection, doc, onSnapshot, writeBatch, serverTimestamp, getDoc, getDocs,
+  getFirestore, initializeFirestore, connectFirestoreEmulator, query, where, orderBy, documentId, startAfter, limit, collection, doc, onSnapshot, writeBatch, serverTimestamp, getDoc, getDocs,
 } from 'https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js';
 
 export const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
@@ -26,7 +26,8 @@ if (fresh) app = initializeApp(CONFIG, 'exam-live');
 // ไม่จำการล็อกอินไว้ในเบราว์เซอร์: ทุกหน้าล็อกอินใหม่เองตอนเปิด (ลิงก์ / sgs_token)
 // การล็อกอินค้างจากหน้าอื่น (เช่น ลิงก์ส่งข้อสอบ) ทำให้หน้าที่อ่านอย่างเดียวค้าง
 const auth = fresh ? initializeAuth(app, { persistence: inMemoryPersistence }) : getAuth(app);
-export const db = getFirestore(app);
+// Emulator ในเครื่อง: ช่อง WebChannel ของเบราว์เซอร์ค้างบ่อย → บังคับ long-polling (เฉพาะในเครื่อง; ระบบจริงใช้ค่าปกติ)
+export const db = fresh && LOCAL ? initializeFirestore(app, { experimentalForceLongPolling: true }) : getFirestore(app);
 if (fresh && LOCAL) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   connectFirestoreEmulator(db, '127.0.0.1', 8080);
