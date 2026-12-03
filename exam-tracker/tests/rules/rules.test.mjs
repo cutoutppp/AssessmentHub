@@ -178,3 +178,22 @@ test('ยกเลิกของตัวเองได้ภายใน 15 �
   await assertFails(moveB(as('SUB:ส่งข้อสอบ'), 'SUB:ส่งข้อสอบ', 'PENDING'));
   await assertSucceeds(moveB(as('440', 'center'), '440', 'PENDING'));
 });
+
+// กองกลางโยกกรรมการคุมสอบ (ครูลา)
+function swap(db, code, codes, extra = {}, evId = 'ev' + Math.random().toString(36).slice(2)) {
+  const b = writeBatch(db);
+  b.update(doc(db, `exam_sessions/${T}/packets/${PKT}`), { proctor_codes: codes, updated_by: code, updated_at: serverTimestamp(), last_event_id: evId, ...extra });
+  b.set(doc(db, `exam_sessions/${T}/events/${evId}`), { target_id: `packets/${PKT}`, kind: 'PROCTOR_SWAP', by_teaccode: code, at: serverTimestamp() });
+  return b.commit();
+}
+test('โยกกรรมการ: กองกลางได้ · ครูทั่วไป/กรรมการเองไม่ได้', async () => {
+  await assertFails(swap(as('999'), '999', ['777']));
+  await assertFails(swap(as('501'), '501', ['777']));
+  await assertSucceeds(swap(as('440', 'center'), '440', ['777'], { proctor_swaps: [{ from: '501', to: '777' }] }));
+});
+test('โยกกรรมการ: ต้องมี event · เปลี่ยนสถานะ/ห้องพร้อมกันไม่ได้ · รายชื่อว่างไม่ได้', async () => {
+  await assertFails(updateDoc(doc(as('440', 'center'), `exam_sessions/${T}/packets/${PKT}`), { proctor_codes: ['777'] }));
+  await assertFails(swap(as('440', 'center'), '440', ['777'], { state: 'DISPATCHED' }));
+  await assertFails(swap(as('440', 'center'), '440', ['777'], { room: '1101' }));
+  await assertFails(swap(as('440', 'center'), '440', []));
+});
