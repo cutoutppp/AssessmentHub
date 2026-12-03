@@ -85,6 +85,13 @@
   .walk text { font-family:Sarabun,sans-serif; font-weight:800; fill:#fff; text-anchor:middle; paint-order:stroke; stroke:#0f172a; stroke-width:4px; }
   .walk ol { margin:4px 0 12px; padding-left:22px; } .walk li { margin:3px 0; } .walk .rn { border-left:6px solid var(--rc); padding-left:10px; margin-bottom:10px; }
   .walk .tag { display:inline-block; padding:0 6px; border-radius:6px; margin:1px 2px; background:#1e293b; } .walk .tag.red { background:#7f1d1d; }
+  @media (max-width:700px) {   /* มือถือ: ผังเส้นทางอยู่บน รายการอยู่ล่าง · ตารางสอบตัวเล็กลง · ปุ่มหัวจอชิดกัน */
+    .walk { grid-template-columns:minmax(0,1fr); } .walk svg { max-height:45vh; }
+    dialog { width:96vw; padding:10px; } dialog table { font-size:13px; } dialog td, dialog th { padding:4px; }
+    .tt th:nth-child(1) { width:30%; } .tt th:nth-child(2) { width:26%; } .tt th:nth-child(3) { width:26%; }
+    dialog td { overflow-wrap:anywhere; } .counts { grid-template-columns:repeat(2,minmax(0,1fr)) !important; } .count b { font-size:34px !important; }
+    #ttQ { width:100% !important; } .vbtn { padding:4px 8px; font-size:14px; }
+  }
   @media print { body > *:not(dialog) { display:none; } dialog { position:static; border:0; max-width:none; width:auto; color:#000; background:#fff; } .noprint { display:none; } }
   dialog table { width:100%; border-collapse:collapse; font-size:14px; } dialog td, dialog th { padding:6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
   .st { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--c); color:#fff; font-size:13px; white-space:nowrap; }
@@ -270,11 +277,11 @@ function render() {
   const nextDue = t <= lunchMin() + GRACE && packets.some(p => toMin(p.end) <= lunchMin()) ? `รอบพักกลางวัน ${$('lunch').value} · ซองรอบเช้า ${morningOut} ซอง` : `รอบหลังสอบวิชาสุดท้าย ${hhmm(LAST_END)}`;
   const nextAt = t <= lunchMin() + GRACE && packets.some(p => toMin(p.end) <= lunchMin()) ? $('lunch').value : hhmm(LAST_END);
   $('counts').innerHTML = TV ? [
-    ['red', urgent, 'ห้องต้องจัดการเดี๋ยวนี้', urgent ? 'ดูรายการด้านขวา' : 'ไม่มี ✅'],
+    ['red', urgent, 'ห้องต้องจัดการเดี๋ยวนี้', urgent ? 'ดูรายการแจ้งเตือน' : 'ไม่มี ✅'],
     ['yellow', outNow.length, 'ซองยังไม่คืนกองกลาง', `คืนแล้ว ${back}/${packets.length} ซอง`],
     ['gray', nextAt, 'รอบคืนซองถัดไป', nextDue.split(' · ')[0]],
   ].map(([c, n, l, s]) => `<div class="count" style="--c:var(--${c})"><b>${n}</b><span>${l}</span><small>${esc(s)}</small></div>`).join('') : [
-    ['red', urgent, 'ห้องต้องจัดการเดี๋ยวนี้', urgent ? 'ดูรายการด้านขวา' : 'ไม่มี ✅'],
+    ['red', urgent, 'ห้องต้องจัดการเดี๋ยวนี้', urgent ? 'ดูรายการแจ้งเตือน' : 'ไม่มี ✅'],
     ['green', running, 'ห้องกำลังสอบ', `เวลา ${$('at').value}`],
     ['yellow', outNow.length, 'ซองยังอยู่นอกกองกลาง', 'คืน' + nextDue],
     ['gray', `${back}/${packets.length}`, 'ซองคืนแล้ว (ทั้งวัน)', `${Object.keys(rooms).length} ห้อง`],
