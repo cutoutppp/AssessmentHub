@@ -1453,6 +1453,27 @@
     }
   }
 
+  // ---- ตัวตรวจข้อสอบ (ทดลอง · เฉพาะเครื่องที่เปิดไว้) ----
+  (function setupQc() {
+    const btn = document.getElementById('qcBtn');
+    if (!btn) return;
+    // เห็นเฉพาะครูรหัส 444 (รหัสจากหน้า Hub ที่ล็อกอินแล้ว หรือจากลิงก์ ?teaccode=)
+    const P = new URLSearchParams(window.location.search);
+    const me = String(P.get('teaccode') || P.get('teacher_code') || safeGetItem('teacher_code') || '').trim();
+    btn.hidden = me !== '444';
+    btn.addEventListener('click', () => {
+      if (!currentCourse || !currentDraft) { alert('เลือกรายวิชาก่อน'); return; }
+      const q = new URLSearchParams({
+        code: currentCourse.course_code || '',
+        name: currentCourse.course_name || currentCourse.name || '',
+        exam: currentDraft.exam_type || 'MID',
+        obj: String(Math.max(0, Math.floor(Number(currentDraft.objective?.count) || 0))),
+        sub: String(Math.max(0, Math.floor(Number(currentDraft.subjective?.count) || 0))),
+      });
+      window.open('qc.html?' + q.toString(), '_blank', 'noopener');
+    });
+  })();
+
   els.downloadDocxBtn.addEventListener('click', () => {
     const issues = renderValidation();
     const errors = issues.filter(i => i.level === 'error');
