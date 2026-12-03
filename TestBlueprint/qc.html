@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ตรวจความเรียบร้อยข้อสอบ (ก่อนส่งพิมพ์) - โรงเรียนพัฒนานิคม</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/qc.js"></script>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Sarabun',system-ui,sans-serif; background:#f8fafc; color:#0f172a; font-size:16px; }
+  header { background:#1e40af; color:#fff; padding:14px 20px; }
+  header h1 { margin:0; font-size:20px; } header p { margin:4px 0 0; color:#c7d2fe; font-size:14px; }
+  main { max-width:1100px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:16px; margin-bottom:14px; }
+  #drop { border:3px dashed #93c5fd; background:#eff6ff; text-align:center; padding:28px 12px; cursor:pointer; border-radius:14px; }
+  #drop.over { background:#dbeafe; border-color:#1e40af; }
+  #drop b { font-size:19px; color:#1e40af; }
+  .opts { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:12px; }
+  .opts label { font-size:14px; color:#475569; display:flex; flex-direction:column; gap:4px; }
+  input, textarea, select { font:inherit; border:1px solid #cbd5e1; border-radius:8px; padding:6px 10px; }
+  textarea { min-height:44px; }
+  .sum { display:flex; gap:10px; flex-wrap:wrap; }
+  .pill { padding:6px 12px; border-radius:999px; background:#f1f5f9; font-weight:600; }
+  .pill.red { background:#fee2e2; color:#b91c1c; } .pill.yel { background:#fef3c7; color:#a16207; } .pill.ok { background:#dcfce7; color:#15803d; }
+  .f { padding:8px 10px; border-left:5px solid; border-radius:6px; margin:6px 0; background:#fafafa; }
+  .f.red { border-color:#dc2626; background:#fef2f2; } .f.yellow { border-color:#eab308; background:#fefce8; }
+  .f a { color:inherit; font-weight:700; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { border-bottom:1px solid #e2e8f0; padding:6px 8px; text-align:left; vertical-align:top; }
+  th { background:#f1f5f9; position:sticky; top:0; }
+  tr.hit td { background:#fff7ed; } tr:target td { outline:2px solid #1e40af; }
+  .ch { color:#475569; } .muted { color:#64748b; font-size:13px; }
+  .note { font-size:13px; color:#475569; }
+  @media (max-width:600px) { .hide-sm { display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔎 ตรวจความเรียบร้อยข้อสอบก่อนส่งพิมพ์</h1>
+  <p>ตรวจเลขข้อ · ตัวเลือก · คำปฏิเสธ · คำซ้ำ/สะกด · จำนวนข้อตามหัวกระดาษ · เฉลยปน — ไฟล์ข้อสอบไม่ถูกส่งออกจากเครื่องนี้</p>
+</header>
+<main>
+  <div class="card">
+    <div id="drop"><b>📄 ลากไฟล์ข้อสอบ (.docx) มาวางที่นี่</b><br><span class="muted">หรือคลิกเพื่อเลือกไฟล์ · รองรับ Word (.docx) เท่านั้น — PDF/รูปสแกนตรวจไม่ได้</span>
+      <input type="file" id="file" accept=".docx" hidden></div>
+    <details style="margin-top:10px"><summary>ตัวเลือกเพิ่มเติม (ไม่บังคับ)</summary>
+      <div class="opts">
+        <label>จำนวนตัวเลือกต่อข้อ<select id="nch"><option value="">ดูจากข้อสอบเอง</option><option>3</option><option>4</option><option>5</option></select></label>
+        <label>ปรนัยตาม วผ.29 (ข้อ)<input id="bpObj" type="number" min="0" placeholder="เช่น 40"></label>
+        <label>อัตนัยตาม วผ.29 (ข้อ)<input id="bpSub" type="number" min="0" placeholder="เช่น 2"></label>
+        <label style="grid-column:1/-1">เฉลย (ไม่บังคับ — ใช้ตรวจการกระจายคำตอบ)<textarea id="key" placeholder="เช่น ขกคงงข... หรือ 1.ข 2.ก 3.ค"></textarea></label>
+      </div>
+    </details>
+  </div>
+  <div id="out"></div>
+  <p class="note">เป็นตัวช่วยตรวจเชิงกลไกเท่านั้น ไม่ได้ตรวจความถูกต้องของเนื้อหา/คำตอบ · 🔴 = ควรแก้ก่อนส่ง · 🟡 = ให้ครูพิจารณา</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let LAST = null;
+const mark = (st, k) => st === 'thai' ? 'กขคงจ'[k] + '.' : st === 'circle' ? '①②③④⑤'[k] : st === 'latin' ? 'abcde'[k] + '.' : (k + 1) + '.';   // { name, exam }
+
+async function readDocx(file) {
+  const zip = await JSZip.loadAsync(file);
+  const doc = zip.file('word/document.xml');
+  if (!doc) throw new Error('ไม่ใช่ไฟล์ Word (.docx)');
+  const num = zip.file('word/numbering.xml');
+  return QC.parseExam(QC.docxXmlToParas(await doc.async('string'), num ? await num.async('string') : ''));
+}
+function opts() {
+  const o = {};
+  if ($('nch').value) o.choices = +$('nch').value;
+  if ($('bpObj').value !== '' || $('bpSub').value !== '') o.blueprint = { objective: +$('bpObj').value || 0, subjective: +$('bpSub').value || 0 };
+  if ($('key').value.trim()) o.key = $('key').value;
+  return o;
+}
+function show() {
+  if (!LAST) return;
+  const { name, exam } = LAST, res = QC.checkExam(exam, opts());
+  const red = res.filter(r => r.lvl === 'red').length, yel = res.length - red;
+  const obj = exam.items.filter(i => i.choices.length), hit = new Set(res.map(r => r.no).filter(Boolean));
+  const hdr = exam.header.sectionsStated || [];
+  $('out').innerHTML = `
+  <div class="card"><h2 style="margin:0 0 8px;font-size:18px">📄 ${esc(name)}</h2>
+    <div class="sum">
+      <span class="pill">พบ ${exam.items.length} ข้อ</span><span class="pill">ปรนัย ${obj.length}</span><span class="pill">อัตนัย/อื่น ${exam.items.length - obj.length}</span>
+      ${red ? `<span class="pill red">🔴 ควรแก้ ${red}</span>` : ''}${yel ? `<span class="pill yel">🟡 พิจารณา ${yel}</span>` : ''}${!res.length ? '<span class="pill ok">✅ ไม่พบปัญหาเชิงกลไก</span>' : ''}
+    </div>
+    ${hdr.length ? `<p class="muted">หัวกระดาษ: ${hdr.filter(h => h.items != null).map(h => esc(`ตอนที่ ${h.no} ${h.items} ข้อ${h.score != null ? ' ' + h.score + ' คะแนน' : ''}`)).join(' · ')}</p>` : ''}
+  </div>
+  ${res.length ? `<div class="card"><h3 style="margin:0 0 6px">สิ่งที่พบ</h3>${res.map(r => `<div class="f ${r.lvl}">${r.lvl === 'red' ? '🔴' : '🟡'} ${r.no ? `<a href="#i${r.no}">ข้อ ${r.no}</a>: ` : ''}${esc(r.msg)}</div>`).join('')}</div>` : ''}
+  <div class="card"><h3 style="margin:0 0 6px">โครงสร้างที่อ่านได้ <span class="muted">(ใช้ดูว่าระบบอ่านไฟล์ถูก — ถ้าผิดเพี้ยน ผลตรวจข้างบนอาจคลาด)</span></h3>
+    <div style="max-height:60vh;overflow:auto"><table><thead><tr><th>ข้อ</th><th>โจทย์</th><th class="hide-sm">ตัวเลือก</th></tr></thead><tbody>
+    ${exam.items.map(i => `<tr id="i${i.no}" class="${hit.has(i.no) ? 'hit' : ''}"><td>${i.no}</td><td>${esc(i.stem.slice(0, 160))}${i.stem.length > 160 ? '…' : ''}${i.img ? ' 🖼' : ''}</td>
+      <td class="ch hide-sm">${i.choices.length ? i.choices.map(c => esc(mark(i.style, c.k) + ' ' + c.text.slice(0, 40))).join('<br>') : '<span class="muted">—</span>'}</td></tr>`).join('')}
+    </tbody></table></div></div>`;
+}
+async function load(file) {
+  if (!file) return;
+  if (!/\.docx$/i.test(file.name)) { $('out').innerHTML = '<div class="card f red">🔴 รองรับเฉพาะไฟล์ .docx (ถ้าเป็น .doc ให้เปิดใน Word แล้ว “บันทึกเป็น” .docx)</div>'; return; }
+  $('out').innerHTML = '<div class="card">กำลังอ่านไฟล์…</div>';
+  try { LAST = { name: file.name, exam: await readDocx(file) }; show(); }
+  catch (e) { $('out').innerHTML = `<div class="card f red">🔴 อ่านไฟล์ไม่สำเร็จ: ${esc(e.message)}</div>`; }
+}
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+$('file').onchange = e => load(e.target.files[0]);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); load(e.dataTransfer.files[0]); };
+// เปิดมาจากหน้า วผ.29: เติมจำนวนข้อตามผังให้
+(() => {
+  const P = new URLSearchParams(location.search);
+  if (!P.has('obj') && !P.has('sub')) return;
+  $('bpObj').value = P.get('obj') || ''; $('bpSub').value = P.get('sub') || '';
+  document.querySelector('details').open = true;
+  const b = document.createElement('div'); b.className = 'card'; b.style.background = '#eef2ff';
+  b.innerHTML = `📘 ตรวจตามผัง วผ.29: <b>${esc(P.get('code') || '')} ${esc(P.get('name') || '')}</b> · ${P.get('exam') === 'FINAL' ? 'ปลายภาค' : 'กลางภาค'}
+    · ปรนัย <b>${esc(P.get('obj') || 0)}</b> ข้อ · อัตนัย <b>${esc(P.get('sub') || 0)}</b> ข้อ`;
+  document.querySelector('main').prepend(b);
+})();
+['nch', 'bpObj', 'bpSub', 'key'].forEach(id => $(id).addEventListener('input', show));
+</script>
+</body>
+</html>

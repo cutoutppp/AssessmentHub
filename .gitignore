@@ -42,3 +42,6 @@ sgs_browser_profile/
 *_backup.js
 /*.docx
 report_correction sgs/*.docx
+
+# ข้อสอบตัวอย่าง (ข้อมูลลับ) — ห้ามขึ้น git
+TestBlueprint/samples/
