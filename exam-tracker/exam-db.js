@@ -147,6 +147,23 @@ export async function transition(term, kind, item, to, note = '', byName = null,
   await b.commit();
 }
 
+/** กองกลางโยกกรรมการคุมสอบ: แทน fromCode ด้วย toCode ในซองนี้ (สถานะซองไม่เปลี่ยน) + event + ประวัติการแทนในซอง */
+export async function swapProctor(term, packet, fromCode, toCode, note = '') {
+  if (!me) throw new Error('NOT_LOGGED_IN');
+  const codes = (packet.proctor_codes || []).map(c => c === fromCode ? toCode : c);
+  if (!codes.includes(toCode)) codes.push(toCode);
+  const evRef = doc(collection(db, 'exam_sessions', term, 'events'));
+  const b = writeBatch(db);
+  b.update(doc(db, 'exam_sessions', term, 'packets', packet.id), {
+    proctor_codes: codes, updated_by: me.teaccode, updated_at: serverTimestamp(), last_event_id: evRef.id,
+    proctor_swaps: [...(packet.proctor_swaps || []), { from: fromCode, to: toCode, at: new Date().toISOString(), by: me.teaccode, note }] });
+  b.set(evRef, { target_id: `packets/${packet.id}`, from: packet.state, to: packet.state, kind: 'PROCTOR_SWAP',
+    swap_from: fromCode, swap_to: toCode, by_teaccode: me.teaccode, by_name: me.name || '', at: serverTimestamp(),
+    device: navigator.userAgent.slice(0, 120), note });
+  await b.commit();
+  return codes;
+}
+
 /** ฟังประวัติล่าสุด n รายการ (จอกองกลาง) */
 export function watchRecent(term, cb, n = 15) {
   const q = query(collection(db, 'exam_sessions', term, 'events'), orderBy('at', 'desc'), limit(n));
