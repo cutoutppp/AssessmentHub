@@ -45,3 +45,5 @@ report_correction sgs/*.docx
 
 # ข้อสอบตัวอย่าง (ข้อมูลลับ) — ห้ามขึ้น git
 TestBlueprint/samples/
+# สำรองข้อมูลระบบจัดสอบ (มีชื่อครู/ห้อง) — เก็บใน Drive โรงเรียน ห้ามขึ้น git
+backup_exam/
