@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, BookOpen, ClipboardCheck, GraduationCap, AlertCircle, CheckCircle2, ChevronRight, BarChart3, Clock, FileText } from 'lucide-react';
+import { LogOut, BookOpen, ClipboardCheck, GraduationCap, AlertCircle, ChevronRight, BarChart3, Clock, FileText } from 'lucide-react';
 
 export default function TeacherHub() {
   const navigate = useNavigate();
@@ -161,7 +161,8 @@ export default function TeacherHub() {
   const sgsUrl = 'https://cutoutppp.github.io/AssessmentHub/SgsNextschool/index.html';
   // ไม่ส่ง PIN ใน URL — Teacher.html อ่านตัวตนจาก sgs_user ใน localStorage (origin เดียวกัน)
   const academicUrl = `https://cutoutppp.github.io/AssessmentHub/Academic_report_correction/Teacher.html?id=${user.userid}&name=${encodeURIComponent(user.name)}&admin=${user.is_admin ? '1' : '0'}`;
-  const iocUrl = 'https://cutoutppp.github.io/AssessmentHub/ioc-system/index.html';
+  // ระบบ IOC เลิกใช้แล้ว → ลิงก์เดิมทั้งหมดพาไป วผ.29 (โครงสร้างแบบทดสอบ)
+  const iocUrl = `https://cutoutppp.github.io/AssessmentHub/TestBlueprint/index.html${user?.teaccode ? '?teachcode=' + encodeURIComponent(user.teaccode) : ''}`;
   const moresorUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' 
     ? `http://localhost:3000/?id=${user.teaccode}` 
     : `https://cutoutppp.github.io/AssessmentHub/MoreSor/index.html?id=${user.teaccode}`;
@@ -223,23 +224,6 @@ export default function TeacherHub() {
             <p className="text-slate-500 font-medium mt-1">อัปเดตข้อมูลล่าสุดเมื่อ: {new Date().toLocaleDateString('th-TH')}</p>
           </div>
           
-          {/* IOC Evaluation Mini-Widget */}
-          <div 
-            onClick={() => window.open(iocUrl, '_blank')}
-            className={`cursor-pointer px-4 py-2.5 rounded-2xl flex items-center gap-3 border transition-all ${
-              stats.ioc_status === 'ไม่มีงานค้าง' 
-                ? 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
-                : 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100 hover:border-amber-300 shadow-sm shadow-amber-100'
-            }`}
-          >
-            <div className={`p-2 rounded-xl ${stats.ioc_status === 'ไม่มีงานค้าง' ? 'bg-slate-100 text-slate-500' : 'bg-amber-100 text-amber-600'}`}>
-              <CheckCircle2 className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">งานประเมิน IOC (เพื่อนครู)</p>
-              <p className="text-sm font-semibold mt-0.5">{stats.ioc_status}</p>
-            </div>
-          </div>
         </div>
 
         {/* Dashboard Stats */}
@@ -498,7 +482,6 @@ export default function TeacherHub() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 mb-10">
           <SystemCard color="blue" icon={ClipboardCheck} title="แก้ไขผลการเรียน" desc="บันทึกและแก้ไขผลการเรียน (0, ร, มผ) ของนักเรียนที่รับผิดชอบ" cta="เข้าสู่ระบบ" onClick={() => window.open(academicUrl, '_blank')} />
           <SystemCard color="purple" icon={BookOpen} title="ตรวจคะแนน SGS" desc="เปรียบเทียบคะแนนจาก ปพ.5 กับหน้าเว็บ NextSchool เพื่อหาข้อผิดพลาด" cta="เข้าสู่ระบบ" onClick={() => window.open(sgsUrl, '_blank')} />
-          <SystemCard color="emerald" icon={CheckCircle2} title="ประเมิน IOC" desc="ประเมินความสอดคล้องของแบบทดสอบรายวิชาตามวัตถุประสงค์" cta="เข้าสู่ระบบ" onClick={() => window.open(iocUrl, '_blank')} />
           <SystemCard color="rose" icon={AlertCircle} title="แจ้ง ม.ส. (MoreSor)" desc="ตรวจสอบและรายงานรายชื่อนักเรียนที่ไม่มีสิทธิ์สอบ (ม.ส.)" cta="เข้าสู่ระบบ" onClick={() => window.open(moresorUrl, '_blank')} />
           <SystemCard color="cyan" icon={BookOpen} badge="กรรมการคุมสอบ" title="คู่มือเย็บกระดาษคำตอบ" desc="ลำดับเรียงเอกสาร วิธีเขียนขาดสอบ/มส และการลงชื่อในกระดาษคำตอบ" cta="เปิดคู่มือ" onClick={() => window.open('https://cutoutppp.github.io/AssessmentHub/exam-tracker/guide.html', '_blank')} />
 
