@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+
+const EXAM_TERM = '692';   // ภาคเรียนของรอบส่งข้อสอบ (ปี 2569 ภาค 2) — เปลี่ยนเมื่อขึ้นภาคใหม่
 import { useNavigate } from 'react-router-dom';
 import { LogOut, BookOpen, ClipboardCheck, GraduationCap, AlertCircle, ChevronRight, BarChart3, Clock, FileText } from 'lucide-react';
 
@@ -15,6 +17,9 @@ export default function TeacherHub() {
     ioc_my_projects_status: 'กำลังโหลด...',
     subject_breakdown: [] as any[],
     ioc_breakdown: [] as any[],
+    exam_total: -1,                 // -1 = กำลังโหลด
+    exam_done: 0,
+    exam_list: [] as { code: string; name: string; state: string; n: number }[],
     sgs_breakdown: [] as any[],
     moresor_submitted: 0,
     moresor_total: 0,
@@ -39,6 +44,24 @@ export default function TeacherHub() {
     const parsedUser = JSON.parse(userData);
     setUser(parsedUser);
     localStorage.setItem('teacher_code', parsedUser.teaccode); // Set for IOC system auto-login
+
+    // สถานะส่งข้อสอบเข้าตู้ (ระบบจัดสอบ 2/2569): วิชาที่ครูคนนี้สอน
+    fetch(`https://firestore.googleapis.com/v1/projects/tradesimschool/databases/(default)/documents/exam_sessions/${EXAM_TERM}:runQuery`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'bundles' }],
+        where: { fieldFilter: { field: { fieldPath: 'teacher_codes' }, op: 'ARRAY_CONTAINS', value: { stringValue: String(parsedUser.teaccode) } } } } }),
+    })
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then((rows: any[]) => {
+        const list = rows.filter(r => r.document).map(r => {
+          const f = r.document.fields || {};
+          return { code: f.subj_code?.stringValue || '', name: f.subj_name?.stringValue || '', state: f.state?.stringValue || 'PENDING',
+                   n: Number(f.envelope_count?.integerValue || 0) };
+        }).sort((a, b) => a.code.localeCompare(b.code));
+        const done = list.filter(x => x.state !== 'PENDING').length;
+        setStats(prev => ({ ...prev, exam_total: list.length, exam_done: done, exam_list: list }));
+      })
+      .catch(() => setStats(prev => ({ ...prev, exam_total: -2 })));
     
     fetch(`${backendBaseUrl}/api/dashboard/stats/${parsedUser.userid}`, {
       headers: { 'Authorization': `Bearer ${localStorage.getItem('sgs_token')}` }
@@ -161,8 +184,6 @@ export default function TeacherHub() {
   const sgsUrl = 'https://cutoutppp.github.io/AssessmentHub/SgsNextschool/index.html';
   // ไม่ส่ง PIN ใน URL — Teacher.html อ่านตัวตนจาก sgs_user ใน localStorage (origin เดียวกัน)
   const academicUrl = `https://cutoutppp.github.io/AssessmentHub/Academic_report_correction/Teacher.html?id=${user.userid}&name=${encodeURIComponent(user.name)}&admin=${user.is_admin ? '1' : '0'}`;
-  // ระบบ IOC เลิกใช้แล้ว → ลิงก์เดิมทั้งหมดพาไป วผ.29 (โครงสร้างแบบทดสอบ)
-  const iocUrl = `https://cutoutppp.github.io/AssessmentHub/TestBlueprint/index.html${user?.teaccode ? '?teachcode=' + encodeURIComponent(user.teaccode) : ''}`;
   const moresorUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' 
     ? `http://localhost:3000/?id=${user.teaccode}` 
     : `https://cutoutppp.github.io/AssessmentHub/MoreSor/index.html?id=${user.teaccode}`;
@@ -356,47 +377,41 @@ export default function TeacherHub() {
             )}
           </div>
 
-          {/* Card 4: My Exam Status */}
-          <div 
-            onClick={() => window.open(iocUrl, '_blank')}
+          {/* Card 3: สถานะส่งข้อสอบเข้าตู้ (ระบบจัดสอบ) — แทนข้อมูล IOC เดิม */}
+          <div
+            onClick={(e) => toggleExpand('exam', e)}
             className="bg-white rounded-2xl p-6 border border-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.15)] hover:border-blue-200 transition-all duration-300 transform hover:-translate-y-1 cursor-pointer relative overflow-hidden group"
           >
             <div className="absolute top-0 right-0 w-32 h-32 bg-blue-50 rounded-bl-full -z-0 opacity-50 group-hover:scale-110 transition-transform duration-500"></div>
             <div className="flex justify-between items-start relative z-10">
               <div>
                 <p className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-1">สถานะส่งข้อสอบ</p>
-                {stats.ioc_my_projects_status && (
-                  <h3 className="text-2xl font-bold text-slate-900 mt-2">{stats.ioc_my_projects_status}</h3>
-                )}
+                <h3 className="text-2xl font-bold text-slate-900 mt-2">
+                  {stats.exam_total === -1 ? 'กำลังโหลด...' : stats.exam_total === -2 ? 'โหลดไม่สำเร็จ'
+                    : stats.exam_total === 0 ? 'ไม่มีวิชาสอบ' : `${stats.exam_done}/${stats.exam_total} วิชา`}
+                </h3>
               </div>
               <div className="bg-blue-100 p-3.5 rounded-2xl shadow-sm text-blue-600">
                 <FileText className="h-6 w-6" />
               </div>
             </div>
             <div className="mt-6 flex items-center text-sm font-medium text-blue-600 bg-blue-50/50 p-2 rounded-lg relative z-10">
-              <FileText className="w-4 h-4 mr-1.5" /> วิชากลางภาค/ปลายภาค
+              <FileText className="w-4 h-4 mr-1.5" />
+              {stats.exam_total > 0 && stats.exam_done === stats.exam_total ? '✅ ส่งเข้าตู้ครบแล้ว' : 'ส่งเข้าตู้: สแกน QR ที่ตู้/ห้องวัดผล'}
             </div>
-            
-            {/* Subject Breakdown for Exam Projects */}
-            {stats.ioc_breakdown && stats.ioc_breakdown.length > 0 && (
+            {stats.exam_list.length > 0 && (
               <div className="mt-4 border-t border-slate-100 pt-3 relative z-10">
-                <button 
-                  onClick={(e) => toggleExpand('ioc', e)}
-                  className="w-full text-xs font-semibold text-slate-500 hover:text-emerald-600 flex justify-center items-center py-1 transition-colors"
-                >
-                  {expanded.ioc ? 'ซ่อนรายละเอียด ▲' : 'ดูรายละเอียดรายวิชา ▼'}
-                </button>
-                {expanded.ioc && (
-                  <div className="mt-3 space-y-2">
-                    {stats.ioc_breakdown.map((sb: any, idx: number) => (
-                      <div key={idx} className="flex flex-col text-sm border-b border-slate-100 last:border-0 pb-2 mb-2 last:mb-0 last:pb-0">
-                        <span className="text-slate-700 font-medium truncate mb-1" title={sb.subject_name}>{sb.subject_code} {sb.subject_name}</span>
-                        <div className="flex justify-between text-xs bg-slate-50 p-1.5 rounded-md gap-2">
-                           {/* Badge for Midterm */}
-                           <span className={`px-2 py-1 rounded-md flex-1 text-center font-semibold ${sb.midterm_status === 'ยังไม่สร้าง' ? 'bg-rose-100 text-rose-600' : sb.midterm_status === 'รอประเมิน' ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600'}`}>กลางภาค: {sb.midterm_status}</span>
-                           {/* Badge for Final */}
-                           <span className={`px-2 py-1 rounded-md flex-1 text-center font-semibold ${sb.final_status === 'ยังไม่สร้าง' ? 'bg-rose-100 text-rose-600' : sb.final_status === 'รอประเมิน' ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600'}`}>ปลายภาค: {sb.final_status}</span>
-                        </div>
+                <span className="w-full text-xs font-semibold text-slate-500 flex justify-center items-center py-1">
+                  {expanded.exam ? 'ซ่อนรายละเอียด ▲' : 'ดูรายวิชา ▼'}
+                </span>
+                {expanded.exam && (
+                  <div className="mt-3 space-y-1.5">
+                    {stats.exam_list.map((x, i) => (
+                      <div key={i} className="flex justify-between gap-2 text-sm border-b border-slate-100 last:border-0 pb-1.5">
+                        <span className="text-slate-700 truncate" title={x.name}>{x.code} {x.name}</span>
+                        <span className={`shrink-0 px-2 rounded-md text-xs font-semibold ${x.state === 'PENDING' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                          {x.state === 'PENDING' ? 'ยังไม่ส่ง' : `ส่งแล้ว${x.n ? ' ' + x.n + ' ซอง' : ''}`}
+                        </span>
                       </div>
                     ))}
                   </div>
