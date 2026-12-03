@@ -76,6 +76,12 @@
   .tvb .room b { font-size:calc(24px * var(--k, 1)); } .tvb .room small { font-size:calc(13px * var(--k, 1)); }
   dialog { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:12px; max-width:720px; width:92vw; }
   dialog.wide { max-width:1100px; }
+  .sub .row { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin:8px 0; }
+  .sub .row.done { border-color:#15803d; background:#052e1a; }
+  .sub .sg button { font:inherit; margin:3px 4px 0 0; padding:4px 10px; border-radius:8px; border:1px solid #475569; background:#1e293b; color:var(--ink); cursor:pointer; }
+  .sub .sg button:hover { border-color:#fff; } .sub .sg small { color:var(--muted); }
+  .sub select, .sub textarea { font:inherit; background:#0f172a; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:5px 8px; }
+  .sub textarea { width:100%; min-height:90px; }
   .tt h3 { margin:14px 0 4px; font-size:17px; } .tt .now { color:#4ade80; }
   .tt .sts span { display:inline-block; padding:0 6px; border-radius:6px; margin:1px; font-size:12px; background:color-mix(in srgb, var(--c) 35%, transparent); }
   .tt table { table-layout:fixed; } .tt th:nth-child(1) { width:28%; } .tt th:nth-child(2) { width:22%; } .tt th:nth-child(3) { width:32%; }
@@ -105,6 +111,7 @@
     <label class="muted">เวลา <input type="time" id="at" step="300"></label>
     <label class="muted" title="ซองที่สอบจบก่อนเวลานี้ ต้องคืนก่อนพักกลางวัน · ที่เหลือคืนหลังสอบวิชาสุดท้ายของวัน">พักกลางวัน <input type="time" id="lunch" step="300"></label>
     <button id="nowBtn" style="font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer">ตอนนี้</button>
+    <button class="vbtn" id="subBtn" title="ครูลา → หาคนคุมสอบแทน">🙋 ครูลา / คุมแทน</button>
     <button class="vbtn" id="ttBtn" title="ตารางสอบวันนี้ทั้งหมด แยกคาบ/วิชา/ห้อง/กรรมการ">📅 ตารางสอบ</button>
     <button class="vbtn" id="walkBtn" title="จัดเส้นทางเดินจ่าย/เก็บซองห้องที่ค้าง">🚶 เส้นทางเดิน</button>
     <button class="vbtn" id="grpBtn" title="จัดกลุ่มห้อง: ตามอาคาร ↔ ตามระดับชั้น">🏫 ตามอาคาร</button>
@@ -129,7 +136,7 @@
 <script src="../assessment-plan/data/teacher_directory.js"></script>
 <script src="data/campus.js"></script>
 <script type="module">
-import { watch, list, getSession, LOCAL, STATE_TH } from './exam-db.js';
+import { watch, list, getSession, LOCAL, STATE_TH, login, swapProctor } from './exam-db.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P = new URLSearchParams(location.search);
@@ -180,7 +187,9 @@ $('legend').innerHTML = [['red', 'ต้องจัดการเดี๋ย�
 $('lunch').value = P.get('lunch') || '12:00';
 $('lunch').addEventListener('change', () => render());
 
-const session = await getSession(TERM).catch(() => null);
+// ?data=ไฟล์.json (ข้อมูลกลางที่ดาวน์โหลดจากหน้านำเข้า) → ดูจอได้โดยไม่ต่อฐานข้อมูล (แผนสำรอง/ซ้อม) · อ่านอย่างเดียว ไม่สด
+const OFFLINE = P.get('data') ? await fetch(P.get('data')).then(r => r.json()).catch(() => null) : null;
+const session = OFFLINE ? { dates: OFFLINE.dates, exam_kind: OFFLINE.exam_kind || 'mid' } : await getSession(TERM).catch(() => null);
 if (!session?.dates?.length) { $('map').innerHTML = `<p>ยังไม่มีตารางสอบของภาค ${esc(TERM)} — นำเข้าที่หน้า "นำเข้าข้อมูลจัดสอบ"</p>`; $('sub').textContent = ''; $('live').textContent = ''; throw new Error('no timetable'); }
 const dates = [...session.dates].sort();
 $('date').innerHTML = dates.map(d => `<option value="${d}">${new Date(d + 'T00:00').toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' })}</option>`).join('');
@@ -194,6 +203,7 @@ const stamp = t => $('live').textContent = t + ' · ' + new Date().toLocaleTimeS
 async function load() {
   if (unwatch) unwatch(); if (poll) clearInterval(poll); liveOk = false;
   const d = $('date').value;
+  if (OFFLINE) { packets = OFFLINE.packets.filter(p => p.date === d); $('live').textContent = '📄 ไฟล์สำรอง (ไม่สด)'; render(); return; }
   const refresh = async () => { try { packets = await list(TERM, 'packets', d); stamp(liveOk ? '● สด' : '↻ อัปเดต'); render(); } catch (e) { console.error(e); $('live').textContent = '⚠️ เชื่อมต่อไม่ได้ — กำลังลองใหม่'; } };
   await refresh();
   // ฟังสดใช้เป็น "สัญญาณว่ามีการเปลี่ยน" เท่านั้น แล้วอ่านรายการเต็มจากเซิร์ฟเวอร์ใหม่ (รวบหลายสแกนใน 2 วินาที)
@@ -472,6 +482,93 @@ function showTT(q = '') {
   if (!$('dlg').open) $('dlg').showModal();
 }
 $('ttBtn').addEventListener('click', () => showTT());
+
+// ---------- ครูลา → หาคนคุมสอบแทน (เฉพาะวันที่เปิดอยู่) ----------
+// ตารางสอบมีแต่ชื่อครู (N:ชื่อ) → เทียบตัวตนด้วยชื่อที่ตัดคำนำหน้า/เว้นวรรค
+const nameKey = x => String(x || '').replace(/^N:/, '').replace(/^(ว่าที่\s*ร\.?\s*ต\.?\s*(หญิง)?|ดร\.|นางสาว|น\.ส\.|นาง|นาย|ครู)\s*/, '').replace(/\s+/g, '');
+const pk = c => nameKey(nm(c));
+const overlap = (a, b) => toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end);
+let SUB_WHO = '';
+function subPool() {   // ครูทุกคนในรายชื่อ (ไม่รวมที่ย้ายแล้ว) + กรรมการในตารางที่ไม่มีในรายชื่อ
+  const m = new Map();
+  Object.values(dir).filter(t => !t.transferred).forEach(t => m.set(nameKey(t.name), String(t.code)));
+  packets.forEach(p => (p.proctor_codes || []).forEach(c => { if (!m.has(pk(c))) m.set(pk(c), c); }));
+  return m;   // key → code
+}
+// ผู้ที่ลา = คนที่เลือก + ทุกคนที่ถูกแทนออกไปแล้ววันนี้ (ไม่แนะนำให้กลับมาคุมคาบอื่น)
+const onLeave = () => new Set([SUB_WHO && pk(SUB_WHO), ...packets.flatMap(p => (p.proctor_swaps || []).map(x => pk(x.from)))].filter(Boolean));
+function suggest(p) {
+  const leave = onLeave(), teach = new Set((p.teacher_codes || []).map(pk)), here = new Set((p.proctor_codes || []).map(pk));
+  const load = {}, busy = new Set(), near = new Set();
+  packets.forEach(q => (q.proctor_codes || []).forEach(c => {
+    const k = pk(c); load[k] = (load[k] || 0) + 1;
+    if (overlap(p, q)) busy.add(k);
+    if (q.building === p.building && (q.end === p.start || q.start === p.end)) near.add(k);   // คุมอาคารเดียวกันคาบติดกัน
+  }));
+  return [...subPool()].filter(([k]) => !leave.has(k) && !busy.has(k) && !teach.has(k) && !here.has(k))
+    .map(([k, code]) => ({ k, code, load: load[k] || 0, near: near.has(k) }))
+    .sort((a, b) => a.load - b.load || b.near - a.near || nm(a.code).localeCompare(nm(b.code), 'th'));
+}
+function showSub(msg = '') {
+  const day = $('date').value;
+  const who = [...new Map(packets.flatMap(p => (p.proctor_codes || []).map(c => [pk(c), c]))).values()].sort((a, b) => nm(a).localeCompare(nm(b), 'th'));
+  if (SUB_WHO && !who.some(c => pk(c) === pk(SUB_WHO))) SUB_WHO = '';
+  const mine = SUB_WHO ? packets.filter(p => (p.proctor_codes || []).some(c => pk(c) === pk(SUB_WHO))).sort((a, b) => toMin(a.start) - toMin(b.start)) : [];
+  const done = packets.filter(p => (p.proctor_swaps || []).length).sort((a, b) => toMin(a.start) - toMin(b.start));
+  const rows = mine.map(p => {
+    const sg = suggest(p), co = (p.proctor_codes || []).filter(c => pk(c) !== pk(SUB_WHO)).map(nm).join(', ') || '—';
+    return `<div class="row"><b>${esc(p.start)}–${esc(p.end)} · ห้อง ${esc(p.room_label || p.room || '-')}</b> · ${esc(p.subj_code)} ${esc(p.subj_name)} · ${esc(p.class_name)}
+      <br><span class="muted">คุมร่วม: ${esc(co)}</span>
+      <div class="sg">${sg.length ? 'แนะนำ: ' + sg.slice(0, 3).map(c => `<button data-swap="${esc(p.id)}" data-to="${esc(c.code)}">${esc(nm(c.code))} <small>· คุมวันนี้ ${c.load} ห้อง${c.near ? ' · อยู่อาคารนี้คาบติดกัน' : ''}</small></button>`).join('')
+        + ` <select data-pick="${esc(p.id)}"><option value="">คนอื่น… (${sg.length} คนว่าง)</option>${sg.map(c => `<option value="${esc(c.code)}">${esc(nm(c.code))} · ${c.load} ห้อง</option>`).join('')}</select>`
+        : '<span style="color:#f87171">ไม่มีครูว่างในคาบนี้</span>'}</div></div>`;
+  }).join('');
+  // คนเดียวแทนทั้งวัน: ว่างทุกคาบที่ครูคนนี้ต้องคุม (เรียงคนที่คุมน้อยสุด)
+  let whole = [];
+  if (mine.length > 1) {
+    const lists = mine.map(p => new Map(suggest(p).map(c => [c.k, c])));
+    whole = [...lists[0].values()].filter(c => lists.every(l => l.has(c.k))).slice(0, 4);
+  }
+  const wholeHtml = mine.length > 1 ? `<div class="row" style="border-color:#6366f1"><b>⭐ ให้คนเดียวคุมแทนทั้งวัน (${mine.length} คาบ)</b>
+    <div class="sg">${whole.length ? whole.map(c => `<button data-whole="${esc(c.code)}">${esc(nm(c.code))} <small>· คุมวันนี้ ${c.load} ห้อง</small></button>`).join('')
+      : '<span class="muted">ไม่มีใครว่างครบทุกคาบ — เลือกรายคาบด้านล่าง</span>'}</div></div>` : '';
+  const msgTxt = done.map(p => (p.proctor_swaps || []).map(x => `• ${p.start}–${p.end} ห้อง ${p.room_label || p.room} ${p.subj_code} ${p.subj_name}: ${nm(x.to)} คุมแทน ${nm(x.from)}`).join('\n')).join('\n');
+  $('dlg').classList.add('wide');
+  $('dlgBody').innerHTML = `<div class="sub"><h2>🙋 ครูลา / คุมสอบแทน · ${esc($('date').selectedOptions[0]?.text || day)}</h2>
+    <p>ครูที่ลา <select id="subWho"><option value="">— เลือกครู —</option>${who.map(c => `<option value="${esc(c)}" ${pk(c) === pk(SUB_WHO) ? 'selected' : ''}>${esc(nm(c))}</option>`).join('')}</select>
+      <span class="muted">แนะนำคนที่ว่างคาบนั้น · ไม่ได้สอนวิชานั้น · คุมน้อยที่สุดก่อน</span></p>
+    ${msg ? `<p style="color:#4ade80;font-weight:700">${esc(msg)}</p>` : ''}
+    ${SUB_WHO ? wholeHtml + (rows || '<p class="muted">ครูคนนี้ไม่มีคาบคุมสอบในวันนี้แล้ว ✅</p>') : ''}
+    ${done.length ? `<h3>แทนแล้ววันนี้ (${done.reduce((n, p) => n + p.proctor_swaps.length, 0)})</h3><textarea id="subMsg" readonly>${esc(msgTxt)}</textarea>
+      <p><button class="vbtn" id="subCopy">📋 คัดลอกข้อความแจ้งครู (LINE)</button></p>` : ''}</div>`;
+  $('subWho').onchange = e => { SUB_WHO = e.target.value; showSub(); };
+  $('subCopy') && ($('subCopy').onclick = () => { navigator.clipboard?.writeText($('subMsg').value); $('subCopy').textContent = '✅ คัดลอกแล้ว'; });
+  if (!$('dlg').open) $('dlg').showModal();
+}
+async function doWhole(to) {
+  const mine = packets.filter(p => (p.proctor_codes || []).some(c => pk(c) === pk(SUB_WHO)));
+  if (!confirm(`ให้ ${nm(to)} คุมสอบแทน ${nm(SUB_WHO)} ทั้งวัน (${mine.length} คาบ) ?`)) return;
+  for (const p of mine) if (!(await doSwap(p.id, to, true))) return;
+}
+async function doSwap(id, to, quiet = false) {
+  const p = packets.find(x => x.id === id); if (!p || !to) return false;
+  const from = (p.proctor_codes || []).find(c => pk(c) === pk(SUB_WHO));
+  if (!from || (!quiet && !confirm(`ให้ ${nm(to)} คุมสอบแทน ${nm(from)}\n${p.start}–${p.end} ห้อง ${p.room_label || p.room} · ${p.subj_code} ${p.subj_name} ?`))) return false;
+  try {
+    if (OFFLINE) throw new Error('เปิดจากไฟล์สำรอง (อ่านอย่างเดียว) — บันทึกได้เมื่อต่อฐานข้อมูล');
+    await login({ allowStation: true }).catch(e => { throw new Error('ต้องเปิดจากลิงก์กองกลาง หรือล็อกอินฝ่ายวัดผล (' + e.message + ')'); });
+    p.proctor_codes = await swapProctor(TERM, p, from, to, 'ครูลา');
+    (p.proctor_swaps ||= []).push({ from, to, at: new Date().toISOString() });
+    showSub(`บันทึกแล้ว: ${nm(to)} คุมแทน ${nm(from)} (${p.start} ห้อง ${p.room_label || p.room})`);
+    return true;
+  } catch (e) { alert('บันทึกไม่สำเร็จ: ' + e.message); return false; }
+}
+$('subBtn').addEventListener('click', () => showSub());
+$('dlgBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-swap]'); if (b) doSwap(b.dataset.swap, b.dataset.to);
+  const w = e.target.closest('[data-whole]'); if (w) doWhole(w.dataset.whole);
+});
+$('dlgBody').addEventListener('change', e => { const s = e.target.closest('[data-pick]'); if (s?.value) doSwap(s.dataset.pick, s.value); });
 
 // รายละเอียดห้อง: ทุกซองของวันนั้น
 document.addEventListener('click', e => {

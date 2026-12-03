@@ -113,6 +113,13 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys()
         .hasOnly(['state', 'updated_at', 'updated_by', 'last_event_id']);
     }
+    // กองกลางโยกกรรมการคุมสอบ (ครูลา → คนแทน): แก้ได้เฉพาะรายชื่อกรรมการ + บันทึกการแทน · สถานะซองไม่เปลี่ยน
+    function proctorSwapOk() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['proctor_codes', 'proctor_swaps', 'updated_at', 'updated_by', 'last_event_id'])
+        && request.resource.data.proctor_codes is list
+        && request.resource.data.proctor_codes.size() >= 1 && request.resource.data.proctor_codes.size() <= 4;
+    }
     // ทุกการเปลี่ยนสถานะต้องมี event ใหม่ใน batch เดียวกัน
     function logged(term) {
       let ev = /databases/$(database)/documents/exam_sessions/$(term)/events/$(request.resource.data.last_event_id);
@@ -147,7 +154,8 @@ service cloud.firestore {
         allow create, delete: if isAdmin();
         allow update: if isAdmin()
           || (onlyStateFields() && logged(term)
-              && (forwardOk(myCode() in resource.data.get('proctor_codes', [])) || undoOk()));
+              && (forwardOk(myCode() in resource.data.get('proctor_codes', [])) || undoOk()))
+          || (isCenter() && proctorSwapOk() && logged(term));
       }
 
       // ประวัติการเปลี่ยนสถานะ: เพิ่มได้อย่างเดียว ห้ามแก้/ลบ
