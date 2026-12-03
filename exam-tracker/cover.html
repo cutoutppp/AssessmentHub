@@ -134,7 +134,10 @@ const GROUPS = { 'ท': 'ภาษาไทย', 'ค': 'คณิตศาส�
 // ตารางสอบมีแต่ชื่อครู (N:ชื่อ) → จับคู่ชื่อกับรายชื่อครู (ตัดคำนำหน้า/เว้นวรรค)
 const nameKey = x => String(x || '').replace(/^N:/, '').replace(/^(ว่าที่\s*ร\.?\s*ต\.?\s*(หญิง)?|ดร\.|นางสาว|น\.ส\.|นาง|นาย|ครู)\s*/, '').replace(/\s+/g, '');
 const DEPT_BY_NAME = {}; Object.values(dir).forEach(t => { DEPT_BY_NAME[nameKey(t.name)] = t.dept; });
-const deptOf = c => dir[c]?.dept || DEPT_BY_NAME[nameKey(c)];
+// สะกดนามสกุลผิด (เช่น เอื่ยมใช้ ↔ เอี่ยมโซ้) → ยอมรับถ้าขึ้นต้นด้วยชื่อต้นที่ไม่ซ้ำกับครูคนอื่น
+const FIRST = {}; Object.values(dir).forEach(t => { const f = nameKey(String(t.name).split(/\s+/).slice(0, -1).join(' ') || t.name); (FIRST[f] ||= []).push(t.dept); });
+const byFirst = k => { const hit = Object.keys(FIRST).filter(f => f.length >= 3 && k.startsWith(f) && FIRST[f].length === 1); return hit.length === 1 ? FIRST[hit[0]][0] : null; };
+const deptOf = c => dir[c]?.dept || DEPT_BY_NAME[nameKey(c)] || byFirst(nameKey(c));
 const grpOf = p => (p.teacher_codes || []).map(deptOf).find(Boolean)
   || GROUPS[String(p.subj_code || '').trim()[0]] || 'อื่น ๆ';
 const norm = x => String(x || '').toLowerCase().replace(/\s+/g, '');
