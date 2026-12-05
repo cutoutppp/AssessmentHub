@@ -191,7 +191,7 @@
         const errTip = r.errors && r.errors.length ? ` title="${esc(r.errors.map(e => e.msg).join('\n'))}"` : '';
         const errTxt = r.status === 'draft' && r.errors && r.errors.length ? ` · ${r.errors.length} ข้อผิดพลาด` : '';
         const bloom = r.bloom && r.bloom.length
-          ? r.bloom.map((p, i) => `<span class="${i === 0 && p > WP29.BLOOM_RULES.rememberMaxPct ? 'text-rose-600 font-bold' : (i < 3 && !p ? 'text-rose-600' : '')}">${Math.round(p)}</span>`).join(' · ')
+          ? r.bloom.map((p, i) => `<span class="${i === 0 && p > WP29.BLOOM_RULES.rememberMaxPct ? 'text-rose-600 font-bold' : (WP29.BLOOM_RULES.requiredLevels.includes(i + 1) && !p ? 'text-rose-600' : '')}">${Math.round(p)}</span>`).join(' · ')
           : '<span class="text-slate-400">-</span>';
         const link = `index.html?code=${encodeURIComponent(r.course.course_code)}&exam=${r.exam}`;
         return `<tr class="border-t border-slate-100 hover:bg-slate-50">
@@ -205,7 +205,7 @@
           <td class="px-3 py-2"><a class="text-blue-700 hover:underline text-xs whitespace-nowrap" href="${link}" target="_blank" rel="noopener">เปิด</a></td>
         </tr>`;
       }).join('') || '<tr><td colspan="8" class="px-3 py-6 text-center text-slate-500">ไม่พบรายวิชา</td></tr>';
-      $('foot').textContent = `แสดง ${list.length} จาก ${rows.length} รายวิชา · สถานะ "ครบถ้วน" = บันทึกแล้วและผ่านการตรวจทุกข้อ (รวมเกณฑ์บลูม: จำ ≤ ${WP29.BLOOM_RULES.rememberMaxPct}% และต้องมีระดับ 1–3)`;
+      $('foot').textContent = `แสดง ${list.length} จาก ${rows.length} รายวิชา · สถานะ "ครบถ้วน" = บันทึกแล้วและผ่านการตรวจทุกข้อ (รวมเกณฑ์บลูม: ต้องมีเข้าใจและประยุกต์ใช้ · ความจำไม่บังคับ ถ้ามีไม่เกิน ${WP29.BLOOM_RULES.rememberMaxPct}%)`;
     }
 
     function downloadCsv() {

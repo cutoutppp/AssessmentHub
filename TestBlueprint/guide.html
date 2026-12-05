@@ -72,8 +72,9 @@
     <section id="rules" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
       <h2 class="text-base font-bold text-slate-900">เกณฑ์ที่ระบบตรวจ</h2>
       <div class="space-y-2 text-sm">
-        <div class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2"><span class="text-xs font-bold text-rose-700 shrink-0 mt-0.5">ต้องแก้</span><span><b>ระดับความรู้-ความจำไม่เกินร้อยละ 30</b> ของข้อสอบทั้งฉบับ</span></div>
-        <div class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2"><span class="text-xs font-bold text-rose-700 shrink-0 mt-0.5">ต้องแก้</span><span><b>ต้องมีอย่างน้อย 3 ระดับแรก</b> คือ ความรู้-ความจำ, ความเข้าใจ และประยุกต์ใช้</span></div>
+        <div class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2"><span class="text-xs font-bold text-rose-700 shrink-0 mt-0.5">ต้องแก้</span><span><b>ระดับความรู้-ความจำ ถ้าออก ต้องไม่เกินร้อยละ 30</b> ของข้อสอบทั้งฉบับ</span></div>
+        <div class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2"><span class="text-xs font-bold text-rose-700 shrink-0 mt-0.5">ต้องแก้</span><span><b>ต้องมีระดับความเข้าใจและประยุกต์ใช้</b> ส่วนระดับความจำออกหรือไม่ออกก็ได้ ควรเน้นระดับสูง</span></div>
+        <div class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2"><span class="text-xs font-bold text-amber-700 shrink-0 mt-0.5">ข้อสังเกต</span><span>ไม่มีข้อสอบระดับความรู้-ความจำ (ไม่ต้องแก้ ถ้าตั้งใจเน้นระดับสูง)</span></div>
         <div class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2"><span class="text-xs font-bold text-rose-700 shrink-0 mt-0.5">ต้องแก้</span><span>เลขข้อครบ ไม่ซ้ำ และไม่เกินจำนวนข้อที่กำหนด ทั้งปรนัยและอัตนัย</span></div>
         <div class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2"><span class="text-xs font-bold text-rose-700 shrink-0 mt-0.5">ต้องแก้</span><span>คะแนนรวมเท่ากับคะแนนสอบของรายวิชาในแผนวัดผล</span></div>
         <div class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2"><span class="text-xs font-bold text-amber-700 shrink-0 mt-0.5">ข้อสังเกต</span><span>จำนวนข้อปรนัยควรมากกว่าจำนวนข้ออัตนัย</span></div>
@@ -121,7 +122,7 @@
   <script>
   (function () {
     const LEVELS = [
-      { n: 1, name: 'ความรู้-ความจำ', note: 'ไม่เกินร้อยละ 30', must: true,
+      { n: 1, name: 'ความรู้-ความจำ', note: 'ไม่บังคับ · ถ้าออกไม่เกินร้อยละ 30', must: false,
         mean: 'ระลึกข้อเท็จจริง ชื่อ คำนิยาม สูตร หรือลำดับเหตุการณ์ได้ตามที่เรียนมา โดยไม่ต้องตีความ',
         kw: ['บอก', 'ระบุ', 'ให้ความหมาย', 'ท่อง', 'จับคู่', 'เรียงลำดับ', 'เลือก', 'ยกชื่อ', 'บอกสูตร'],
         stems: ['…คืออะไร / หมายถึงข้อใด', 'ข้อใดเป็นชื่อเรียกของ…', '…เกิดขึ้นเมื่อใด / ที่ใด / ใครเป็นผู้…', 'สูตรการหา… คือข้อใด', 'จงเรียงลำดับ… จากก่อนไปหลัง'],

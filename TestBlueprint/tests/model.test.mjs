@@ -198,7 +198,7 @@ test('suggestRatioPresets generates valid combinations (objCount > subjCount) ma
   }
 });
 
-test('Bloom rules: remember <= 30% of whole exam and levels 1-3 required; summary sums to 100%', () => {
+test('Bloom rules: remember optional but <= 30%, levels 2-3 required, warn when no remember; summary sums to 100%', () => {
   const course = COURSES['ค21101'];
   const base = loadFixture('math_k21101_mid.json'); // 23 ข้อ: จำ 4 / เข้าใจ 8 / ประยุกต์ 11
   const codes = d => model.validate(d, course).map(i => i.code);
@@ -225,4 +225,15 @@ test('Bloom rules: remember <= 30% of whole exam and levels 1-3 required; summar
   miss.rows[2].bloom = 4;
   const m = model.validate(miss, course).find(i => i.code === 'BLOOM_LEVEL_MISSING');
   assert.ok(m && m.msg.includes('ประยุกต์ใช้'));
+  assert.equal(m.level, 'error');
+
+  // no remember items -> allowed (warn only, never an error)
+  const noRemember = structuredClone(base);
+  noRemember.rows[0].bloom = 2;
+  const nr = model.validate(noRemember, course);
+  const warn = nr.find(i => i.code === 'BLOOM_REMEMBER_NONE');
+  assert.ok(warn && warn.level === 'warn');
+  assert.ok(!nr.some(i => i.code === 'BLOOM_LEVEL_MISSING'));
+  assert.ok(!nr.some(i => i.level === 'error'));
+  assert.ok(!codes(base).includes('BLOOM_REMEMBER_NONE'));
 });
