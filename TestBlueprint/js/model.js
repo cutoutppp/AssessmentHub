@@ -614,7 +614,14 @@
         issues.push({
           level: 'error',
           code: 'BLOOM_LEVEL_MISSING',
-          msg: `ต้องมีข้อสอบอย่างน้อย 3 ระดับ (ความจำ / ความเข้าใจ / ประยุกต์ใช้) — ยังไม่มีระดับ: ${missingLv.map(lv => bs.levels[lv - 1].name).join(', ')}`,
+          msg: `ต้องมีข้อสอบระดับ${bloomRules.requiredLevels.map(lv => bs.levels[lv - 1].name).join(' และ')} — ยังไม่มีระดับ: ${missingLv.map(lv => bs.levels[lv - 1].name).join(', ')}`,
+        });
+      }
+      if (remember.count === 0) {
+        issues.push({
+          level: 'warn',
+          code: 'BLOOM_REMEMBER_NONE',
+          msg: 'ไม่มีข้อสอบระดับความรู้-ความจำ — ออกหรือไม่ออกก็ได้ ถ้าตั้งใจเน้นระดับสูงไม่ต้องแก้',
         });
       }
     }

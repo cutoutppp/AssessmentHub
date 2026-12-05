@@ -857,7 +857,7 @@
     renderBloomSummary();
   }
 
-  // สรุปร้อยละระดับ Bloom 6 ระดับ (กราฟแท่ง) — เกณฑ์: ความจำ ≤ RULES.rememberMaxPct, ต้องมีระดับ 1–3
+  // สรุปร้อยละระดับ Bloom 6 ระดับ (กราฟแท่ง) — เกณฑ์: ความจำไม่บังคับแต่ ≤ RULES.rememberMaxPct, ต้องมีระดับใน RULES.requiredLevels
   function renderBloomSummary() {
     let box = document.getElementById('bloomSummaryBox');
     if (!box) {
@@ -866,14 +866,14 @@
       box.className = 'rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2 text-sm';
       els.tableFooterTotals.insertAdjacentElement('afterend', box);
     }
-    const rules = WP29.BLOOM_RULES || { rememberMaxPct: 30, requiredLevels: [1, 2, 3] };
+    const rules = WP29.BLOOM_RULES || { rememberMaxPct: 30, requiredLevels: [2, 3] };
     const bs = WP29.calcBloomSummary(currentDraft);
     const bars = bs.levels.map(lv => {
       const required = rules.requiredLevels.includes(lv.level);
       const bad = (lv.level === 1 && lv.pct > rules.rememberMaxPct) || (required && lv.count === 0 && bs.base > 0);
       const color = bad ? 'bg-red-500' : lv.level <= 3 ? 'bg-blue-500' : 'bg-indigo-500';
       const width = Math.min(100, Math.max(0, lv.pct));
-      const note = lv.level === 1 ? ` <span class="text-xs text-slate-500">(ไม่เกิน ${rules.rememberMaxPct}%)</span>` : '';
+      const note = lv.level === 1 ? ` <span class="text-xs text-slate-500">(ไม่บังคับ · ถ้ามีไม่เกิน ${rules.rememberMaxPct}%)</span>` : (required ? ' <span class="text-xs text-slate-500">(ต้องมี)</span>' : '');
       return `
         <div class="space-y-1">
           <div class="flex items-baseline justify-between gap-2">
@@ -885,7 +885,7 @@
     }).join('');
     box.innerHTML = `
       <div class="font-bold text-slate-800">สรุประดับการวัด (Bloom) จากข้อสอบทั้งฉบับ ${bs.base} ข้อ</div>
-      <div class="text-xs text-slate-500">เกณฑ์: ความจำไม่เกินร้อยละ ${rules.rememberMaxPct} · ต้องมีอย่างน้อย ความจำ / ความเข้าใจ / ประยุกต์ใช้</div>
+      <div class="text-xs text-slate-500">เกณฑ์: ต้องมีความเข้าใจและประยุกต์ใช้ · ความจำออกหรือไม่ออกก็ได้ ถ้าออกไม่เกินร้อยละ ${rules.rememberMaxPct} · เน้นระดับสูง</div>${bs.base > 0 && bs.levels[0].count === 0 ? '<div class="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-1.5">ไม่มีข้อสอบระดับความรู้-ความจำ — ไม่ต้องแก้ ถ้าตั้งใจเน้นระดับสูง</div>' : ''}
       ${bars}`;
   }
 
