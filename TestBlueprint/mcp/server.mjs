@@ -74,7 +74,7 @@ export function createServer() {
 
   s.registerTool('validate_draft', {
     title: 'ตรวจร่าง วผ.29',
-    description: 'ตรวจร่างตามกฎเดียวกับเว็บ วผ.29. ถ้าไม่มี error จะได้ import_link ให้ครูคลิกเปิดในเว็บ. rows: หน่วย+ตัวชี้วัด(รหัสหรือข้อความจาก get_course)+ระดับบลูม+เลขข้อ (เช่น "1-5, 8"); เลขข้ออัตนัยนับต่อจากปรนัย',
+    description: 'ตรวจร่างตามกฎเดียวกับเว็บ วผ.29. ถ้าไม่มี error จะได้ import_link ให้ครูคลิกเปิดในเว็บ. rows: หน่วย+ตัวชี้วัด(รหัสหรือข้อความจาก get_course)+ระดับบลูม+เลขข้อ (เช่น "1-5, 8"); เลขข้ออัตนัยนับต่อจากปรนัย. ต้องส่ง count_check.token จาก check_exam (จำนวนข้อต้องตรงกับไฟล์)',
     inputSchema: {
       draft: z.object({
         course_code: z.string(),
@@ -89,9 +89,13 @@ export function createServer() {
           subj_items: z.string().optional(),
         })).min(1).max(80),
       }),
+      count_check: z.object({
+        token: z.string().max(80).optional().describe('count_token จาก check_exam (คัดลอกตามจริง)'),
+        teacher_confirmed: z.boolean().optional().describe('true เฉพาะเมื่อส่งไฟล์ให้ check_exam ไม่ได้ และครูยืนยันจำนวนข้อเองในแชท'),
+      }).optional().describe('ยืนยันว่าจำนวนข้อในร่างตรงกับไฟล์จริง — บังคับ'),
     },
     annotations: ro,
-  }, wrap('validate_draft', T.validateDraft, (a, o) => ({ course: a.draft.course_code, ok: o.ok, errors: o.errors.length })));
+  }, wrap('validate_draft', T.validateDraft, (a, o) => ({ course: a.draft.course_code, ok: o.ok, errors: o.errors.length, cc: a.count_check?.token ? 'token' : (a.count_check?.teacher_confirmed ? 'teacher' : 'none') })));
 
   return s;
 }
