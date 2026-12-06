@@ -47,3 +47,6 @@ report_correction sgs/*.docx
 TestBlueprint/samples/
 # สำรองข้อมูลระบบจัดสอบ (มีชื่อครู/ห้อง) — เก็บใน Drive โรงเรียน ห้ามขึ้น git
 backup_exam/
+
+# โครงสร้างไฟล์ Excel ที่ dump มา (มีเลขบัตร/PIN ครู) — สร้างโดย MoreSor/read_excel.py
+MoreSor/excel_structure.json

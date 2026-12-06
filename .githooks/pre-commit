@@ -1,0 +1,11 @@
+#!/bin/sh
+# ด่านกันข้อมูลละเอียดอ่อน — ดู tools/privacy_guard.py
+# ติดตั้ง (ครั้งเดียวต่อเครื่อง): git config core.hooksPath .githooks
+ROOT="$(git rev-parse --show-toplevel)"
+for PY in python python3 py; do
+  if command -v "$PY" >/dev/null 2>&1; then
+    exec "$PY" "$ROOT/tools/privacy_guard.py"
+  fi
+done
+echo "⛔ ไม่พบ Python — ด่านตรวจข้อมูลละเอียดอ่อนทำงานไม่ได้ จึงหยุด commit ไว้ก่อน" >&2
+exit 1

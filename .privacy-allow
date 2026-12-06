@@ -1,0 +1,30 @@
+# ไฟล์ที่ยกเว้นกฎ "รายชื่อคน" และ "หัวตารางนักเรียน" ของ tools/privacy_guard.py
+# ยกเว้นแล้วยังขึ้นคำเตือน ⚠ ทุกครั้งที่แก้ไฟล์เหล่านี้
+# ยกเว้นไม่ได้: ไฟล์ชนิดต้องห้าม, รหัสลับ, เลขบัตรประชาชน
+# รูปแบบ: <path glob>   # เหตุผล + วันที่/ผู้ตัดสิน
+
+# ผู้ใช้ยอมรับชื่อกรรมการคุมสอบในระบบจัดสอบสาธารณะ (ก่อน 6 ธ.ค. 2569)
+exam-tracker/*      # ชื่อครู/กรรมการคุมสอบ — ยอมรับแล้ว
+exam-cover.html     # หน้าปกซองข้อสอบ ใช้ข้อมูลชุดเดียวกับ exam-tracker
+exam-cover/*        # เช่นเดียวกัน
+
+# ⚠ ปัญหาเปิดค้าง (รอทีมตัดสิน 6 ธ.ค. 2569): รายชื่อครูอยู่ใน repo สาธารณะ ขัด CLAUDE.md
+# ยกเว้นชั่วคราวเพื่อให้ระบบยังอัปเดตข้อมูลได้ — ลบบรรทัดเหล่านี้เมื่อย้ายข้อมูลออกจาก repo
+assessment-plan/data/*            # OPEN ISSUE: teacher_directory, courses (ช่อง teachers)
+TestBlueprint/data/assessment_plan_sync.js   # OPEN ISSUE: teachers, confirmed_by
+assessment-plan/templates/*.docx  # แม่แบบ วผ.19 มีชื่อตำแหน่ง/ผู้ลงนาม
+assessment-plan/index.html        # OPEN ISSUE: ชื่อผู้ลงนามในหน้าเว็บ
+assessment-plan/js/generator.js   # OPEN ISSUE: ชื่อผู้ลงนามในแม่แบบ
+SgsNextschool/*.docx              # แม่แบบบันทึกข้อความ (ชื่อผู้ลงนาม) — ควรตรวจ
+SgsNextschool/backend/*.docx      # เช่นเดียวกัน
+SgsNextschool/frontend/src/Dashboard.tsx  # OPEN ISSUE: รายชื่อแอดมิน hard-code
+SgsNextschool/assets/*            # ไฟล์ build ของ Dashboard.tsx
+assets/*                          # ไฟล์ build ของ Hub
+T2G_Analyzer/index.html           # OPEN ISSUE: ตรวจว่าชื่อในไฟล์คืออะไร
+TestBlueprint/tests/*             # ชื่อในเทสต์ — ควรเปลี่ยนเป็นชื่อปลอม
+TestBlueprint/*.docx              # แม่แบบ วผ.29 (ชื่อผู้ลงนาม)
+exam-tracker/docs/*               # รายงาน deploy
+SPEC_AGY_CACHE_FIX.md             # OPEN ISSUE: เอกสารมีชื่อครู 14 ชื่อ
+
+# เทสต์ของด่านตรวจเอง ใช้ชื่อปลอม
+tools/tests/*      # ข้อมูลปลอมทั้งหมด
