@@ -50,6 +50,7 @@
         <label>จำนวนตัวเลือกต่อข้อ<select id="nch"><option value="">ดูจากข้อสอบเอง</option><option>3</option><option>4</option><option>5</option></select></label>
         <label>ปรนัยตาม วผ.29 (ข้อ)<input id="bpObj" type="number" min="0" placeholder="เช่น 40"></label>
         <label>อัตนัยตาม วผ.29 (ข้อ)<input id="bpSub" type="number" min="0" placeholder="เช่น 2"></label>
+        <label style="grid-column:1/-1;display:flex;align-items:center;gap:.5rem;flex-direction:row"><input id="answerMode" type="checkbox" style="width:auto"> ไฟล์นี้เป็น<b>ฉบับเฉลย</b> (ทำตัวหนา/ไฮไลต์ตัวเลือกที่ถูก หรือมีรายการเฉลยท้ายไฟล์) — ดึงเฉลยมาตรวจการกระจายให้เอง</label>
         <label style="grid-column:1/-1">เฉลย (ไม่บังคับ — ใช้ตรวจการกระจายคำตอบ)<textarea id="key" placeholder="เช่น ขกคงงข... หรือ 1.ข 2.ก 3.ค"></textarea></label>
       </div>
     </details>
@@ -75,6 +76,7 @@ function opts() {
   if ($('nch').value) o.choices = +$('nch').value;
   if ($('bpObj').value !== '' || $('bpSub').value !== '') o.blueprint = { objective: +$('bpObj').value || 0, subjective: +$('bpSub').value || 0 };
   if ($('key').value.trim()) o.key = $('key').value;
+  if ($('answerMode').checked) o.mode = 'answer';
   return o;
 }
 function show() {
@@ -123,6 +125,7 @@ drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); load(e.d
   document.querySelector('main').prepend(b);
 })();
 ['nch', 'bpObj', 'bpSub', 'key'].forEach(id => $(id).addEventListener('input', show));
+$('answerMode').addEventListener('change', show);
 </script>
 <script src="../assets/help.js" data-page="qc" defer></script>
 </body>

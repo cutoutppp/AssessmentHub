@@ -1,0 +1,12 @@
+# ส่งขึ้น Cloud Build เฉพาะที่ MCP ใช้ (ไฟล์นี้แทน .gitignore ตอน gcloud deploy — mcp/data/ ต้องถูกส่งไป)
+*
+!Dockerfile
+!js/
+!js/**
+!mcp/
+!mcp/package.json
+!mcp/package-lock.json
+!mcp/*.mjs
+!mcp/instructions.md
+!mcp/data/
+!mcp/data/courses.json

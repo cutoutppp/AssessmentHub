@@ -31,6 +31,7 @@
           const p = cur(), s = p.text.length, t = decode(text);
           p.text += t;
           if (run && (run.b || run.u)) p.emph.push([s, s + t.length]);
+          if (run && run.mk) (p.mark ||= []).push([s, s + t.length]);
         }
         continue;
       }
@@ -41,10 +42,13 @@
       } else if (tag === 'w:ilvl' && cur()) (cur().num ||= {}).ilvl = +((attrs.match(/w:val="(\d+)"/) || [])[1] || 0);
       else if (tag === 'w:numId' && cur()) (cur().num ||= {}).numId = (attrs.match(/w:val="(\d+)"/) || [])[1];
       else if (tag === 'w:tbl') tbl += close ? -1 : (self ? 0 : 1);
-      else if (tag === 'w:r') { if (!close && !self) run = { b: false, u: false }; else if (close) run = null; }
+      else if (tag === 'w:r') { if (!close && !self) run = { b: false, u: false, mk: false }; else if (close) run = null; }
       else if (tag === 'w:rPr') inRPr = !close && !self;
       else if (tag === 'w:b' && inRPr && run) run.b = !/w:val="(0|false)"/.test(attrs);
       else if (tag === 'w:u' && inRPr && run) run.u = !/w:val="none"/.test(attrs);
+      else if (tag === 'w:highlight' && inRPr && run) run.mk = !/w:val="none"/.test(attrs);
+      else if (tag === 'w:shd' && inRPr && run) run.mk = run.mk || /w:fill="(?!auto|FFFFFF|ffffff)[0-9A-Fa-f]{6}"/.test(attrs);
+      else if (tag === 'w:color' && inRPr && run) run.mk = run.mk || /w:val="(?!auto|000000)[0-9A-Fa-f]{6}"/.test(attrs);
       else if (tag === 'w:t') inT = !close && !self;
       else if ((tag === 'w:tab' || tag === 'w:ptab') && cur() && !inRPr) cur().text += '\t';
       else if ((tag === 'w:br' || tag === 'w:cr') && cur()) cur().text += '\n';
@@ -85,7 +89,7 @@
       const label = def.text.replace(/%(\d)/g, (_, d) => { const L = lv[+d - 1]; return fmtNum(c[+d - 1] ?? (L ? L.start : 1), L ? L.fmt : 'decimal'); });
       if (!label) return;
       const pre = label + ' ';
-      p.text = pre + p.text; p.emph = (p.emph || []).map(([a, b]) => [a + pre.length, b + pre.length]); p.autoNum = true;
+      p.text = pre + p.text; p.emph = (p.emph || []).map(([a, b]) => [a + pre.length, b + pre.length]); p.mark = (p.mark || []).map(([a, b]) => [a + pre.length, b + pre.length]); p.autoNum = true;
     });
   }
 
@@ -115,26 +119,34 @@
     if (!hits.length || hits[0].at !== line.search(/\S/)) return null;   // ต้องขึ้นต้นบรรทัดด้วย marker
     const st = hits[0].st;
     const same = hits.filter(h => h.st === st);
-    return { style: st, list: same.map((h, i) => ({ k: h.k, text: norm(line.slice(h.end, i + 1 < same.length ? same[i + 1].at : undefined)) })) };
+    return { style: st, list: same.map((h, i) => { const e = i + 1 < same.length ? same[i + 1].at : line.length; return { k: h.k, text: norm(line.slice(h.end, e)), s: h.at, e }; }) };
   }
 
+  // ตัวเลือกที่ถูกทำเครื่องหมาย (ตัวหนา/ขีดเส้นใต้/ไฮไลต์/สี/✓) — ใช้ดึงเฉลยจากไฟล์ฉบับเฉลย
+  const TICK = /\s*[✓✔☑]\s*/g;
+  const isMarked = (L, s, e, text) => /[✓✔☑]/.test(text) ||
+    [...(L.p.emph || []), ...(L.p.mark || [])].some(([a, b]) => a < e && b > s && (Math.min(b, e) - Math.max(a, s)) >= Math.max(1, norm(text).length * 0.5));
   function parseExam(paras) {
     const lines = [];
     paras.forEach((p, i) => {   // ขึ้นบรรทัดใหม่ในย่อหน้า (Shift+Enter) = คนละบรรทัด เช่น ตัวเลือกเรียงใต้โจทย์
       let off = 0;
       String(p.text || '').split('\n').forEach(part => {
-        const emph = (p.emph || []).map(([a, b]) => [a - off, b - off]).filter(([a, b]) => b > 0 && a < part.length);
-        lines.push({ i, raw: thaiNum(part.replace(/ /g, ' ')), p: { ...p, emph } });
+        const cut = r => (r || []).map(([a, b]) => [a - off, b - off]).filter(([a, b]) => b > 0 && a < part.length);
+        lines.push({ i, raw: thaiNum(part.replace(/ /g, ' ')), p: { ...p, emph: cut(p.emph), mark: cut(p.mark) } });
         off += part.length + 1;
       });
     });
     const exam = { header: { lines: [] }, sections: [], items: [], hasMath: paras.some(p => p.math), notes: [] };
-    let sec = null, item = null, started = false, style = null;
+    let sec = null, item = null, started = false, style = null, inKey = false;
+    exam.keyLines = [];
     const newSec = (no, title) => { sec = { no, title, kind: /อัตนัย|เขียน|อธิบาย|ตอบคำถาม|แสดงวิธี/.test(title) ? 'subjective' : /ปรนัย|ตัวเลือก|ระบาย|เลือกคำตอบ/.test(title) ? 'objective' : '', stated: statedCount(title), items: [] }; exam.sections.push(sec); };
     const close = () => { item = null; };
     for (const L of lines) {
       const t = L.raw, n = norm(t);
       if (!n || isFiller(n)) continue;
+      // ส่วนเฉลยท้ายไฟล์ (ฉบับเฉลย): เก็บแยก ไม่นับเป็นข้อสอบ
+      if (started && /^(?:เฉลย|แนวคำตอบ|คำตอบที่ถูก)/.test(n)) { close(); inKey = true; exam.keyLines.push(n); continue; }
+      if (inKey) { exam.keyLines.push(n); continue; }
       if (/^กระดาษคำตอบ/.test(n)) { close(); exam.notes.push({ i: L.i, kind: 'answersheet' }); continue; }
       const secM = n.match(/^(?:คำสั่ง\s*)?ตอนที่\s*(\d+)/);
       if (secM && (started || !exam.sections.some(s => s.no === +secM[1]))) {
@@ -154,7 +166,7 @@
         (!item.choices.length && nd === 1 && item.no + 1 !== 1) ||
         (item.style === 'numdot' && item.choices.length < 6 && nd === item.choices.length + 1 && !(nd === item.no + 1 && item.choices.length >= 4)))) {
         item.style = 'numdot';
-        item.choices.push({ k: nd - 1, text: norm(itM[3]), i: L.i });
+        item.choices.push({ k: nd - 1, text: norm(itM[3].replace(TICK, ' ')), i: L.i, marked: isMarked(L, t.indexOf(itM[3]), t.length, itM[3]) });
         if (L.p.img) item.img = true;
         continue;
       }
@@ -162,7 +174,7 @@
       if (itM && exam.notes.some(x => x.kind === 'answersheet') && norm(itM[3]).length < 4) continue;
       if (takeChoice) {
         item.style = item.style || choice.style;
-        choice.list.forEach(c => item.choices.push({ ...c, i: L.i }));
+        choice.list.forEach(c => item.choices.push({ k: c.k, text: norm(c.text.replace(TICK, ' ')), i: L.i, marked: isMarked(L, c.s, c.e, t.slice(c.s, c.e)) }));
         if (L.p.img) item.img = true;
         continue;
       }
@@ -216,11 +228,44 @@
     return [...s.replace(/[^กขคงจ①-⑤1-5a-eA-E]/g, '')].map(toK);
   }
 
+  /** ดึงเฉลยจากไฟล์: รายการเฉลยท้ายไฟล์ > ตัวเลือกที่ทำเครื่องหมาย → { key:[k|null], source, unreadable:[no] } */
+  function extractKey(exam) {
+    const obj = exam.items.filter(x => x.choices.length);
+    const n = obj.length;
+    if (exam.keyLines && exam.keyLines.length) {
+      const txt = exam.keyLines.join(' ').replace(/^(?:เฉลย|แนวคำตอบ|คำตอบที่ถูก)[^\d]*/, '');
+      const key = parseKey(txt, n);
+      if (key && key.filter(k => k != null && k >= 0).length >= Math.max(1, Math.ceil(n * 0.8)))
+        return { key, source: 'list', unreadable: [] };
+    }
+    const key = [], unreadable = [];
+    let marked = 0;
+    obj.forEach((x, j) => {
+      const m = x.choices.filter(c => c.marked);
+      if (m.length === 1) { key[j] = m[0].k; marked++; } else { key[j] = undefined; unreadable.push(x.no); }
+    });
+    return marked ? { key, source: 'marks', unreadable } : { key: null, source: null, unreadable: [] };
+  }
+
+  function keyDistribution(key, nChoices, style) {
+    const cnt = Array(nChoices).fill(0);
+    const valid = (key || []).filter(k => k != null && k >= 0 && k < nChoices);
+    valid.forEach(k => cnt[k]++);
+    return cnt.map((c, k) => ({ choice: markOf(style || 'thai', k), count: c, pct: valid.length ? Math.round(c / valid.length * 1000) / 10 : 0 }));
+  }
+
   function checkExam(exam, opt = {}) {
     const out = [];
     const add = (lvl, no, msg) => out.push({ lvl, no, msg });
     const items = exam.items;
-    if (exam.header.answerKeyLike) add('red', null, 'ไฟล์นี้มี "เฉลย/แนวคำตอบ" ปนอยู่ — ตัดออกก่อนส่งพิมพ์ (เฉลยกรอกแยกในช่องด้านล่าง)');
+    const answerMode = opt.mode === 'answer';
+    const fileKey = extractKey(exam);
+    if (answerMode) add('yellow', null, 'ไฟล์ฉบับเฉลย — ห้ามนำไฟล์นี้ไปพิมพ์เป็นข้อสอบ');
+    else {
+      if (exam.header.answerKeyLike) add('red', null, 'ไฟล์นี้มี "เฉลย/แนวคำตอบ" ปนอยู่ — ตัดออกก่อนส่งพิมพ์ (เฉลยกรอกแยกในช่องด้านล่าง)');
+      else if (fileKey.source === 'marks' && fileKey.key.filter(k => k != null).length >= 3)
+        add('yellow', null, 'ตัวเลือกบางข้อทำตัวหนา/ขีดเส้นใต้/ไฮไลต์ไว้ตัวเดียว — อาจเป็นเฉลยติดมา ตรวจก่อนส่งพิมพ์ (ถ้าเป็นฉบับเฉลย เลือกโหมดฉบับเฉลย)');
+    }
     if (exam.hasMath) add('yellow', null, 'มีสมการของ Word ในไฟล์ — ระบบยังอ่านสมการไม่ได้ ข้อที่มีสมการให้ตรวจด้วยตา');
     if (!items.length) { add('red', null, 'ไม่พบข้อสอบที่ขึ้นต้นด้วยเลขข้อ เช่น "1." — ตรวจรูปแบบไฟล์'); return out; }
 
@@ -303,19 +348,24 @@
     }
 
     // --- เฉลย (ไม่บังคับ: ครูวางในช่อง)
-    if (opt.key) {
-      const key = parseKey(opt.key, obj.length);
+    if (answerMode && !opt.key) {
+      if (!fileKey.key) add('yellow', null, 'โหมดฉบับเฉลย: อ่านเฉลยจากไฟล์ไม่ได้ — ทำเครื่องหมายตัวเลือกที่ถูก (ตัวหนา/ไฮไลต์) หรือพิมพ์รายการเฉลยท้ายไฟล์');
+      fileKey.unreadable.forEach(no => add('yellow', no, 'อ่านเฉลยข้อนี้ไม่ได้ (ทำเครื่องหมายไว้ 0 หรือหลายตัวเลือก)'));
+    }
+    const keySrc = opt.key ? parseKey(opt.key, obj.length) : (answerMode ? fileKey.key : null);
+    if (keySrc) {
+      const key = keySrc;
       if (key) {
         const n = obj.length;
-        if (key.filter(k => k != null).length !== n) add('red', null, `เฉลยมี ${key.filter(k => k != null).length} ข้อ แต่ข้อปรนัยมี ${n} ข้อ`);
+        if ((opt.key || fileKey.source === 'list' || !answerMode) && key.filter(k => k != null).length !== n) add('red', null, `เฉลยมี ${key.filter(k => k != null).length} ข้อ แต่ข้อปรนัยมี ${n} ข้อ`);
         key.forEach((k, j) => { if (k != null && (k < 0 || k >= expect)) add('red', j + 1, `เฉลยข้อ ${j + 1} อยู่นอกตัวเลือก`); });
-        const valid = key.filter(k => k >= 0 && k < expect), cnt = Array(expect).fill(0);
+        const valid = key.filter(k => k != null && k >= 0 && k < expect), cnt = Array(expect).fill(0);
         valid.forEach(k => cnt[k]++);
         if (valid.length >= 8) cnt.forEach((c, k) => {
           const pct = c / valid.length;
           if (pct > 0.4 || pct < 0.1) add('yellow', null, `เฉลย ${markOf(styles[0] || 'thai', k)} มี ${c} ข้อ (${Math.round(pct * 100)}%) — การกระจายเฉลยไม่สมดุล`);
         });
-        let run = 1; for (let j = 1; j < key.length; j++) { run = key[j] === key[j - 1] ? run + 1 : 1; if (run === 4) add('yellow', j + 1, `เฉลยซ้ำกัน 4 ข้อติด (ถึงข้อ ${j + 1})`); }
+        let run = 1; for (let j = 1; j < key.length; j++) { run = key[j] != null && key[j] === key[j - 1] ? run + 1 : 1; if (run === 4) add('yellow', j + 1, `เฉลยซ้ำกัน 4 ข้อติด (ถึงข้อ ${j + 1})`); }
       }
     }
     const rank = { red: 0, yellow: 1 };
@@ -327,5 +377,5 @@
     return style === 'circle' ? CIRCLE[k] : style === 'numdot' ? `${k + 1}.` : style === 'num' ? `${k + 1})` : style === 'latin' ? 'abcde'[k] + '.' : (THAI[k] || '?') + '.';
   }
 
-  return { docxXmlToParas, parseExam, checkExam, parseKey, splitChoices };
+  return { docxXmlToParas, parseExam, checkExam, parseKey, splitChoices, extractKey, keyDistribution };
 });
