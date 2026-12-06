@@ -1562,6 +1562,60 @@
     renderAll();
   }
 
+  // ---------------------------------------------------------------- นำเข้าร่างจาก AI (MCP)
+  // รหัส: "WP29:1:" + base64url(deflate-raw(JSON draft)) — ออกโดย mcp/tools.mjs หลังผ่าน validate เท่านั้น
+  const DRAFT_CODE_PREFIX = 'WP29:1:';
+
+  async function decodeDraftCode(code) {
+    const s = String(code || '').trim().replace(/^.*#import=/, '');
+    if (!s.startsWith(DRAFT_CODE_PREFIX)) throw new Error('รหัสร่างไม่ถูกต้อง (ต้องขึ้นต้นด้วย WP29:1:)');
+    const b64 = s.slice(DRAFT_CODE_PREFIX.length).replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b64 + '==='.slice((b64.length + 3) % 4));
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    const draft = JSON.parse(await new Response(stream).text());
+    if (!draft || draft.v !== 1 || !Array.isArray(draft.rows)) throw new Error('รูปแบบร่างไม่ถูกต้อง');
+    return draft;
+  }
+
+  async function importDraftCode(code) {
+    let draft;
+    try { draft = await decodeDraftCode(code); } catch (e) {
+      alert(`นำเข้าร่างไม่สำเร็จ: ${/[ก-๙]/.test(e && e.message) ? e.message : 'รหัสเสียหรือไม่ครบ — คัดลอกใหม่ทั้งหมด'}`);
+      return false;
+    }
+    const course = COURSES[draft.course_code];
+    if (!course) { alert(`นำเข้าร่างไม่สำเร็จ: ไม่พบรายวิชา ${draft.course_code} ในระบบ`); return false; }
+    const examType = String(draft.exam_type).toUpperCase() === 'FINAL' ? 'FINAL' : 'MID';
+    const examLabel = examType === 'FINAL' ? 'ปลายภาค' : 'กลางภาค';
+    const existing = loadDraft(course, examType);
+    if (draftHasAssignedItems(existing) &&
+        !confirm(`วิชา ${course.course_code} (${examLabel}) มีร่างในเครื่องนี้อยู่แล้ว
+นำเข้าร่างจาก AI แทนที่ของเดิมหรือไม่?`)) return false;
+    selectCourse(course, examType);
+    cloudLoadSeq++; // ไม่ให้ผลโหลดจากฐานข้อมูลที่ค้างอยู่มาทับร่างที่นำเข้า
+    currentDraft = normalizeDraftShape({ ...draft, teacher_name: '' }, course, examType);
+    currentDraft.teacher_name = defaultTeachersForCourse(course, els.filterTeacherSelect.value);
+    renderAll();
+    saveDraft(); // บันทึกในเครื่อง + ทำเครื่องหมายว่ายังไม่บันทึกขึ้นฐานข้อมูล
+    setCloudStatus('● นำเข้าร่างจาก AI แล้ว — ตรวจให้ถูกต้อง แล้วกด "☁ บันทึกขึ้นฐานข้อมูล"', 'amber');
+    return true;
+  }
+
+  function importFromHash() {
+    if (!/^#import=/.test(window.location.hash)) return;
+    const code = decodeURIComponent(window.location.hash.slice('#import='.length));
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    importDraftCode(code);
+  }
+
+  const importBtn = document.getElementById('importDraftBtn');
+  if (importBtn) importBtn.addEventListener('click', () => {
+    const code = prompt('วางรหัสร่าง (WP29:1:…) หรือลิงก์ที่ได้จาก AI');
+    if (code && code.trim()) importDraftCode(code);
+  });
+  window.addEventListener('hashchange', importFromHash);
+
   function init() {
     const term2Count = WP29.searchCourses(COURSES, '', { onlyTerm2: true }).length;
     els.courseCountHint.textContent = `ภาคเรียนที่ 2: ${term2Count} รายวิชา`;
@@ -1575,6 +1629,7 @@
     populateTeacherDropdown('');
     populateTeacherSuggestions(null);
     resolveInitialSelection();
+    importFromHash();
   }
 
   init();

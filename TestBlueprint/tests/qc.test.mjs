@@ -76,3 +76,57 @@ test('เฉลย: รูปแบบที่รับได้ และก�
   assert.ok(has(r, /ไม่สมดุล/), JSON.stringify(r));
   assert.ok(has(r, /ซ้ำกัน 4 ข้อติด/), JSON.stringify(r));
 });
+
+// ---------------------------------------------------------------- โหมดฉบับเฉลย
+const B = '<w:rPr><w:b/></w:rPr>', HL = '<w:rPr><w:highlight w:val="yellow"/></w:rPr>', RED = '<w:rPr><w:color w:val="FF0000"/></w:rPr>';
+const q = (no, ans, fmt) => para(run(`${no}. คำถามที่ ${no}`)) + ['แมว', 'หมา', 'ไก่', 'ปลา']
+  .map((c, k) => para(run(`${'กขคง'[k]}. ${c}`, k === ans ? fmt : ''))).join('');
+const examFrom = xml => QC.parseExam(QC.docxXmlToParas(doc(xml)));
+const ANS = [1, 0, 2, 3, 1, 0, 2, 3];
+
+for (const [label, fmt] of [['ตัวหนา', B], ['ไฮไลต์', HL], ['สีตัวอักษร', RED]]) {
+  test(`ดึงเฉลยจากตัวเลือกที่ทำ${label}`, () => {
+    const ex = examFrom(ANS.map((a, i) => q(i + 1, a, fmt)).join(''));
+    const k = QC.extractKey(ex);
+    assert.equal(k.source, 'marks');
+    assert.deepEqual(k.key, ANS);
+    assert.deepEqual(k.unreadable, []);
+  });
+}
+
+test('ดึงเฉลยจากรายการท้ายไฟล์ และไม่นับรายการเฉลยเป็นข้อสอบ', () => {
+  const xml = ANS.map((a, i) => q(i + 1, a, '')).join('') + para(run('เฉลย')) +
+    para(run(ANS.map((a, i) => `${i + 1}. ${'กขคง'[a]}`).join('  ')));
+  const ex = examFrom(xml);
+  assert.equal(ex.items.length, 8);
+  const k = QC.extractKey(ex);
+  assert.equal(k.source, 'list');
+  assert.deepEqual(k.key.slice(0, 8), ANS);
+});
+
+test('โหมดฉบับเฉลย: ไม่แดงเรื่องมีเฉลย + เตือนห้ามพิมพ์ + ตรวจการกระจายเฉลย', () => {
+  const xml = Array.from({ length: 10 }, (_, i) => q(i + 1, 0, B)).join('') + para(run('เฉลย:'));
+  const ex = examFrom(xml);
+  const print = QC.checkExam(ex);
+  assert.ok(has(print, /มี "เฉลย/));
+  const ans = QC.checkExam(ex, { mode: 'answer' });
+  assert.ok(!ans.some(r => r.lvl === 'red' && /เฉลย\/แนวคำตอบ/.test(r.msg)));
+  assert.ok(has(ans, /ห้ามนำไฟล์นี้ไปพิมพ์/));
+  assert.ok(has(ans, /การกระจายเฉลยไม่สมดุล/));
+  assert.ok(has(ans, /ซ้ำกัน 4 ข้อติด/));
+  const dist = QC.keyDistribution(QC.extractKey(ex).key, 4, 'thai');
+  assert.deepEqual(dist.map(d => d.count), [10, 0, 0, 0]);
+});
+
+test('เครื่องหมายซ้อน/ไม่มี → เหลืองรายข้อ ไม่แดงเรื่องจำนวนเฉลย', () => {
+  const both = para(run('3. คำถามที่ 3')) + ['แมว', 'หมา', 'ไก่', 'ปลา'].map((c, k) => para(run(`${'กขคง'[k]}. ${c}`, k < 2 ? B : ''))).join('');
+  const ex = examFrom(q(1, 1, B) + q(2, 2, B) + both + q(4, 0, B));
+  const res = QC.checkExam(ex, { mode: 'answer' });
+  assert.ok(has(res, /อ่านเฉลยข้อนี้ไม่ได้/, 3));
+  assert.ok(!has(res, /เฉลยมี \d+ ข้อ แต่/));
+});
+
+test('โหมดฉบับพิมพ์: ตัวเลือกทำตัวหนาตัวเดียวหลายข้อ → เตือนว่าอาจมีเฉลยติดมา', () => {
+  const ex = examFrom(ANS.slice(0, 4).map((a, i) => q(i + 1, a, B)).join(''));
+  assert.ok(has(QC.checkExam(ex), /อาจเป็นเฉลยติดมา/));
+});
