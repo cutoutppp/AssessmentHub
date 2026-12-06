@@ -11,7 +11,7 @@
 
 1. เข้า [claude.ai](https://claude.ai) สมัคร/เข้าสู่ระบบด้วยบัญชี Google (บัญชีฟรีใช้ได้ เพิ่มเครื่องมือได้ 1 ตัว)
 2. เปิด [claude.ai/customize/connectors](https://claude.ai/customize/connectors) → **+ Add** → **Add custom connector**
-3. ช่อง URL วาง: `https://<ที่อยู่ MCP ของโรงเรียน>/mcp` → **Continue** → **Add**
+3. ช่อง URL วาง: `https://wp29-mcp-324760995892.asia-southeast1.run.app/mcp` → **Continue** → **Add**
 4. (แนะนำ) Settings → Privacy → ปิดการใช้ข้อมูลเพื่อพัฒนาโมเดล
 
 ## ใช้งาน (ต่อ 1 วิชา)
@@ -52,7 +52,7 @@
 3. Build type: **Dockerfile** · Source location: `/TestBlueprint/Dockerfile` (build context = รากของ repo)
 4. Service name `wp29-mcp` · Region `asia-southeast1` · **Allow unauthenticated invocations**
 5. Container/Scaling: min 0, max 2 · Memory 256 MiB · Request timeout 60 s · Concurrency 20
-6. กด **Create** → รอ build เสร็จ → เปิด `https://<url>/healthz` ต้องได้ `{"ok":true,...}`
+6. กด **Create** → รอ build เสร็จ → เปิด `https://<url>/` ต้องได้ (อย่าใช้ `/healthz` — Cloud Run สงวน path ที่ลงท้ายด้วย z) `{"ok":true,...}`
 7. URL สำหรับครูใส่ใน claude.ai คือ `https://<url>/mcp`
 
 หมายเหตุ
