@@ -42,6 +42,7 @@
     <!-- สารบัญ -->
     <nav class="flex flex-wrap gap-2 text-xs font-semibold">
       <a href="#steps" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-slate-700">ขั้นตอนการใช้งาน</a>
+      <a href="#ai" class="px-3 py-1.5 rounded-xl bg-white border border-violet-200 hover:border-violet-400 text-violet-800">ใช้ AI ช่วยทำ (ทางเลือก)</a>
       <a href="#rules" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-slate-700">เกณฑ์ที่ระบบตรวจ</a>
       <a href="#bloom" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-slate-700">บลูม 6 ระดับ</a>
       <a href="#decide" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-slate-700">วิธีตัดสินระดับ</a>
@@ -66,6 +67,40 @@
         <li class="flex gap-3"><span class="w-7 h-7 rounded-lg bg-blue-800 text-white text-sm font-bold flex items-center justify-center shrink-0">5</span>
           <div class="text-sm leading-relaxed"><b class="text-slate-900">บันทึกและดาวน์โหลด</b><br>กด <span class="px-1.5 py-0.5 rounded-md bg-blue-700 text-white text-xs font-bold">☁ บันทึกขึ้นฐานข้อมูล</span> เมื่อทำเสร็จ แล้วกด <span class="px-1.5 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-bold">ดาวน์โหลด วผ.29 (.docx)</span> เพื่อพิมพ์และลงนาม งานวัดผลเห็นสถานะหลังกดบันทึกเท่านั้น</div></li>
       </ol>
+    </section>
+
+    <!-- ใช้ AI -->
+    <section id="ai" class="bg-white rounded-2xl border border-violet-200 shadow-sm p-4 sm:p-5 space-y-3">
+      <div>
+        <h2 class="text-base font-bold text-slate-900">ใช้ AI ช่วยทำ วผ.29 (ทางเลือก ไม่บังคับ)</h2>
+        <p class="text-xs text-slate-500">ให้ Claude หรือ Gemini อ่านไฟล์ข้อสอบแล้วร่างตารางให้ ครูตรวจและกดบันทึกเองเสมอ · ไม่สะดวกก็กรอกเองตามขั้นตอนด้านบนได้</p>
+      </div>
+      <div class="text-sm leading-relaxed">
+        <b class="text-slate-900">ครั้งแรก (ครั้งเดียว ~2 นาที)</b>
+        <ol class="list-decimal pl-5 mt-1 space-y-1">
+          <li>กดปุ่ม <span class="px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-800 text-xs font-bold">ใช้ AI ช่วยทำ วผ.29</span> ด้านบนของหน้าเครื่องมือ → เลือก Claude หรือ Gemini</li>
+          <li>กด <b>คัดลอกลิงก์เครื่องมือ + เปิดหน้าตั้งค่า</b> → ในหน้าที่เปิดขึ้น กด <b>+</b> → คลิกช่อง URL แล้วกด <b>Ctrl+V</b></li>
+          <li>AI จะมีปุ่มให้กดยืนยันเอง:
+            <ul class="list-disc pl-5 text-slate-600">
+              <li><b>Gemini:</b> ถัดไป → ติ๊กยอมรับ → <b>เชื่อมต่อ</b></li>
+              <li><b>Claude:</b> Add → ครั้งแรกที่ AI เรียกเครื่องมือในแชท อาจถามขออนุญาต ให้กด <b>อนุญาตเสมอ (Always allow)</b></li>
+            </ul></li>
+          <li>กด <b>ทดสอบการเชื่อมต่อ</b> → วางในแชทใหม่ → Enter → ต้องเห็น <b>✅ เชื่อมต่อสำเร็จ</b> พร้อมขั้นต่อไป</li>
+        </ol>
+      </div>
+      <div class="text-sm leading-relaxed">
+        <b class="text-slate-900">ทุกครั้งที่ทำ (ต่อ 1 วิชา)</b>
+        <ol class="list-decimal pl-5 mt-1 space-y-1">
+          <li>กด <b>คัดลอกคำสั่ง + เปิด AI</b> → แนบไฟล์ข้อสอบ (Word ดีที่สุด แนบฉบับเฉลยได้) → Ctrl+V → Enter</li>
+          <li>AI บอกจำนวนข้อที่นับได้ ถ้าไม่ตรงให้บอก AI</li>
+          <li>ตรวจตาราง หน่วย · ตัวชี้วัด · ระดับบลูม · ข้อ → พิมพ์ <b>ยืนยัน</b> หรือบอกสิ่งที่ต้องแก้</li>
+          <li>คลิกลิงก์ที่ AI ให้ → หน้านี้เปิดพร้อมร่าง → ตรวจ → กด <span class="px-1.5 py-0.5 rounded-md bg-blue-700 text-white text-xs font-bold">☁ บันทึกขึ้นฐานข้อมูล</span></li>
+        </ol>
+      </div>
+      <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 leading-relaxed">
+        <b>ติดบ่อย:</b> Claude — แชทใหม่ต้องเปิดเครื่องมือก่อน (ปุ่ม + → Connectors) · Gemini — บัญชีโรงเรียนอาจไม่มีเมนูนี้ ใช้บัญชี Google ส่วนตัว · Claude ฟรีเพิ่มเครื่องมือได้ 1 ตัว<br>
+        <b>ห้าม:</b> ส่งข้อมูลนักเรียน (ชื่อ เลขประจำตัว คะแนน) ให้ AI · ส่งไฟล์ฉบับเฉลยไปพิมพ์ · AI ร่างให้เท่านั้น ครูเป็นผู้ตัดสินระดับบลูม
+      </div>
     </section>
 
     <!-- เกณฑ์ -->
