@@ -31,13 +31,16 @@ test('initialize ได้ instructions และ tools/list คืน 5 tools �
   const c = await client();
   assert.match(c.getInstructions() || '', /ขั้นตอนบังคับ/);
   const { tools } = await c.listTools();
-  assert.deepEqual(tools.map(t => t.name).sort(), ['bloom_reference', 'check_exam', 'find_course', 'get_course', 'validate_draft']);
+  assert.deepEqual(tools.map(t => t.name).sort(), ['bloom_reference', 'check_exam', 'find_course', 'get_course', 'start_here', 'validate_draft']);
   assert.ok(tools.every(t => t.annotations?.readOnlyHint === true));
   await c.close();
 });
 
 test('เรียก tool จริง + error เป็นภาษาไทย + log ไม่มีเนื้อหาข้อสอบ', async () => {
   const c = await client();
+  const hi = await c.callTool({ name: 'start_here', arguments: {} });
+  assert.match(hi.content[0].text, /เชื่อมต่อเครื่องมือ วผ.29 ของโรงเรียนสำเร็จ/);
+  assert.match(hi.content[0].text, /ห้ามส่งข้อมูลนักเรียน/);
   const found = await c.callTool({ name: 'find_course', arguments: { query: 'I30201' } });
   assert.match(found.content[0].text, /I30201/);
   const bad = await c.callTool({ name: 'get_course', arguments: { course_code: 'ZZZ999', exam_type: 'MID' } });

@@ -1634,6 +1634,7 @@
       note: 'ใช้บัญชี Google ส่วนตัวได้ ไม่ต้องสมัครเพิ่ม · บัญชีโรงเรียนอาจถูกปิดเมนูนี้',
     },
   };
+  const AI_TEST_PROMPT = 'เริ่มใช้ Wp29 Exam';
   const readPref = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } };
   const writePref = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* ignore */ } };
 
@@ -1697,7 +1698,9 @@
               <div class="font-bold text-slate-800">1. เชื่อม ${P.name} กับเครื่องมือของโรงเรียน <span class="text-xs font-semibold text-slate-500">(ครั้งแรกครั้งเดียว)</span></div>
               ${done ? '<button type="button" data-act="redo" class="text-xs text-slate-500 underline shrink-0">ดูอีกครั้ง</button>' : ''}
             </div>
-            ${done ? `<p class="text-emerald-800 mt-1">✓ ตั้งค่าแล้ว</p>` : `
+            ${done ? `<p class="text-emerald-800 mt-1">✓ ตั้งค่าแล้ว</p><button type="button" data-act="test" class="mt-2 w-full px-3 py-1.5 rounded-lg bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-800 text-sm font-semibold">
+              ทดสอบการเชื่อมต่อ (คัดลอก “${AI_TEST_PROMPT}” + เปิด ${P.name}) ↗</button>
+            <p class="text-[11px] text-slate-500 mt-1">วางคำนี้ในแชทใหม่แล้วกด Enter — ถ้าเชื่อมต่อแล้ว AI จะตอบว่า ✅ สำเร็จ พร้อมบอกขั้นต่อไป</p>` : `
             <p class="text-slate-600 mt-1">ทำให้ ${P.name} เปิดดูหน่วย ตัวชี้วัด คะแนน และเกณฑ์ของโรงเรียนได้ จะได้ไม่เดาเอง
               (เครื่องมือนี้อ่านได้อย่างเดียว บันทึกอะไรไม่ได้)</p>
             <button type="button" data-act="setup" class="mt-2 w-full px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold">
@@ -1705,6 +1708,9 @@
             <p class="text-slate-600 mt-2">ในหน้าที่เปิดขึ้น: ${P.addSteps}</p>
             <p class="text-[11px] text-slate-500 mt-1">ระบบใส่ลิงก์ลงช่องให้เองไม่ได้ (${P.name} ไม่อนุญาตเพื่อกันเว็บปลอม) จึงคัดลอกไว้ให้กด Ctrl+V วางแทน ·
               ลิงก์: <code class="break-all">${MCP_URL}</code></p>
+            <button type="button" data-act="test" class="mt-2 w-full px-3 py-1.5 rounded-lg bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-800 text-sm font-semibold">
+              ทดสอบการเชื่อมต่อ (คัดลอก “${AI_TEST_PROMPT}” + เปิด ${P.name}) ↗</button>
+            <p class="text-[11px] text-slate-500 mt-1">วางคำนี้ในแชทใหม่แล้วกด Enter — ถ้าเชื่อมต่อแล้ว AI จะตอบว่า ✅ สำเร็จ พร้อมบอกขั้นต่อไป</p>
             <label class="flex items-center gap-2 mt-2 text-sm text-slate-700"><input type="checkbox" data-act="mark-done"> เพิ่มเรียบร้อยแล้ว (ไม่ต้องแสดงขั้นนี้อีก)</label>`}
           </li>
 
@@ -1744,7 +1750,11 @@
       else if (act === 'pick') { ai = el.dataset.ai; writePref(AI_PREF_KEY, ai); render(); }
       else if (act === 'redo') { delete setup[ai]; writePref(AI_SETUP_KEY, setup); render(); }
       else if (act === 'mark-done') { setup[ai] = true; writePref(AI_SETUP_KEY, setup); render(); }
-      else if (act === 'setup' && P) {
+      else if (act === 'test' && P) {
+        const ok = await copyText(AI_TEST_PROMPT);
+        window.open(P.chat(AI_TEST_PROMPT), '_blank', 'noopener');
+        flash(el, ok ? '✓ คัดลอกแล้ว — ในแชทใหม่กด Ctrl+V แล้ว Enter' : 'คัดลอกไม่ได้ — พิมพ์ “' + AI_TEST_PROMPT + '” เอง');
+      } else if (act === 'setup' && P) {
         const ok = await copyText(MCP_URL);
         window.open(P.connectors, '_blank', 'noopener');
         flash(el, ok ? '✓ คัดลอกลิงก์แล้ว — ไปที่แท็บใหม่แล้วกด Ctrl+V' : 'คัดลอกไม่ได้ — คัดลอกลิงก์ด้านล่างเอง');

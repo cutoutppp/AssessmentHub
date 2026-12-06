@@ -35,6 +35,13 @@ export function createServer() {
   const s = new McpServer({ name: 'wp29-exam', version: '0.1.0' }, { instructions: INSTRUCTIONS });
   const ro = { readOnlyHint: true, openWorldHint: false };
 
+  s.registerTool('start_here', {
+    title: 'เริ่มใช้งาน / วิธีใช้',
+    description: 'เรียกเมื่อครูทัก พิมพ์ "เริ่มใช้ Wp29 Exam" ถามวิธีใช้ หรือพิมพ์มาโดยยังไม่แนบไฟล์ข้อสอบ — คืนข้อความยืนยันการเชื่อมต่อและขั้นต่อไปให้แสดงครู',
+    inputSchema: {},
+    annotations: ro,
+  }, wrap('start_here', T.startHere));
+
   s.registerTool('find_course', {
     title: 'ค้นหารายวิชา',
     description: 'ค้นหารายวิชาด้วยรหัสหรือชื่อวิชา (สูงสุด 10 รายการ)',
