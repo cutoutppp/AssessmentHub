@@ -1610,82 +1610,157 @@
   }
 
   const importBtn = document.getElementById('importDraftBtn');
-  // กล่องแนะนำ 3 ขั้น: ตั้งค่า connector (ครั้งแรก) → สั่ง AI → วางรหัส/ลิงก์
+  // กล่อง "ใช้ AI ช่วยทำ วผ.29": เลือก AI → ตั้งค่าครั้งแรก (จำไว้) → เปิดแชทพร้อมคำสั่ง → วางรหัส/ลิงก์กลับ
   const MCP_URL = 'https://wp29-mcp-324760995892.asia-southeast1.run.app/mcp';
-  const AI_PROMPT = 'ตรวจข้อสอบและทำ วผ.29 จากไฟล์นี้';
+  const AI_PREF_KEY = 'wp29_ai_pref_v1';
+  const AI_SETUP_KEY = 'wp29_ai_setup_v1';
+  const AI_PROVIDERS = {
+    claude: {
+      name: 'Claude',
+      connectors: 'https://claude.ai/customize/connectors',
+      chat: prompt => `https://claude.ai/new?q=${encodeURIComponent(prompt)}`,
+      prompt: 'ตรวจข้อสอบและทำ วผ.29 จากไฟล์นี้',
+      addSteps: 'กด <b>+ Add</b> → <b>Add custom connector</b> → คลิกช่อง URL แล้วกด <b>Ctrl+V</b> → <b>Add</b>',
+      useSteps: 'ในแชทใหม่ กดปุ่ม <b>+</b> → <b>Connectors</b> → เปิดเครื่องมือ วผ.29 (ครั้งแรกของแต่ละแชท) → แนบไฟล์ข้อสอบ → ถ้าช่องพิมพ์ยังว่างให้กด <b>Ctrl+V</b> → Enter',
+      note: 'ใช้บัญชี claude.ai ฟรีได้ (เพิ่มเครื่องมือได้ 1 ตัว)',
+    },
+    gemini: {
+      name: 'Gemini',
+      connectors: 'https://gemini.google.com/customize/connectors',
+      chat: () => 'https://gemini.google.com/app',
+      prompt: 'ใช้เครื่องมือ Wp29 Exam ตรวจข้อสอบและทำ วผ.29 จากไฟล์นี้',
+      addSteps: 'กดปุ่ม <b>+</b> มุมขวาบน → คลิกช่อง URL แล้วกด <b>Ctrl+V</b> → <b>ถัดไป</b> → ติ๊กยอมรับ → <b>เชื่อมต่อ</b>',
+      useSteps: 'แนบไฟล์ข้อสอบ → คลิกช่องพิมพ์แล้วกด <b>Ctrl+V</b> (คำสั่งมีชื่อเครื่องมือ "Wp29 Exam" อยู่แล้ว) → Enter',
+      note: 'ใช้บัญชี Google ส่วนตัวได้ ไม่ต้องสมัครเพิ่ม · บัญชีโรงเรียนอาจถูกปิดเมนูนี้',
+    },
+  };
+  const readPref = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } };
+  const writePref = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* ignore */ } };
 
-  async function copyText(text, btn) {
-    try { await navigator.clipboard.writeText(text); }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; }
     catch (_) {
       const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
-      try { document.execCommand('copy'); } catch (__) { /* ignore */ }
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (__) { /* ignore */ }
       t.remove();
+      return ok;
     }
-    const old = btn.textContent; btn.textContent = '✓ คัดลอกแล้ว';
-    setTimeout(() => { btn.textContent = old; }, 1500);
+  }
+  function flash(btn, text) {
+    const old = btn.dataset.label || btn.innerHTML; btn.dataset.label = old;
+    btn.innerHTML = text;
+    setTimeout(() => { btn.innerHTML = old; }, 2200);
   }
 
   function openImportDialog() {
     if (document.getElementById('aiImportDialog')) return;
+    let ai = readPref(AI_PREF_KEY, null);
+    const setup = readPref(AI_SETUP_KEY, {});
     const wrap = document.createElement('div');
     wrap.id = 'aiImportDialog';
-    wrap.className = 'fixed inset-0 z-50 flex items-center justify-center p-3';
+    wrap.className = 'fixed inset-0 flex items-center justify-center p-3';
     wrap.style.background = 'rgba(15,23,42,.55)';
     wrap.style.zIndex = '10000'; // อยู่เหนือปุ่ม ❓ วิธีใช้
-    wrap.innerHTML = `
+
+    const btnCls = 'px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700';
+    function render() {
+      const P = ai && AI_PROVIDERS[ai];
+      const done = Boolean(P && setup[ai]);
+      wrap.innerHTML = `
       <div role="dialog" aria-modal="true" aria-labelledby="aiImportTitle"
         class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[92vh] overflow-y-auto p-4 sm:p-5">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <h3 id="aiImportTitle" class="text-base sm:text-lg font-bold text-slate-900">นำเข้าร่างจาก AI</h3>
-            <p class="text-xs text-slate-500 mt-0.5">ทางเลือก ไม่บังคับ — AI ร่างให้ ครูตรวจและกดบันทึกเอง</p>
+            <h3 id="aiImportTitle" class="text-base sm:text-lg font-bold text-slate-900">ใช้ AI ช่วยตรวจข้อสอบและทำ วผ.29</h3>
+            <p class="text-xs text-slate-500 mt-0.5">ทางเลือก ไม่บังคับ — AI อ่านไฟล์ข้อสอบแล้วร่างตารางให้ ครูตรวจและกดบันทึกเองเสมอ</p>
           </div>
           <button type="button" data-act="close" class="text-slate-400 hover:text-slate-700 text-xl leading-none" aria-label="ปิด">×</button>
         </div>
+
+        <div class="mt-4">
+          <div class="text-xs font-semibold text-slate-500 mb-1.5">ใช้ AI ตัวไหน</div>
+          <div class="grid grid-cols-2 gap-2">
+            ${Object.entries(AI_PROVIDERS).map(([k, p]) => `
+              <button type="button" data-act="pick" data-ai="${k}" aria-pressed="${ai === k}"
+                class="rounded-xl border-2 px-3 py-2 text-left ${ai === k ? 'border-violet-600 bg-violet-50' : 'border-slate-200 hover:border-slate-300 bg-white'}">
+                <div class="text-sm font-bold text-slate-900">${p.name}</div>
+                <div class="text-[11px] text-slate-500 leading-snug">${p.note}</div>
+              </button>`).join('')}
+          </div>
+        </div>
+
+        ${!P ? `<p class="text-sm text-slate-500 mt-4">เลือก AI ที่ครูมีบัญชีอยู่แล้ว ระบบจะจำไว้ใช้ครั้งต่อไป</p>` : `
         <ol class="mt-4 space-y-3 text-sm">
-          <li class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div class="font-bold text-slate-800">1. เชื่อม claude.ai กับเครื่องมือ วผ.29 <span class="text-xs font-semibold text-slate-500">(ครั้งแรกครั้งเดียว)</span></div>
-            <p class="text-slate-600 mt-1">คัดลอก URL → เปิดหน้า Connectors → <b>+ Add</b> → <b>Add custom connector</b> → วาง URL → <b>Add</b></p>
-            <div class="flex flex-wrap gap-2 mt-2">
-              <button type="button" data-act="copy-url" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700">คัดลอก URL</button>
-              <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-blue-800">เปิดหน้า Connectors ↗</a>
+          <li class="rounded-xl border ${done ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50'} p-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-slate-800">1. เชื่อม ${P.name} กับเครื่องมือของโรงเรียน <span class="text-xs font-semibold text-slate-500">(ครั้งแรกครั้งเดียว)</span></div>
+              ${done ? '<button type="button" data-act="redo" class="text-xs text-slate-500 underline shrink-0">ดูอีกครั้ง</button>' : ''}
             </div>
+            ${done ? `<p class="text-emerald-800 mt-1">✓ ตั้งค่าแล้ว</p>` : `
+            <p class="text-slate-600 mt-1">ทำให้ ${P.name} เปิดดูหน่วย ตัวชี้วัด คะแนน และเกณฑ์ของโรงเรียนได้ จะได้ไม่เดาเอง
+              (เครื่องมือนี้อ่านได้อย่างเดียว บันทึกอะไรไม่ได้)</p>
+            <button type="button" data-act="setup" class="mt-2 w-full px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold">
+              คัดลอกลิงก์เครื่องมือ + เปิดหน้าตั้งค่า ${P.name} ↗</button>
+            <p class="text-slate-600 mt-2">ในหน้าที่เปิดขึ้น: ${P.addSteps}</p>
+            <p class="text-[11px] text-slate-500 mt-1">ระบบใส่ลิงก์ลงช่องให้เองไม่ได้ (${P.name} ไม่อนุญาตเพื่อกันเว็บปลอม) จึงคัดลอกไว้ให้กด Ctrl+V วางแทน ·
+              ลิงก์: <code class="break-all">${MCP_URL}</code></p>
+            <label class="flex items-center gap-2 mt-2 text-sm text-slate-700"><input type="checkbox" data-act="mark-done"> เพิ่มเรียบร้อยแล้ว (ไม่ต้องแสดงขั้นนี้อีก)</label>`}
           </li>
+
           <li class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div class="font-bold text-slate-800">2. ให้ AI ร่าง</div>
-            <p class="text-slate-600 mt-1">แชทใหม่ → ปุ่ม <b>+</b> → <b>Connectors</b> → เปิดเครื่องมือ → แนบไฟล์ข้อสอบ (.docx, ฉบับเฉลยก็ได้) → วางคำสั่ง → ตรวจตาราง แล้วพิมพ์ <b>ยืนยัน</b></p>
-            <div class="flex flex-wrap gap-2 mt-2">
-              <button type="button" data-act="copy-prompt" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700">คัดลอกคำสั่ง</button>
-              <a href="https://claude.ai/new" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-blue-800">เปิด claude.ai ↗</a>
-            </div>
+            <div class="font-bold text-slate-800">2. ให้ ${P.name} อ่านข้อสอบ</div>
+            <button type="button" data-act="chat" class="mt-2 w-full px-3 py-2.5 rounded-lg bg-violet-700 hover:bg-violet-800 text-white text-sm font-bold">
+              คัดลอกคำสั่ง + เปิด ${P.name} ↗</button>
+            <p class="text-slate-600 mt-2">${P.useSteps}</p>
+            <p class="text-slate-600 mt-1">AI จะสรุปเป็นตาราง (หน่วย · ตัวชี้วัด · ระดับบลูม · ข้อ) พร้อมผลตรวจข้อสอบ ตรวจแล้วพิมพ์ <b>ยืนยัน</b> หรือบอกสิ่งที่ต้องแก้</p>
+            <p class="text-[11px] text-slate-500 mt-1">แนบ <b>ฉบับเฉลย</b> ได้ (ทำตัวหนา/ไฮไลต์ตัวเลือกที่ถูก) จะได้ตรวจการกระจายเฉลยด้วย · ไฟล์ Word (.docx) ได้ผลดีที่สุด ·
+              คำสั่ง: “${P.prompt}”</p>
           </li>
+
           <li class="rounded-xl border border-violet-200 bg-violet-50 p-3">
-            <div class="font-bold text-slate-800">3. นำร่างเข้าเว็บนี้</div>
-            <p class="text-slate-600 mt-1">คลิกลิงก์ที่ AI ให้ได้เลย (เปิดหน้านี้พร้อมร่าง) หรือคัดลอกรหัส <code class="text-xs">WP29:1:…</code> มาวางที่นี่</p>
-            <textarea data-field="code" rows="3" placeholder="วางรหัส WP29:1:… หรือลิงก์จาก AI"
+            <div class="font-bold text-slate-800">3. นำร่างกลับมาที่หน้านี้</div>
+            <p class="text-slate-600 mt-1">เมื่อยืนยันแล้ว AI จะให้ <b>ลิงก์</b> — คลิกได้เลย หน้านี้จะเปิดพร้อมร่าง ถ้าคลิกไม่ได้ ให้คัดลอกลิงก์หรือรหัส <code class="text-xs">WP29:1:…</code> มาวาง</p>
+            <textarea data-field="code" rows="3" placeholder="วางลิงก์หรือรหัส WP29:1:… ที่ได้จาก AI"
               class="mt-2 w-full rounded-lg border border-slate-300 p-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-violet-300"></textarea>
             <div class="flex justify-end mt-2">
               <button type="button" data-act="import" class="px-4 py-1.5 rounded-lg bg-violet-700 hover:bg-violet-800 text-white text-sm font-bold">นำเข้าร่าง</button>
             </div>
           </li>
-        </ol>
-        <p class="text-xs text-slate-500 mt-3">นำเข้าแล้วตรวจให้ถูกต้อง แล้วกด <b>☁ บันทึกขึ้นฐานข้อมูล</b> · ห้ามส่งข้อมูลนักเรียนให้ AI</p>
+        </ol>`}
+        <p class="text-xs text-slate-500 mt-3">นำเข้าแล้วระบบตรวจเกณฑ์ซ้ำ ตรวจให้ถูกต้อง แล้วกด <b>☁ บันทึกขึ้นฐานข้อมูล</b> · ห้ามส่งข้อมูลนักเรียน (ชื่อ เลขประจำตัว คะแนน) ให้ AI</p>
       </div>`;
+    }
+
     const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
     const onKey = e => { if (e.key === 'Escape') close(); };
     wrap.addEventListener('click', async e => {
       if (e.target === wrap) return close();
-      const act = e.target.closest('[data-act]')?.dataset.act;
+      const el = e.target.closest('[data-act]');
+      if (!el) return;
+      const act = el.dataset.act;
+      const P = ai && AI_PROVIDERS[ai];
       if (act === 'close') close();
-      else if (act === 'copy-url') copyText(MCP_URL, e.target);
-      else if (act === 'copy-prompt') copyText(AI_PROMPT, e.target);
-      else if (act === 'import') {
-        const code = wrap.querySelector('[data-field="code"]').value.trim();
-        if (!code) { wrap.querySelector('[data-field="code"]').focus(); return; }
+      else if (act === 'pick') { ai = el.dataset.ai; writePref(AI_PREF_KEY, ai); render(); }
+      else if (act === 'redo') { delete setup[ai]; writePref(AI_SETUP_KEY, setup); render(); }
+      else if (act === 'mark-done') { setup[ai] = true; writePref(AI_SETUP_KEY, setup); render(); }
+      else if (act === 'setup' && P) {
+        const ok = await copyText(MCP_URL);
+        window.open(P.connectors, '_blank', 'noopener');
+        flash(el, ok ? '✓ คัดลอกลิงก์แล้ว — ไปที่แท็บใหม่แล้วกด Ctrl+V' : 'คัดลอกไม่ได้ — คัดลอกลิงก์ด้านล่างเอง');
+      } else if (act === 'chat' && P) {
+        const ok = await copyText(P.prompt);
+        window.open(P.chat(P.prompt), '_blank', 'noopener');
+        flash(el, ok ? '✓ คัดลอกคำสั่งแล้ว — แนบไฟล์แล้วกด Ctrl+V' : `คัดลอกไม่ได้ — พิมพ์: ${P.prompt}`);
+      } else if (act === 'import') {
+        const box = wrap.querySelector('[data-field="code"]');
+        const code = box.value.trim();
+        if (!code) { box.focus(); return; }
         if (await importDraftCode(code)) close();
       }
     });
     document.addEventListener('keydown', onKey);
+    render();
     document.body.appendChild(wrap);
     wrap.querySelector('[data-act="close"]').focus();
   }

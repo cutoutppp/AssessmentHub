@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync, existsSync } from 'node:fs';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -116,6 +117,20 @@ async function docxToParas(b64) {
   return QC.docxXmlToParas(await doc.async('string'), num ? await num.async('string') : '');
 }
 
+// ---------------------------------------------------------------- จำนวนข้อจากไฟล์จริง
+// check_exam ออก count_token (จำนวนปรนัย/อัตนัยที่นับได้ + ลายนิ้วมือเนื้อหา + checksum)
+// validate_draft บังคับให้จำนวนข้อในร่างตรงกับ token — กัน AI อ่านตกแล้วร่าง "ครบ" แค่ส่วนที่อ่านได้
+// checksum กันพิมพ์/คัดลอกตัวเลขผิด ไม่ใช่ลายเซ็นกันปลอม (ไม่มี secret ใน server โดยเจตนา)
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+export function makeCountToken(obj, subj, contentHash) {
+  return `CNT1.${obj}.${subj}.${contentHash}.${sha(`wp29cnt|${obj}|${subj}|${contentHash}`).slice(0, 6)}`;
+}
+export function readCountToken(token) {
+  const m = /^CNT1\.(\d+)\.(\d+)\.([0-9a-f]{8})\.([0-9a-f]{6})$/.exec(String(token || '').trim());
+  if (!m || makeCountToken(+m[1], +m[2], m[3]) !== m[0]) return null;
+  return { objective: +m[1], subjective: +m[2] };
+}
+
 export async function checkExam({ docx_base64, text, mode, key, expected }) {
   if (!docx_base64 && !text) throw new ToolError('ส่ง docx_base64 หรือ text อย่างใดอย่างหนึ่ง');
   if (text && Buffer.byteLength(text) > MAX_DOCX_BYTES) throw new ToolError('ข้อความยาวเกินไป');
@@ -132,8 +147,10 @@ export async function checkExam({ docx_base64, text, mode, key, expected }) {
   const fileKey = QC.extractKey(exam);
   const answerDetected = exam.header.answerKeyLike || (fileKey.source === 'marks' && fileKey.key.filter(k => k != null).length >= 3);
   const usedKey = opt.key ? QC.parseKey(opt.key, obj.length) : (opt.mode === 'answer' ? fileKey.key : null);
+  const contentHash = sha(exam.items.map(x => `${x.no}|${x.stem}`).join('\n')).slice(0, 8);
   return {
     mode: opt.mode || 'print',
+    count_token: makeCountToken(obj.length, exam.items.length - obj.length, contentHash),
     answer_detected: Boolean(answerDetected),
     header: exam.header.text ? exam.header.text.slice(0, 300) : '',
     counts: { items: exam.items.length, objective: obj.length, subjective: exam.items.length - obj.length },
@@ -214,10 +231,24 @@ export function decodeDraft(code) {
   return JSON.parse(inflateRawSync(Buffer.from(s.slice(CODE_PREFIX.length), 'base64url')).toString('utf8'));
 }
 
-export function validateDraft({ draft: input }) {
+function countCheck(input, cc) {
+  const nObj = input.objective?.count ?? 0, nSubj = input.subjective?.count ?? 0;
+  if (cc?.token) {
+    const t = readCountToken(cc.token);
+    if (!t) return [{ level: 'error', code: 'COUNT_TOKEN_INVALID', msg: 'count_token ไม่ถูกต้อง — ใช้ค่าจาก check_exam ตามจริง ห้ามแต่งเอง' }];
+    if (t.objective !== nObj || t.subjective !== nSubj)
+      return [{ level: 'error', code: 'COUNT_MISMATCH', msg: `จำนวนข้อในร่าง (ปรนัย ${nObj} อัตนัย ${nSubj}) ไม่ตรงกับไฟล์ข้อสอบ (ปรนัย ${t.objective} อัตนัย ${t.subjective}) — ตรวจว่าอ่านข้อตกหรือไม่ แล้วถามครู` }];
+    return [];
+  }
+  if (cc?.teacher_confirmed === true)
+    return [{ level: 'warn', code: 'COUNT_TEACHER_CONFIRMED', msg: `จำนวนข้อ (ปรนัย ${nObj} อัตนัย ${nSubj}) ครูยืนยันเอง ไม่ได้นับจากไฟล์ — ครูตรวจจำนวนข้ออีกครั้งในเว็บ` }];
+  return [{ level: 'error', code: 'COUNT_UNVERIFIED', msg: 'ยังไม่ได้ยืนยันจำนวนข้อ — ส่ง count_check.token จาก check_exam หรือถามจำนวนข้อจากครูแล้วส่ง count_check.teacher_confirmed=true' }];
+}
+
+export function validateDraft({ draft: input, count_check }) {
   if (!input || typeof input !== 'object') throw new ToolError('ส่ง draft');
   const { draft, course, problems } = buildDraft(input);
-  const issues = [...problems, ...model.validate(draft, course)];
+  const issues = [...countCheck(input, count_check), ...problems, ...model.validate(draft, course)];
   const errors = issues.filter(i => i.level === 'error').map(({ code, msg }) => ({ code, msg }));
   const warnings = issues.filter(i => i.level !== 'error').map(({ code, msg }) => ({ code, msg }));
   const balance = unitBalance(draft, course);

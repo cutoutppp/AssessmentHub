@@ -33,7 +33,42 @@ const good = () => ({
   ],
 });
 
+const TC = { teacher_confirmed: true };
+
 test.beforeEach(() => T.setCourses(FAKE));
+
+test('จำนวนข้อ: ไม่ยืนยัน → error ไม่ออกรหัส', () => {
+  const r = T.validateDraft({ draft: good() });
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.some(e => e.code === 'COUNT_UNVERIFIED'));
+  assert.equal(r.draft_code, undefined);
+});
+
+test('จำนวนข้อ: token จาก check_exam ตรง → ผ่าน, AI อ่านตก (ไฟล์มากกว่าร่าง) → COUNT_MISMATCH', async () => {
+  const mk = (n) => Array.from({ length: n }, (_, i) => `${i + 1}. ข้อที่ ${i + 1}\nก. หนึ่ง\nข. สอง\nค. สาม\nง. สี่`).join('\n') + `\n${n + 1}. จงอธิบาย`;
+  const ok = await T.checkExam({ text: mk(16) });
+  assert.deepEqual([ok.counts.objective, ok.counts.subjective], [16, 1]);
+  const r1 = T.validateDraft({ draft: good(), count_check: { token: ok.count_token } });
+  assert.equal(r1.ok, true, JSON.stringify(r1.errors));
+  assert.ok(!r1.warnings.some(w => w.code === 'COUNT_TEACHER_CONFIRMED'));
+  const more = await T.checkExam({ text: mk(18) });
+  const r2 = T.validateDraft({ draft: good(), count_check: { token: more.count_token } });
+  assert.ok(r2.errors.some(e => e.code === 'COUNT_MISMATCH' && /ปรนัย 18/.test(e.msg)));
+  assert.equal(r2.draft_code, undefined);
+});
+
+test('จำนวนข้อ: token ที่แก้ตัวเลขเอง → COUNT_TOKEN_INVALID', async () => {
+  const t = (await T.checkExam({ text: '1. ก\nก. 1\nข. 2\nค. 3\nง. 4'})).count_token;
+  const forged = t.replace(/^CNT1\.1\./, 'CNT1.16.');
+  const r = T.validateDraft({ draft: good(), count_check: { token: forged } });
+  assert.ok(r.errors.some(e => e.code === 'COUNT_TOKEN_INVALID'));
+});
+
+test('จำนวนข้อ: ครูยืนยันเอง → ผ่านพร้อมคำเตือน', () => {
+  const r = T.validateDraft({ draft: good(), count_check: TC });
+  assert.equal(r.ok, true);
+  assert.ok(r.warnings.some(w => w.code === 'COUNT_TEACHER_CONFIRMED'));
+});
 
 test('allowlist: ข้อมูลจริงทุกวิชาไม่มีฟิลด์นอก allowlist และไม่มีชื่อครู', () => {
   const data = buildCourses();
@@ -72,7 +107,7 @@ test('bloom_reference มี 6 ระดับ + กฎ', () => {
 });
 
 test('validate_draft ผ่าน → ได้ลิงก์นำเข้า และถอดกลับได้ draft ที่ model.validate ไม่มี error', () => {
-  const r = T.validateDraft({ draft: good() });
+  const r = T.validateDraft({ draft: good(), count_check: TC });
   assert.equal(r.ok, true, JSON.stringify(r.errors));
   assert.ok(r.import_link.includes('#import=WP29:1:'));
   const d = T.decodeDraft(r.draft_code);
@@ -85,7 +120,7 @@ test('validate_draft ผ่าน → ได้ลิงก์นำเข้า
 test('validate_draft ผลเท่ากับ model.validate และไม่ออกรหัสเมื่อมี error', () => {
   const bad = good();
   bad.rows[2].bloom = 1; bad.rows[0].obj_items = '1-3'; // ความจำ 11/17 > 30%
-  const r = T.validateDraft({ draft: bad });
+  const r = T.validateDraft({ draft: bad, count_check: TC });
   assert.equal(r.ok, false);
   assert.ok(r.errors.some(e => e.code === 'BLOOM_REMEMBER_MAX'));
   assert.equal(r.draft_code, undefined);
@@ -99,7 +134,7 @@ test('หน่วย/ตัวชี้วัดที่ไม่มีจร�
   const d = good();
   d.rows[0].indicator = 'ว 9.9 ม.1/9';
   d.rows[1].unit_no = '3';
-  const r = T.validateDraft({ draft: d });
+  const r = T.validateDraft({ draft: d, count_check: TC });
   assert.ok(r.errors.some(e => e.code === 'INDICATOR_UNKNOWN'));
   assert.ok(r.errors.some(e => e.code === 'UNIT_UNKNOWN'));
   assert.equal(r.draft_code, undefined);
@@ -112,7 +147,7 @@ test('สัดส่วนรายหน่วยห่างจาก วผ.
     { unit_no: '1', indicator: 'ว 1.1 ม.1/2', bloom: 3, obj_items: '13-14' },
     { unit_no: '2', indicator: 'ว 1.2 ม.1/1', bloom: 4, obj_items: '15-16', subj_items: '17' },
   ];
-  const r = T.validateDraft({ draft: d });
+  const r = T.validateDraft({ draft: d, count_check: TC });
   assert.ok(r.warnings.some(w => w.code === 'UNIT_BALANCE'));
   assert.equal(r.unit_balance.find(u => u.unit_no === '1').off_balance, true);
 });
