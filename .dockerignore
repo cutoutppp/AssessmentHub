@@ -1,0 +1,10 @@
+# ส่งเข้า docker build เฉพาะไฟล์ที่ MCP (TestBlueprint/Dockerfile) ใช้
+*
+!assessment-plan/data/courses_2_2569.json
+!TestBlueprint/data/assessment_plan_sync.js
+!TestBlueprint/js/
+!TestBlueprint/js/**
+!TestBlueprint/mcp/package.json
+!TestBlueprint/mcp/package-lock.json
+!TestBlueprint/mcp/*.mjs
+!TestBlueprint/mcp/instructions.md
