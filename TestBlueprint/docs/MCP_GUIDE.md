@@ -43,20 +43,21 @@
 
 ---
 
-## สำหรับผู้ดูแลระบบ: deploy ขึ้น Cloud Run
+## สำหรับผู้ดูแลระบบ: deploy ขึ้น Cloud Run (ตั้งครั้งเดียว อัปเดตเองทุกครั้งที่ push)
 
-ทำในโฟลเดอร์ `AssessmentHub/TestBlueprint` (ผู้ดูแลรันเอง เพราะใช้สิทธิ์บัญชี GCP)
+ใน Cloud Console โปรเจกต์เดียวกับ teacherhub-backend:
 
-```powershell
-node mcp/build-data.mjs
-```
+1. Cloud Run → **Deploy container** → **Service** → เลือก **Continuously deploy from a repository (GitHub)** → **Set up with Cloud Build**
+2. เชื่อม GitHub → repo `cutoutppp/AssessmentHub` → branch `^main$`
+3. Build type: **Dockerfile** · Source location: `/TestBlueprint/Dockerfile` (build context = รากของ repo)
+4. Service name `wp29-mcp` · Region `asia-southeast1` · **Allow unauthenticated invocations**
+5. Container/Scaling: min 0, max 2 · Memory 256 MiB · Request timeout 60 s · Concurrency 20
+6. กด **Create** → รอ build เสร็จ → เปิด `https://<url>/healthz` ต้องได้ `{"ok":true,...}`
+7. URL สำหรับครูใส่ใน claude.ai คือ `https://<url>/mcp`
 
-```powershell
-gcloud run deploy wp29-mcp --source . --project <PROJECT_ID> --region asia-southeast1 --allow-unauthenticated --min-instances 0 --max-instances 2 --concurrency 20 --memory 256Mi --timeout 60
-```
-
-- ข้อมูลรายวิชาถูกฝังตอน build — **อัปเดตข้อมูลวิชาเมื่อใด ต้อง build-data + deploy ใหม่**
+หมายเหตุ
+- Dockerfile สร้างข้อมูลรายวิชาเองตอน build (ขั้นแรกของ multi-stage) ไฟล์ต้นทางที่มีชื่อครูไม่ติดไปกับ image ที่รันจริง — อัปเดตข้อมูลวิชาแล้ว push ก็พอ
+- `.dockerignore` ที่รากของ repo กำหนดให้ส่งเข้า build เฉพาะไฟล์ที่ MCP ใช้
 - ไม่มี secret ใด ๆ ใน image · log เก็บเฉพาะชื่อเครื่องมือ รหัสวิชา จำนวนข้อ (ไม่เก็บเนื้อหาข้อสอบ)
 - ตั้ง budget alert ของโปรเจกต์ใน Billing
-- ตรวจหลัง deploy: เปิด `https://<url>/healthz` ต้องได้ `{"ok":true,...}`
-- ตั้ง `WP29_WEB_URL` (env) ถ้าเว็บ วผ.29 ย้ายที่อยู่ (ค่าเริ่ม `https://cutoutppp.github.io/AssessmentHub/TestBlueprint/`)
+- ตั้ง env `WP29_WEB_URL` ถ้าเว็บ วผ.29 ย้ายที่อยู่ (ค่าเริ่ม `https://cutoutppp.github.io/AssessmentHub/TestBlueprint/`)
