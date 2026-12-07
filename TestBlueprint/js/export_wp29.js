@@ -85,6 +85,37 @@
     return labels.join(', ');
   }
 
+  /**
+   * Auto text for the two lines above the table.
+   * - Core course: standard = unique standard codes ("ค 1.1, ค 1.2"), indicator = indicator codes.
+   * - Elective (only "ผลการเรียนรู้ข้อ n"): standard = "ผลการเรียนรู้ข้อ 1, 2, 3", indicator = "-".
+   */
+  function autoStandardAndIndicator(draft, course) {
+    const summary = summarizeIndicatorsFromRows(draft, course);
+    const labels = summary ? summary.split(', ') : [];
+    if (labels.length === 0) return { standard: '', indicator: '' };
+    const lrNums = [];
+    const standards = [];
+    const codes = [];
+    labels.forEach(label => {
+      const lr = label.match(/^ผลการเรียนรู้ข้อ (\d+)$/);
+      if (lr) {
+        lrNums.push(Number(lr[1]));
+        return;
+      }
+      codes.push(label);
+      const std = label.match(/^([ทควสพศงต] \d+\.\d+)/);
+      if (std && !standards.includes(std[1])) standards.push(std[1]);
+    });
+    const parts = [];
+    if (standards.length) parts.push(standards.join(', '));
+    if (lrNums.length) {
+      const nums = [...new Set(lrNums)].sort((a, b) => a - b);
+      parts.push(`ผลการเรียนรู้ข้อ ${nums.join(', ')}`);
+    }
+    return { standard: parts.join(', '), indicator: codes.length ? codes.join(', ') : '-' };
+  }
+
   function sameUnit(a, b) {
     if (!a || !b) return false;
     const ua = `${String(a.unit_no || '').trim()}::${String(a.unit_name || '').trim()}`;
@@ -155,9 +186,9 @@
     const rows = Array.isArray(draft?.rows) ? draft.rows : [];
 
     const blankDots = '\u00A0'.repeat(50);
-    const indicatorSummary = summarizeIndicatorsFromRows(draft, course);
-    const standardText = String(draft?.standard_text || '').trim() || blankDots;
-    const indicatorText = String(draft?.indicator_text || '').trim() || indicatorSummary || blankDots;
+    const auto = autoStandardAndIndicator(draft, course);
+    const standardText = String(draft?.standard_text || '').trim() || auto.standard || blankDots;
+    const indicatorText = String(draft?.indicator_text || '').trim() || auto.indicator || blankDots;
     const teacherList = parseTeacherNames(draft?.teacher_name, course);
     const teacherName = teacherList.length > 0 ? teacherList.join(', ') : '\u00A0'.repeat(40);
 
@@ -283,6 +314,18 @@
     const templateXml = await docFile.async('string');
     const filledXml = buildDocumentXml(templateXml, draft, course);
     zip.file('word/document.xml', filledXml);
+
+    // Hide Word's red spell-check squiggles (Thai words are often flagged wrongly)
+    const settingsFile = zip.file('word/settings.xml');
+    if (settingsFile) {
+      const settingsXml = await settingsFile.async('string');
+      if (!settingsXml.includes('<w:hideSpellingErrors')) {
+        zip.file('word/settings.xml', settingsXml.replace(
+          '<w:defaultTabStop',
+          '<w:hideSpellingErrors/><w:hideGrammaticalErrors/><w:defaultTabStop'
+        ));
+      }
+    }
 
     const outputType = options.outputType || (typeof Blob !== 'undefined' ? 'blob' : 'uint8array');
     return zip.generateAsync({
