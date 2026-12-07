@@ -77,7 +77,10 @@ test('buildDocumentXml fills all placeholders cleanly with XML escaping and vMer
   assert.ok(outXml.includes('>ผลการเรียนรู้ ข้อ 1–4<'), 'teacher-typed standard text wins');
   assert.ok(outXml.includes('>-<'));
   const autoXml = exporter.buildDocumentXml(TEMPLATE_XML, { ...electiveDraft, standard_text: '' }, course);
-  assert.ok(autoXml.includes('>ผลการเรียนรู้ข้อ 1, 2, 3, 4<'));
+  // ข้อความเต็มของผลการเรียนรู้ เรียงตามข้อ บรรทัดละข้อ
+  const br = '</w:t><w:br/><w:t xml:space="preserve">';
+  assert.ok(autoXml.includes('>1. เปรียบเทียบทศนิยมและเศษส่วนได้' + br + '2. หาผลบวก'), 'outcome 1 then line break then outcome 2');
+  assert.ok(autoXml.includes(br + '4. นำความรู้เรื่องทศนิยม'));
 
   // Core course: standard line = standard codes derived from indicator codes
   const mathDraft = JSON.parse(
