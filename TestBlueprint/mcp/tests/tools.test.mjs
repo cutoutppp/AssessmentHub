@@ -112,6 +112,7 @@ test('validate_draft ผ่าน → ได้ลิงก์นำเข้า
   assert.ok(r.import_link.includes('#import=WP29:1:'));
   const d = T.decodeDraft(r.draft_code);
   assert.equal(d.course_code, 'TST101');
+  assert.ok(model.SUPPORTED_DRAFT_VERSIONS.includes(d.v), `เว็บต้องรับร่าง v${d.v} ที่ MCP ออก`);
   assert.equal(d.rows[0].indicator, 'ว 1.1 ม.1/1 อธิบายเรื่องหนึ่ง');
   assert.equal(d.rows[0].unit_name, 'หน่วยหนึ่ง');
   assert.equal(model.validate(d, FAKE.TST101).filter(i => i.level === 'error').length, 0);

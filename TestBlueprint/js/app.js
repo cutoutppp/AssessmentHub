@@ -1569,14 +1569,31 @@
   const DRAFT_CODE_PREFIX = 'WP29:1:';
 
   async function decodeDraftCode(code) {
-    const s = String(code || '').trim().replace(/^.*#import=/, '');
+    // ตัดอักขระที่ติดมาจากการคัดลอกในแชท: ช่องว่าง/ขึ้นบรรทัด, อักขระล่องหน, ` < > และ ) . ท้ายลิงก์
+    let s = String(code || '');
+    try { s = decodeURIComponent(s); } catch (_) { /* ใช้ตามเดิม */ }
+    s = s.replace(/[\s\u200B-\u200D\u2060\uFEFF]+/g, '');
+    s = s.replace(/^.*#import=/, '').replace(/^[`<]+/, '').replace(/[`>).,]+$/, '');
     if (!s.startsWith(DRAFT_CODE_PREFIX)) throw new Error('รหัสร่างไม่ถูกต้อง (ต้องขึ้นต้นด้วย WP29:1:)');
+    if (typeof DecompressionStream === 'undefined') {
+      throw new Error('เบราว์เซอร์นี้เก่าเกินไป เปิดร่างไม่ได้ — ใช้ Chrome หรือ Edge รุ่นล่าสุด');
+    }
     const b64 = s.slice(DRAFT_CODE_PREFIX.length).replace(/-/g, '+').replace(/_/g, '/');
+    if (!/^[A-Za-z0-9+/]+$/.test(b64) || b64.length % 4 === 1) {
+      throw new Error('รหัสเสียหรือไม่ครบ — มักเกิดจาก AI พิมพ์รหัสยาวซ้ำเองแล้วพลาด หรือคัดลอกไม่ครบ ให้ AI ส่งลิงก์ใหม่จากเครื่องมือตามจริง แล้วคลิกลิงก์ (ไม่ต้องพิมพ์ตาม)');
+    }
     const bin = atob(b64 + '==='.slice((b64.length + 3) % 4));
     const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    const draft = JSON.parse(await new Response(stream).text());
-    if (!draft || draft.v !== 1 || !Array.isArray(draft.rows)) throw new Error('รูปแบบร่างไม่ถูกต้อง');
+    let draft;
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      draft = JSON.parse(await new Response(stream).text());
+    } catch (_) {
+      throw new Error('รหัสเสียหรือไม่ครบ — มักเกิดจาก AI พิมพ์รหัสยาวซ้ำเองแล้วพลาด หรือคัดลอกไม่ครบ ให้ AI ส่งลิงก์ใหม่จากเครื่องมือตามจริง แล้วคลิกลิงก์ (ไม่ต้องพิมพ์ตาม)');
+    }
+    if (!draft || !(WP29.SUPPORTED_DRAFT_VERSIONS || [1, 2]).includes(draft.v) || !Array.isArray(draft.rows)) {
+      throw new Error('รูปแบบร่างไม่รองรับ — รีเฟรชหน้าเว็บ (Ctrl+F5) แล้วลองใหม่');
+    }
     return draft;
   }
 
@@ -1606,7 +1623,7 @@
 
   function importFromHash() {
     if (!/^#import=/.test(window.location.hash)) return;
-    const code = decodeURIComponent(window.location.hash.slice('#import='.length));
+    const code = window.location.hash.slice('#import='.length); // decodeDraftCode ถอด %xx เอง
     history.replaceState(null, '', window.location.pathname + window.location.search);
     importDraftCode(code);
   }

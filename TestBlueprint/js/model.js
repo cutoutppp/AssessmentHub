@@ -150,6 +150,9 @@
    * แปลงเป็น v2 (อัตนัยเริ่ม 1) — เลื่อนเลขเฉพาะเมื่อทุกเลขอยู่ในช่วงเก่า objCount+1..objCount+subjCount
    * ถ้าไม่ตรงช่วง ไม่เดา ปล่อยให้ validate แจ้ง SUBJ_OUT. คืน object ใหม่ ไม่แก้ของเดิม
    */
+  // เวอร์ชันร่างที่เว็บรับ (นำเข้าจาก AI) — ร่างที่ MCP ออกต้องอยู่ในรายการนี้เสมอ
+  const SUPPORTED_DRAFT_VERSIONS = [1, 2];
+
   function migrateSubjNumbering(draft) {
     if (!draft || typeof draft !== 'object') return draft;
     if ((Number(draft.v) || 1) >= 2) return draft;
@@ -700,6 +703,7 @@
     createEmptyRow,
     createDefaultDraft,
     migrateSubjNumbering,
+    SUPPORTED_DRAFT_VERSIONS,
     suggestRatioPresets,
     calcRowMetrics,
     calcDraftSummary,
