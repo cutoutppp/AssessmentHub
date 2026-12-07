@@ -1,5 +1,5 @@
 {
-  "v": 1,
+  "v": 2,
   "course_code": "ค21101",
   "exam_type": "MID",
   "term": "2",
@@ -36,7 +36,7 @@
       "indicator_custom": false,
       "bloom": 2,
       "obj_items": "5-11",
-      "subj_items": "22"
+      "subj_items": "1"
     },
     {
       "unit_no": "2",
@@ -45,7 +45,7 @@
       "indicator_custom": false,
       "bloom": 3,
       "obj_items": "12-21",
-      "subj_items": "23"
+      "subj_items": "2"
     }
   ],
   "updated_at": "2026-11-20T07:30:00.000Z"

@@ -129,7 +129,7 @@
 
   function createDefaultDraft(course, examType = 'MID') {
     return {
-      v: 1,
+      v: 2, // v2: เลขข้ออัตนัยเริ่มที่ 1 (v1 นับต่อจากปรนัย)
       course_code: course ? course.course_code : '',
       exam_type: String(examType || 'MID').toUpperCase() === 'FINAL' ? 'FINAL' : 'MID',
       term: DEFAULT_TERM,
@@ -142,6 +142,32 @@
       indicator_text: '',
       rows: [createEmptyRow()],
       updated_at: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * ร่างเก่า (v1) ใช้เลขข้ออัตนัยต่อจากปรนัย (ปรนัย 20 → อัตนัย 21, 22)
+   * แปลงเป็น v2 (อัตนัยเริ่ม 1) — เลื่อนเลขเฉพาะเมื่อทุกเลขอยู่ในช่วงเก่า objCount+1..objCount+subjCount
+   * ถ้าไม่ตรงช่วง ไม่เดา ปล่อยให้ validate แจ้ง SUBJ_OUT. คืน object ใหม่ ไม่แก้ของเดิม
+   */
+  function migrateSubjNumbering(draft) {
+    if (!draft || typeof draft !== 'object') return draft;
+    if ((Number(draft.v) || 1) >= 2) return draft;
+    const objCount = Math.max(0, Math.floor(Number(draft.objective?.count) || 0));
+    const subjCount = Math.max(0, Math.floor(Number(draft.subjective?.count) || 0));
+    const rows = Array.isArray(draft.rows) ? draft.rows : [];
+    const parsed = rows.map(r => parseItemRange(r?.subj_items));
+    const all = parsed.flatMap(p => (Array.isArray(p) ? p : []));
+    const legacy = objCount > 0 && all.length > 0
+      && parsed.every(Array.isArray)
+      && all.every(q => q > objCount && q <= objCount + subjCount);
+    if (!legacy) return { ...draft, v: 2 };
+    return {
+      ...draft,
+      v: 2,
+      rows: rows.map((r, i) => (parsed[i].length
+        ? { ...r, subj_items: formatItemRange(parsed[i].map(q => q - objCount)) }
+        : r)),
     };
   }
 
@@ -284,7 +310,7 @@
     const objScore = round2(objNums.length * objEach);
     let subjScore = 0;
     for (const q of subjNums) {
-      const idx = q - (objCount + 1);
+      const idx = q - 1;
       if (idx >= 0 && idx < subjCount) {
         const pt = Number(subjPoints[idx]);
         if (Number.isFinite(pt) && pt > 0) subjScore += pt;
@@ -338,7 +364,7 @@
       const s = parseItemRange(row?.subj_items);
       if (Array.isArray(s)) {
         for (const q of s) {
-          if (q >= objCount + 1 && q <= objCount + subjCount) subjUsed.add(q);
+          if (q >= 1 && q <= subjCount) subjUsed.add(q);
         }
       }
     }
@@ -348,7 +374,7 @@
       if (!objUsed.has(q)) missingObj.push(q);
     }
     const missingSubj = [];
-    for (let q = objCount + 1; q <= objCount + subjCount; q++) {
+    for (let q = 1; q <= subjCount; q++) {
       if (!subjUsed.has(q)) missingSubj.push(q);
     }
 
@@ -475,8 +501,8 @@
         });
       } else {
         const out = [];
-        const minSubj = objCount + 1;
-        const maxSubj = objCount + subjCount;
+        const minSubj = 1;
+        const maxSubj = subjCount;
         for (const q of subjRes) {
           if (subjCount <= 0 || q < minSubj || q > maxSubj) {
             out.push(q);
@@ -486,7 +512,7 @@
           }
         }
         if (out.length > 0) {
-          const rangeText = subjCount > 0 ? `อัตนัยใช้เลขข้อ ${minSubj}–${maxSubj}` : 'อัตนัยมี 0 ข้อ';
+          const rangeText = subjCount > 1 ? `อัตนัยใช้เลขข้อ ${minSubj}–${maxSubj}` : subjCount === 1 ? 'อัตนัยมีข้อเดียว (ข้อ 1)' : 'อัตนัยมี 0 ข้อ';
           issues.push({
             level: 'error',
             code: 'SUBJ_OUT',
@@ -559,7 +585,7 @@
     }
 
     const missingSubj = [];
-    for (let q = objCount + 1; q <= objCount + subjCount; q++) {
+    for (let q = 1; q <= subjCount; q++) {
       if (!subjSeen.has(q)) missingSubj.push(q);
     }
     if (missingSubj.length > 0) {
@@ -673,6 +699,7 @@
     formatItemRange,
     createEmptyRow,
     createDefaultDraft,
+    migrateSubjNumbering,
     suggestRatioPresets,
     calcRowMetrics,
     calcDraftSummary,

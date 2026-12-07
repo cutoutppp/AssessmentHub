@@ -1,5 +1,5 @@
 {
-  "v": 1,
+  "v": 2,
   "course_code": "ค20208",
   "exam_type": "MID",
   "term": "2",
@@ -46,7 +46,7 @@
       "indicator_custom": false,
       "bloom": 3,
       "obj_items": "7-10",
-      "subj_items": "22"
+      "subj_items": "1"
     },
     {
       "unit_no": "2",
@@ -55,7 +55,7 @@
       "indicator_custom": false,
       "bloom": 3,
       "obj_items": "11-16",
-      "subj_items": "23"
+      "subj_items": "2"
     },
     {
       "unit_no": "2",
@@ -64,7 +64,7 @@
       "indicator_custom": false,
       "bloom": 4,
       "obj_items": "17-21",
-      "subj_items": "24"
+      "subj_items": "3"
     }
   ],
   "updated_at": "2026-11-20T07:30:00.000Z"

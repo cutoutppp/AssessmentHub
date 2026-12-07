@@ -397,7 +397,9 @@
     return fresh;
   }
 
-  function normalizeDraftShape(raw, course, examType) {
+  function normalizeDraftShape(rawIn, course, examType) {
+    // กันกรณีเบราว์เซอร์ยังแคช model.js รุ่นเก่า (ไม่มีฟังก์ชันนี้)
+    const raw = (typeof WP29.migrateSubjNumbering === 'function' ? WP29.migrateSubjNumbering(rawIn) : rawIn) || {};
     const base = WP29.createDefaultDraft(course, examType || raw.exam_type || 'MID');
     const subjCount = Math.max(0, Math.floor(Number(raw.subjective?.count ?? base.subjective.count) || 0));
     const rawPts = Array.isArray(raw.subjective?.points) ? raw.subjective.points : [];
@@ -410,7 +412,7 @@
     return {
       ...base,
       ...raw,
-      v: 1,
+      v: 2,
       course_code: course ? course.course_code : (raw.course_code || ''),
       exam_type: String(examType || raw.exam_type || 'MID').toUpperCase() === 'FINAL' ? 'FINAL' : 'MID',
       learning_area: raw.learning_area ?? base.learning_area,
@@ -780,7 +782,7 @@
     }
     const pts = currentDraft.subjective.points;
     els.subjPointsContainer.innerHTML = Array.from({ length: subjCount }, (_, i) => {
-      const qNum = objCount + i + 1;
+      const qNum = i + 1;
       const val = pts[i] != null ? pts[i] : '';
       return `
         <label class="inline-flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs">

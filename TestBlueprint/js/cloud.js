@@ -95,6 +95,7 @@
           ? draft.subjective.points.map(p => Number(p) || 0)
           : [],
       },
+      v: Number(draft?.v) || 1,
       standard_text: String(draft?.standard_text || ''),
       indicator_text: String(draft?.indicator_text || ''),
       rows: Array.isArray(draft?.rows)
