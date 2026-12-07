@@ -81,7 +81,7 @@ export function createServer() {
 
   s.registerTool('validate_draft', {
     title: 'ตรวจร่าง วผ.29',
-    description: 'ตรวจร่างตามกฎเดียวกับเว็บ วผ.29. ถ้าไม่มี error จะได้ import_link ให้ครูคลิกเปิดในเว็บ. rows: หน่วย+ตัวชี้วัด(รหัสหรือข้อความจาก get_course)+ระดับบลูม+เลขข้อ (เช่น "1-5, 8"); เลขข้ออัตนัยนับต่อจากปรนัย. ต้องส่ง count_check.token จาก check_exam (จำนวนข้อต้องตรงกับไฟล์)',
+    description: 'ตรวจร่างตามกฎเดียวกับเว็บ วผ.29. ถ้าไม่มี error จะได้ import_link ให้ครูคลิกเปิดในเว็บ. rows: หน่วย+ตัวชี้วัด(รหัสหรือข้อความจาก get_course)+ระดับบลูม+เลขข้อ (เช่น "1-5, 8"); เลขข้ออัตนัยนับใหม่เริ่มที่ 1 (subj_items เช่น "1, 2") แยกจากปรนัย. ต้องส่ง count_check.token จาก check_exam (จำนวนข้อต้องตรงกับไฟล์)',
     inputSchema: {
       draft: z.object({
         course_code: z.string(),

@@ -52,6 +52,31 @@ test('validate passes cleanly on all 3 realistic fixtures', () => {
   }
 });
 
+test('migrateSubjNumbering: v1 continuous numbers shift to start at 1; v2 and out-of-range left alone', () => {
+  const v2 = loadFixture('elective_k20208_mid.json'); // obj 21, subj 3 → "1","2","3"
+  const v1 = structuredClone(v2);
+  v1.v = 1;
+  v1.rows.forEach(r => { if (r.subj_items) r.subj_items = String(Number(r.subj_items) + 21); });
+  v1.rows[v1.rows.findIndex(r => r.subj_items === '22')].subj_items = '22-23';
+  v1.rows[v1.rows.findIndex(r => r.subj_items === '23')].subj_items = '';
+  const m = model.migrateSubjNumbering(v1);
+  assert.equal(m.v, 2);
+  assert.deepEqual(m.rows.map(r => r.subj_items).filter(Boolean), ['1–2', '3']);
+  assert.equal(v1.rows.some(r => r.subj_items === '22-23'), true, 'input not mutated');
+  // v2 untouched (same object)
+  assert.equal(model.migrateSubjNumbering(v2), v2);
+  // v1 already 1..n (guard): no shift, only marker
+  const already = { ...structuredClone(v2), v: 1 };
+  assert.deepEqual(model.migrateSubjNumbering(already).rows.map(r => r.subj_items), v2.rows.map(r => r.subj_items));
+  // v1 with a number outside the legacy range: don't guess
+  const odd = structuredClone(v1);
+  odd.rows.find(r => r.subj_items === '24').subj_items = '30';
+  assert.deepEqual(model.migrateSubjNumbering(odd).rows.map(r => r.subj_items), odd.rows.map(r => r.subj_items));
+  // no v field at all = v1
+  const noV = structuredClone(v1); delete noV.v;
+  assert.equal(model.migrateSubjNumbering(noV).rows.some(r => r.subj_items === '1–2'), true);
+});
+
 test('validate triggers and clears every error/warn code in section 4', () => {
   const baseCourse = COURSES['ค21101'];
   const baseDraft = loadFixture('math_k21101_mid.json');
@@ -105,7 +130,7 @@ test('validate triggers and clears every error/warn code in section 4', () => {
   // SUBJ_DUP
   {
     const d = structuredClone(baseDraft);
-    d.rows[1].subj_items = '22, 23';
+    d.rows[1].subj_items = '1, 2';
     assert.equal(hasCode(d, baseCourse, 'SUBJ_DUP'), true);
     assert.equal(hasCode(baseDraft, baseCourse, 'SUBJ_DUP'), false);
   }
@@ -113,7 +138,7 @@ test('validate triggers and clears every error/warn code in section 4', () => {
   // SUBJ_OUT
   {
     const d = structuredClone(baseDraft);
-    d.rows[1].subj_items = '23, 24';
+    d.rows[1].subj_items = '2, 3';
     assert.equal(hasCode(d, baseCourse, 'SUBJ_OUT'), true);
     assert.equal(hasCode(baseDraft, baseCourse, 'SUBJ_OUT'), false);
   }

@@ -29,7 +29,7 @@ const good = () => ({
     { unit_no: '1', indicator: 'ว 1.1 ม.1/1', bloom: 1, obj_items: '1-3' },
     { unit_no: '1', indicator: 'ว 1.1 ม.1/2', bloom: 3, obj_items: '4' },
     { unit_no: '2', indicator: 'ว 1.2 ม.1/1 วิเคราะห์เรื่องสาม', bloom: 2, obj_items: '5-12' },
-    { unit_no: '2', indicator: 'ว 1.2 ม.1/1', bloom: 4, obj_items: '13-16', subj_items: '17' },
+    { unit_no: '2', indicator: 'ว 1.2 ม.1/1', bloom: 4, obj_items: '13-16', subj_items: '1' },
   ],
 });
 
@@ -145,7 +145,7 @@ test('สัดส่วนรายหน่วยห่างจาก วผ.
   d.rows = [
     { unit_no: '1', indicator: 'ว 1.1 ม.1/1', bloom: 2, obj_items: '1-12' },
     { unit_no: '1', indicator: 'ว 1.1 ม.1/2', bloom: 3, obj_items: '13-14' },
-    { unit_no: '2', indicator: 'ว 1.2 ม.1/1', bloom: 4, obj_items: '15-16', subj_items: '17' },
+    { unit_no: '2', indicator: 'ว 1.2 ม.1/1', bloom: 4, obj_items: '15-16', subj_items: '1' },
   ];
   const r = T.validateDraft({ draft: d, count_check: TC });
   assert.ok(r.warnings.some(w => w.code === 'UNIT_BALANCE'));
