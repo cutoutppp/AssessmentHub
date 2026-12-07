@@ -63,10 +63,11 @@
     return pts.map(p => (Number.isFinite(p) ? formatNumber(p) : '0')).join(', ');
   }
 
-  function summarizeIndicatorsFromRows(draft, course) {
+  /** [{label, text}] ของตัวชี้วัดในตาราง (ไม่ซ้ำ ตามลำดับแถว) — label เช่น "ค 1.1 ม.1/1" หรือ "ผลการเรียนรู้ข้อ 2" */
+  function indicatorEntriesFromRows(draft, course) {
     const rows = Array.isArray(draft?.rows) ? draft.rows : [];
     const courseInds = Array.isArray(course?.indicators) ? course.indicators.map(cleanIndicatorText) : [];
-    const labels = [];
+    const entries = [];
     const seen = new Set();
 
     rows.forEach((row, idx) => {
@@ -78,29 +79,32 @@
       const label = indicatorShortLabel(cleaned, fallbackNum);
       if (label && !seen.has(label)) {
         seen.add(label);
-        labels.push(label);
+        entries.push({ label, text: cleaned });
       }
     });
+    return entries;
+  }
 
-    return labels.join(', ');
+  function summarizeIndicatorsFromRows(draft, course) {
+    return indicatorEntriesFromRows(draft, course).map(e => e.label).join(', ');
   }
 
   /**
    * Auto text for the two lines above the table.
    * - Core course: standard = unique standard codes ("ค 1.1, ค 1.2"), indicator = indicator codes.
-   * - Elective (only "ผลการเรียนรู้ข้อ n"): standard = "ผลการเรียนรู้ข้อ 1, 2, 3", indicator = "-".
+   * - Elective (ผลการเรียนรู้): standard = ข้อความเต็มของผลการเรียนรู้ที่ใช้ เรียงตามข้อ บรรทัดละข้อ, indicator = "-".
    */
   function autoStandardAndIndicator(draft, course) {
-    const summary = summarizeIndicatorsFromRows(draft, course);
-    const labels = summary ? summary.split(', ') : [];
-    if (labels.length === 0) return { standard: '', indicator: '' };
-    const lrNums = [];
+    const entries = indicatorEntriesFromRows(draft, course);
+    if (entries.length === 0) return { standard: '', indicator: '' };
+    const lrs = new Map(); // เลขข้อ → ข้อความเต็ม
     const standards = [];
     const codes = [];
-    labels.forEach(label => {
+    entries.forEach(({ label, text }) => {
       const lr = label.match(/^ผลการเรียนรู้ข้อ (\d+)$/);
       if (lr) {
-        lrNums.push(Number(lr[1]));
+        const n = Number(lr[1]);
+        if (!lrs.has(n)) lrs.set(n, /^\s*[\d๐-๙]+\s*[.)]/.test(text) ? text : `${n}. ${text}`);
         return;
       }
       codes.push(label);
@@ -109,11 +113,9 @@
     });
     const parts = [];
     if (standards.length) parts.push(standards.join(', '));
-    if (lrNums.length) {
-      const nums = [...new Set(lrNums)].sort((a, b) => a - b);
-      parts.push(`ผลการเรียนรู้ข้อ ${nums.join(', ')}`);
-    }
-    return { standard: parts.join(', '), indicator: codes.length ? codes.join(', ') : '-' };
+    [...lrs.keys()].sort((a, b) => a - b).forEach(n => parts.push(lrs.get(n)));
+    // มีข้อความผลการเรียนรู้ → บรรทัดละข้อ (\n แปลงเป็น <w:br/> ตอนเติมแม่แบบ)
+    return { standard: parts.join(lrs.size ? '\n' : ', '), indicator: codes.length ? codes.join(', ') : '-' };
   }
 
   function sameUnit(a, b) {
@@ -258,8 +260,11 @@
       /<w:p\b(?:(?!<\/w:p>)[\s\S])*?\{\{bloom_summary\}\}[\s\S]*?<\/w:p>/,
       () => buildBloomSummaryXml(draft)
     );
+    const LINE_BREAK = '</w:t><w:br/><w:t xml:space="preserve">';
     for (const [key, val] of Object.entries(globals)) {
-      outXml = outXml.split(`{{${key}}}`).join(escapeXml(val));
+      let safe = escapeXml(val);
+      if (key === 'standard_text' || key === 'indicator_text') safe = safe.split(/\r?\n/).join(LINE_BREAK);
+      outXml = outXml.split(`{{${key}}}`).join(safe);
     }
 
     // Replace single ผู้ออกข้อสอบ signature + blank parentheses block with one per teacher
