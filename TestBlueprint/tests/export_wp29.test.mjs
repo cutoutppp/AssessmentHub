@@ -73,7 +73,19 @@ test('buildDocumentXml fills all placeholders cleanly with XML escaping and vMer
   assert.ok(outXml.includes('1, 1.5, 2'));
 
   // Auto-summarized elective indicator labels
-  assert.ok(outXml.includes('ผลการเรียนรู้ข้อ 1, ผลการเรียนรู้ข้อ 3, ผลการเรียนรู้ข้อ 2, ผลการเรียนรู้ข้อ 4'));
+  // Elective: standard line lists learning outcomes (sorted), indicator line is "-"
+  assert.ok(outXml.includes('>ผลการเรียนรู้ ข้อ 1–4<'), 'teacher-typed standard text wins');
+  assert.ok(outXml.includes('>-<'));
+  const autoXml = exporter.buildDocumentXml(TEMPLATE_XML, { ...electiveDraft, standard_text: '' }, course);
+  assert.ok(autoXml.includes('>ผลการเรียนรู้ข้อ 1, 2, 3, 4<'));
+
+  // Core course: standard line = standard codes derived from indicator codes
+  const mathDraft = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'tests/fixtures/math_k21101_mid.json'), 'utf8')
+  );
+  const mathXml = exporter.buildDocumentXml(TEMPLATE_XML, { ...mathDraft, standard_text: "" }, COURSES[mathDraft.course_code]);
+  const stdMatch = mathXml.match(/มาตรฐานการเรียนรู้\/ผลการเรียนรู้[\s\S]*?<w:t[^>]*>([^<]*)<\/w:t>[\s\S]*?<\/w:p>/);
+  assert.ok(stdMatch && /^ค \d+\.\d+/.test(stdMatch[1]), `standard line should start with a standard code, got ${stdMatch && stdMatch[1]}`);
 
   // vMerge restart & continue for grouped unit rows
   const restarts = outXml.match(/<w:vMerge w:val="restart"\/>/g) || [];
