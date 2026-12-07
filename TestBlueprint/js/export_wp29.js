@@ -315,6 +315,17 @@
     const filledXml = buildDocumentXml(templateXml, draft, course);
     zip.file('word/document.xml', filledXml);
 
+    // Template's default language is en-US, so Thai runs without <w:cs/> get proofed as English.
+    // Make Thai the default for all scripts.
+    const stylesFile = zip.file('word/styles.xml');
+    if (stylesFile) {
+      const stylesXml = await stylesFile.async('string');
+      zip.file('word/styles.xml', stylesXml.replace(
+        /<w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="th-TH"\/>/g,
+        '<w:lang w:val="th-TH" w:eastAsia="th-TH" w:bidi="th-TH"/>'
+      ));
+    }
+
     // Hide Word's red spell-check squiggles (Thai words are often flagged wrongly)
     const settingsFile = zip.file('word/settings.xml');
     if (settingsFile) {
