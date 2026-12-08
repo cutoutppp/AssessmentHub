@@ -3283,21 +3283,22 @@
         }
       }
 
+      // คะแนนเก็บ/สอบต่อครึ่งภาค ตามสัดส่วนของวิชา (70:30 → 35+15, 80:20 → 40+10)
+      const half = isCorruption ? { form: 40, exam: 10 } : scoreHalves(currentCourse);
       if (!isCorruption && btnAutoBalanceScores) {
         btnAutoBalanceScores.classList.remove('hidden');
+        btnAutoBalanceScores.innerHTML = `<i class="ri-scales-3-line"></i> ปรับเกลี่ยคะแนน (${half.form}+${half.exam} / ${half.form}+${half.exam})`;
         btnAutoBalanceScores.onclick = autoBalanceScores;
       }
 
-      const isPrePostBalanced = isCorruption
-        ? (g.subPre.tot === 40 && g.midTot === 10 && g.subPost.tot === 40 && g.finTot === 10)
-        : (g.subPre.tot === 35 && g.midTot === 15 && g.subPost.tot === 35 && g.finTot === 15);
+      const isPrePostBalanced = g.subPre.tot === half.form && g.midTot === half.exam && g.subPost.tot === half.form && g.finTot === half.exam;
 
       if (g.tot === 100 && isPrePostBalanced) {
         labelGrandTotal.className = "text-sm font-black text-emerald-600";
         scoreValidationText.className = "font-bold text-emerald-600 flex items-center gap-1";
         scoreValidationText.innerHTML = isCorruption
           ? '<i class="ri-check-line text-base"></i> คะแนนรวม 100 คะแนนพอดี สัดส่วน 80:20 (ก่อน 40+10 | หลัง 40+10 ล็อกแบบ วผ.19)'
-          : '<i class="ri-check-line text-base"></i> คะแนนรวม 100 คะแนนพอดี แบ่งครึ่ง 50:50 (ก่อน 35+15 | หลัง 35+15)';
+          : `<i class="ri-check-line text-base"></i> คะแนนรวม 100 คะแนนพอดี สัดส่วน ${currentCourse.score_ratio || '70:30'} (ก่อน ${half.form}+${half.exam} | หลัง ${half.form}+${half.exam})`;
         scoreAlertBanner.classList.add('hidden');
       } else if (g.tot === 100 && !isPrePostBalanced) {
         labelGrandTotal.className = "text-sm font-black text-amber-600";
@@ -3305,7 +3306,7 @@
         scoreValidationText.innerHTML = `<i class="ri-alert-line text-base"></i> รวม 100 คะแนน แต่ยังไม่แบ่งครึ่ง (ปัจจุบัน ก่อน=${g.subPre.tot}+${g.midTot} | หลัง=${g.subPost.tot}+${g.finTot})`;
         scoreAlertBanner.className = "mb-3 p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-sm";
         scoreAlertIcon.className = "ri-alert-fill text-amber-600 text-lg";
-        scoreAlertText.innerHTML = `<span><strong>สัดส่วนก่อน/หลังกลางภาคยังไม่สมดุล:</strong> ปัจจุบันเก็บก่อนกลางภาคได้ <strong>${g.subPre.tot}/${isCorruption ? 40 : 35}</strong> และหลังกลางภาคได้ <strong>${g.subPost.tot}/${isCorruption ? 40 : 35}</strong></span>`;
+        scoreAlertText.innerHTML = `<span><strong>สัดส่วนก่อน/หลังกลางภาคยังไม่สมดุล:</strong> ปัจจุบันเก็บก่อนกลางภาคได้ <strong>${g.subPre.tot}/${half.form}</strong> สอบกลางภาค <strong>${g.midTot}/${half.exam}</strong> และหลังกลางภาคได้ <strong>${g.subPost.tot}/${half.form}</strong> สอบปลายภาค <strong>${g.finTot}/${half.exam}</strong></span>`;
         scoreAlertBanner.classList.remove('hidden');
       } else if (g.tot < 100) {
         const diff = 100 - g.tot;
@@ -3330,6 +3331,99 @@
       }
 
       updateLiveSgsPreviewStrip();
+    }
+
+    // คะแนนต่อครึ่งภาคตามสัดส่วนวิชา "เก็บ:สอบ" (ไม่มีข้อมูล = 70:30)
+    function scoreHalves(course) {
+      const m = /^(\d+)\s*:\s*(\d+)$/.exec((course && course.score_ratio) || '');
+      const exam = m ? parseInt(m[2], 10) : 30;
+      return { form: (100 - exam) / 2, exam: exam / 2 };
+    }
+
+    // คืนฟังก์ชันที่หายไปใน 5c1aa285 (ปุ่มเกลี่ยคะแนน/แยกแถว > 15 อ้างถึงอยู่ — หายแล้วทำให้ updateHourValidation error ทุกวิชา)
+    function distributeHalfFormativeScores(unitsSlice, targetSum) {
+      if (!unitsSlice || unitsSlice.length === 0) return;
+      const hoursList = unitsSlice.map(u => Math.max(1, parseInt(u.hours) || 1));
+      const totalH = hoursList.reduce((s, h) => s + h, 0);
+      let rawTargets = hoursList.map(h => Math.max(5, Math.round((h / totalH) * targetSum)));
+      let diff = targetSum - rawTargets.reduce((s, v) => s + v, 0);
+      let idx = 0;
+      while (diff !== 0 && idx < 200) {
+        const i = idx % rawTargets.length;
+        if (diff > 0) {
+          rawTargets[i] += 1;
+          diff -= 1;
+        } else if (diff < 0 && rawTargets[i] > 5) {
+          rawTargets[i] -= 1;
+          diff += 1;
+        }
+        idx++;
+      }
+
+      unitsSlice.forEach((u, i) => {
+        const unitTarget = rawTargets[i];
+        const numRows = Math.ceil(unitTarget / 15);
+        const perRow = Math.floor(unitTarget / numRows);
+        const remRow = unitTarget - (perRow * numRows);
+
+        u.assessments = [];
+        for (let r = 0; r < numRows; r++) {
+          const rowTarget = perRow + (r < remRow ? 1 : 0);
+          let k = Math.min(15, Math.max(1, Math.round(rowTarget * 0.50)));
+          let p = Math.min(15, Math.max(1, Math.round(rowTarget * 0.30)));
+          if (k + p > rowTarget) p = Math.max(0, rowTarget - k);
+          let a = Math.max(0, rowTarget - k - p);
+
+          const defaultEval = (r === 0)
+            ? (u.evaluation_methods ? u.evaluation_methods.split('\n---\n')[0] : "- การสังเกตพฤติกรรม\n- การประเมินใบงาน/กิจกรรม")
+            : "- การทดสอบระหว่างเรียน\n- การประเมินชิ้นงาน/ภาระงาน";
+
+          u.assessments.push({ eval_methods: defaultEval, score_k: k, score_p: p, score_a: a, score_total: k + p + a });
+        }
+        syncUnitScores(u);
+      });
+    }
+
+    function splitEvenly(total, n) {
+      const per = Math.floor(total / n), rem = total - per * n;
+      return Array.from({ length: n }, (_, i) => per + (i < rem ? 1 : 0));
+    }
+
+    // เกลี่ยคะแนนให้ตรงสัดส่วนวิชา (ก่อนกลางภาค เก็บ+สอบ | หลังกลางภาค เก็บ+สอบ) ทุกช่อง ≤ 15
+    function autoBalanceScores() {
+      if (!currentCourse || !currentCourse.units || currentCourse.units.length === 0) return;
+      const half = scoreHalves(currentCourse);
+      const cutoff = currentCourse.midterm_cutoff || getOptimalCutoff(currentCourse.units, currentCourse.target_pre_hours);
+      const preUnits = currentCourse.units.slice(0, cutoff);
+      const postUnits = currentCourse.units.slice(cutoff);
+
+      currentCourse.midExamScores = splitEvenly(half.exam, preUnits.length);
+      currentCourse.finExamScores = postUnits.length > 0 ? splitEvenly(half.exam, postUnits.length) : [];
+      if (postUnits.length > 0) {
+        distributeHalfFormativeScores(preUnits, half.form);
+        distributeHalfFormativeScores(postUnits, half.form);
+      } else {
+        distributeHalfFormativeScores(preUnits, half.form * 2);
+      }
+
+      renderMatrixTable();
+      updateHourValidation();
+      showToast(`ปรับเกลี่ยคะแนนเรียบร้อยแล้ว ✅ (ก่อนกลางภาค ${half.form}+${half.exam} | หลังกลางภาค ${half.form}+${half.exam} ทุกช่อง ≤ 15)`, "success");
+    }
+
+    function autoSplitAllOver15() {
+      if (!currentCourse || !currentCourse.units) return;
+      let count = 0;
+      currentCourse.units.forEach((u, uIdx) => {
+        const hasOver = (u.assessments || []).some(a => a.score_total > 15 || a.score_k > 15 || a.score_p > 15 || a.score_a > 15);
+        if (hasOver || (u.score_total > 15 && (!u.assessments || u.assessments.length <= 1))) {
+          splitUnitAssessment(uIdx);
+          count++;
+        }
+      });
+      if (count > 0) {
+        showToast(`แยกแถวคะแนนให้หน่วยที่เกิน 15 เรียบร้อยแล้ว ${count} หน่วย`, "success");
+      }
     }
 
         function autoBalanceHours() {
