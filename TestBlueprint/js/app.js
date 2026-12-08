@@ -229,8 +229,10 @@
   function updateFilteredCourseDropdown() {
     const area = els.filterAreaSelect.value;
     const teacher = els.filterTeacherSelect.value;
+    // เลือกครูแล้ว ยึดรายวิชาที่ครูสอนทั้งหมด ไม่กรองกลุ่มสาระ
+    // (ครูสอนข้ามกลุ่มได้ เช่น IS / ป้องกันการทุจริต — กลุ่มสาระที่เติมอัตโนมัติจากสังกัดครูเคยซ่อนวิชาเหล่านี้)
     const list = WP29.filterCourses(COURSES, {
-      learningArea: area,
+      learningArea: teacher ? '' : area,
       teacherName: teacher,
       onlyTerm2: true,
     }).sort((a, b) => String(a.course_code || '').localeCompare(String(b.course_code || ''), 'th'));
