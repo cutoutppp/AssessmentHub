@@ -27,6 +27,71 @@
 
   const COURSES = buildMergedCourses();
   const LAST_KEY = 'wp29:__last__';
+  const UNIT_PLAN_SUFFIX = '::plan';
+
+  // ---- แผนวัดผล (วผ.19) ล่าสุดจากฐานข้อมูล — อ่านอย่างเดียว ตอนเลือกวิชา ----
+  // data/assessment_plan_sync.js เป็นสำเนาที่ตัดไว้ล่วงหน้า ถ้าครูแก้ วผ.19 ทีหลัง หน้านี้จะดึงของใหม่มาใช้แทน
+  const LIVE_PLAN_URL = 'https://firestore.googleapis.com/v1/projects/tradesimschool/databases/(default)/documents/survey_config/sgs_2569_2_';
+  const livePlanChecked = new Set();
+
+  function decodeFirestoreValue(v) {
+    if (!v || typeof v !== 'object') return null;
+    if ('stringValue' in v) return v.stringValue;
+    if ('integerValue' in v) return Number(v.integerValue);
+    if ('doubleValue' in v) return Number(v.doubleValue);
+    if ('booleanValue' in v) return v.booleanValue;
+    if ('timestampValue' in v) return v.timestampValue;
+    if ('arrayValue' in v) return (v.arrayValue.values || []).map(decodeFirestoreValue);
+    if ('mapValue' in v) {
+      const out = {};
+      for (const [k, x] of Object.entries(v.mapValue.fields || {})) out[k] = decodeFirestoreValue(x);
+      return out;
+    }
+    return null;
+  }
+
+  async function fetchLivePlan(code) {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+    try {
+      const res = await fetch(LIVE_PLAN_URL + encodeURIComponent(code), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+      if (!res.ok) return null;
+      const doc = await res.json();
+      const out = {};
+      for (const [k, v] of Object.entries(doc.fields || {})) out[k] = decodeFirestoreValue(v);
+      return String(out.course_code || '') === code ? out : null;
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function courseStructureKey(c) {
+    if (!c) return '';
+    return JSON.stringify([c.units, c.midterm_cutoff, c.mid_exam, c.fin_exam, c.mid_exam_duration,
+      c.fin_exam_duration, c.teachers, c.classrooms, c.confirmed_status, c.confirmed_by]);
+  }
+
+  async function refreshCourseFromLivePlan(course) {
+    const code = course && course.course_code;
+    if (!code || livePlanChecked.has(code) || !RAW_COURSES[code]) return;
+    livePlanChecked.add(code);
+    const live = await fetchLivePlan(code);
+    if (!live) return;
+    const local = loadSgsCache()[code];
+    const liveTime = Date.parse(live.updated_at || '') || 0;
+    const localTime = Date.parse((local && local.updated_at) || '') || 0;
+    const ov = { ...(SYNC_SNAPSHOT[code] || {}), ...live, ...(local && localTime > liveTime ? local : {}) };
+    const merged = WP29.mergeAssessmentPlanOverrides({ [code]: RAW_COURSES[code] }, { [code]: ov })[code];
+    if (courseStructureKey(merged) === courseStructureKey(COURSES[code])) return;
+    COURSES[code] = merged;
+    if (currentCourse && currentCourse.course_code === code) {
+      currentCourse = merged;
+      populateTeacherSuggestions(merged);
+      renderAll();
+    }
+  }
 
   function storageKey(courseCode, examType) {
     return `wp29:${courseCode}:${examType}`;
@@ -526,6 +591,7 @@
     suppressCloudSave = true;
     try { saveDraft(); } finally { suppressCloudSave = false; }
     syncFromCloud(course, examType);
+    refreshCourseFromLivePlan(course);
   }
 
   let cloudLoadSeq = 0;
@@ -933,16 +999,28 @@
     const units = currentCourse ? WP29.unitsInRange(currentCourse, currentDraft.exam_type) : [];
     const totalRows = currentDraft.rows.length;
 
+    let unitNameMismatch = 0;
     els.rowsContainer.innerHTML = currentDraft.rows.map((row, idx) => {
       const matchedUnit = units.find(u => u.unit_no === row.unit_no) || null;
       const unitOptions = allUnitOptions(units);
 
+      // ชื่อหน่วยที่จะพิมพ์ลง Word คือ row.unit_name — ให้ช่องเลือกแสดงชื่อนั้นจริง ๆ
+      // ถ้าไม่ตรงกับแผน (เช่น ร่างทำไว้ก่อนแผนเปลี่ยน) ให้ครูเลือก "ใช้ชื่อตามแผน" ได้
+      const planName = matchedUnit ? String(matchedUnit.unit_name || '').trim() : '';
+      if (matchedUnit && planName && !String(row.unit_name || '').trim()) row.unit_name = planName;
+      const rowName = String(row.unit_name || '').trim();
+      const nameDiffers = Boolean(matchedUnit && planName && rowName !== planName);
+      if (nameDiffers) unitNameMismatch++;
+
       const unitSelectHtml = `
         <option value="">-- เลือกหน่วย --</option>
         ${unitOptions.map(u => {
-          const selected = u.unit_no === row.unit_no ? 'selected' : '';
-          return `<option value="${escapeHtml(u.unit_no)}" ${selected}>หน่วยที่ ${escapeHtml(u.unit_no)}: ${escapeHtml(u.unit_name)}${u.custom ? ' (เพิ่มเอง)' : ''}</option>`;
+          const isRowUnit = u.unit_no === row.unit_no;
+          const selected = isRowUnit ? 'selected' : '';
+          const label = isRowUnit && nameDiffers ? rowName : u.unit_name;
+          return `<option value="${escapeHtml(u.unit_no)}" ${selected}>หน่วยที่ ${escapeHtml(u.unit_no)}: ${escapeHtml(label)}${u.custom ? ' (เพิ่มเอง)' : ''}</option>`;
         }).join('')}
+        ${nameDiffers ? `<option value="${escapeHtml(row.unit_no)}${UNIT_PLAN_SUFFIX}">↺ ใช้ชื่อตามแผน: หน่วยที่ ${escapeHtml(row.unit_no)}: ${escapeHtml(planName)}</option>` : ''}
         <option value="__NEW_UNIT__">+ เพิ่มหน่วยเอง...</option>
       `;
 
@@ -971,9 +1049,10 @@
         <div data-row-index="${idx}" class="border border-slate-200 rounded-xl p-3 bg-slate-50/50 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start">
           <div class="lg:col-span-2">
             <label class="block lg:hidden text-[11px] font-semibold text-slate-500 mb-0.5">แถวที่ ${idx + 1} · หน่วยการเรียนรู้</label>
-            <select data-field="unit" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm">
+            <select data-field="unit" class="w-full px-2.5 py-1.5 bg-white border ${nameDiffers ? 'border-amber-400' : 'border-slate-300'} rounded-lg text-xs sm:text-sm">
               ${unitSelectHtml}
             </select>
+            ${nameDiffers ? `<div class="text-[11px] text-amber-700 mt-0.5">ชื่อหน่วยไม่ตรงกับแผน (แผน: ${escapeHtml(planName)})</div>` : ''}
           </div>
 
           <div class="lg:col-span-3 space-y-1.5">
@@ -1024,6 +1103,40 @@
         </div>
       `;
     }).join('');
+    renderUnitNameNotice(unitNameMismatch);
+  }
+
+  // แจ้งเหนือตารางเมื่อมีแถวที่ชื่อหน่วยไม่ตรงกับแผน พร้อมปุ่มเปลี่ยนทุกแถวในครั้งเดียว
+  function renderUnitNameNotice(count) {
+    let box = document.getElementById('unitNameNotice');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'unitNameNotice';
+      els.rowsContainer.parentNode.insertBefore(box, els.rowsContainer);
+      box.addEventListener('click', e => {
+        if (e.target.closest('button[data-action="use-plan-unit-names"]')) usePlanUnitNamesForAllRows();
+      });
+    }
+    if (!count) {
+      box.className = 'hidden';
+      box.innerHTML = '';
+      return;
+    }
+    box.className = 'mb-3 p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+    box.innerHTML = `<span><strong>${count} แถว</strong> ใช้ชื่อหน่วยไม่ตรงกับแผนวัดผล (ชื่อนี้จะพิมพ์ลงไฟล์ Word)</span>
+      <button type="button" data-action="use-plan-unit-names" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg shrink-0">ใช้ชื่อหน่วยตามแผนทุกแถว</button>`;
+  }
+
+  function usePlanUnitNamesForAllRows() {
+    if (!currentCourse || !currentDraft) return;
+    const units = WP29.unitsInRange(currentCourse, currentDraft.exam_type);
+    for (const row of currentDraft.rows) {
+      const u = units.find(x => x.unit_no === row.unit_no);
+      if (u && String(u.unit_name || '').trim()) row.unit_name = String(u.unit_name).trim();
+    }
+    renderRows();
+    updateSummaries();
+    saveDraft();
   }
 
   function updateSingleRowMetricsDom(rowEl, idx) {
@@ -1319,6 +1432,12 @@
           row.unit_name = nu.unit_name;
           row.indicator_custom = !units.some(x => x.unit_no === nu.unit_no) || row.indicator_custom;
         }
+        renderRows();
+      } else if (e.target.value.endsWith(UNIT_PLAN_SUFFIX)) {
+        const unitNo = e.target.value.slice(0, -UNIT_PLAN_SUFFIX.length);
+        const u = units.find(x => x.unit_no === unitNo);
+        row.unit_no = unitNo;
+        if (u) row.unit_name = String(u.unit_name || '').trim();
         renderRows();
       } else {
         const unitNo = e.target.value;
