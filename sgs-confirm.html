@@ -457,6 +457,9 @@
 
   <!-- APPLICATION JAVASCRIPT LOGIC -->
   <script>
+    // ปิดรับการยืนยันฝั่งครู (?view=admin ยังใช้งานได้) — ตั้งเป็น false เพื่อเปิดระบบอีกครั้ง
+    const SGS_CONFIRM_CLOSED = true;
+
     let allCourses = {};
     let sgsConfirmations = {};
     let selectedTeacherName = '';
@@ -2865,6 +2868,15 @@
           if (areaSel) areaSel.value = areaParam;
         }
         switchMainView('admin');
+      } else if (SGS_CONFIRM_CLOSED) {
+        const banner = document.getElementById('accountOwnerBanner');
+        if (banner) banner.classList.add('hidden');
+        document.getElementById('teacherViewSection').innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center max-w-xl mx-auto mt-6">
+            <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center mx-auto mb-4 text-2xl"><i class="ri-lock-line"></i></div>
+            <h2 class="text-lg font-extrabold text-slate-900">ปิดระบบยืนยันสัดส่วนคะแนนแล้ว</h2>
+            <p class="text-sm text-slate-600 mt-2 leading-relaxed">ภาคเรียนที่ 2/2569 ปิดรับการยืนยันและแก้ไขสัดส่วนคะแนนแล้ว<br>หากต้องการแก้ไข กรุณาติดต่องานวัดผล</p>
+          </div>`;
       } else if (teacherParam) {
         selectTeacherByName(teacherParam);
       } else if (codeParam) {

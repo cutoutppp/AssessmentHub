@@ -28,6 +28,8 @@
   <body>
     <div id="root"></div>
     <script>
+      // ปิดรับการยืนยันฝั่งครู — ต้องตั้งให้ตรงกับ SGS_CONFIRM_CLOSED ใน sgs-confirm.html
+      const SGS_CONFIRM_CLOSED = true;
       const SGS_PORTAL_STORAGE_KEY = 'sgs_confirmations_2_2569_v1';
       let portalSgsConfirmations = {};
 
@@ -211,7 +213,10 @@
           exp: portalSgsExpanded
         });
 
-        if (bannerEl.getAttribute('data-sig') !== sigKey) {
+        if (SGS_CONFIRM_CLOSED) {
+          bannerEl.innerHTML = '';
+          bannerEl.removeAttribute('data-sig');
+        } else if (bannerEl.getAttribute('data-sig') !== sigKey) {
           bannerEl.setAttribute('data-sig', sigKey);
           if (myCourses.length > 0 && myPending > 0) {
             const pendingNames = myCourses
@@ -440,7 +445,7 @@
                 <p class="text-xs text-slate-500 line-clamp-2 mt-1 leading-relaxed">ตรวจสอบและยืนยันสัดส่วนคะแนน 50:50 พร้อมแดชบอร์ดติดตามรายกลุ่มสาระฯ</p>
               </div>
               <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold text-emerald-600">
-                <span>เข้าสู่ระบบยืนยันคะแนน</span>
+                <span>${SGS_CONFIRM_CLOSED ? 'ปิดระบบแล้ว' : 'เข้าสู่ระบบยืนยันคะแนน'}</span>
                 <span>→</span>
               </div>
             `;
@@ -674,8 +679,8 @@
           const rows = [];
 
           // แถว: ยืนยันสัดส่วน SGS
-          if (sgs) {
-            const has = sgs.myCourses.length > 0;
+          if (sgs && !SGS_CONFIRM_CLOSED) {
+            const has =sgs.myCourses.length > 0;
             const ok = has && sgs.myPending === 0;
             const detail = has
               ? (ok ? `ยืนยันครบ ${sgs.myCourses.length} วิชาแล้ว` : `รอยืนยัน ${sgs.myPending} จาก ${sgs.myCourses.length} วิชา`)
