@@ -618,7 +618,8 @@
         let wp29Loaded = false;
         try {
           const cached = JSON.parse(localStorage.getItem(WP29_CACHE_KEY) || 'null');
-          if (cached && typeof cached === 'object') { wp29Docs = cached; wp29Loaded = true; }
+          // แคชว่าง = เคยบันทึกค่าว่างจากหน่วยความจำเครื่อง ไม่ใช่ข้อมูลจริง อย่าใช้
+          if (cached && typeof cached === 'object' && Object.keys(cached).length) { wp29Docs = cached; wp29Loaded = true; }
         } catch (e) {}
 
         function wp29Esc(s) {
@@ -838,24 +839,55 @@
                 appId: "1:903283363810:web:5cb5c8e5898ab114284e77"
               });
             }
+            let wp29FromServer = false;
+            const wp29Apply = (next) => {
+              wp29Docs = next;
+              wp29Loaded = true;
+              try { localStorage.setItem(WP29_CACHE_KEY, JSON.stringify(next)); } catch (e) {}
+              wp29Tick();
+            };
+            const wp29Pick = (d, next) => {
+              if (!d || !d.course_code) return;
+              next[d.course_code] = {
+                status: d.status || 'draft',
+                error_count: Number(d.error_count) || 0,
+                updated_at: d.updated_at || '',
+              };
+            };
             firebase.firestore().collection('test_blueprints')
               .where('year', '==', '2569').where('term', '==', '2').where('exam_type', '==', WP29_EXAM)
-              .onSnapshot(snap => {
+              .onSnapshot({ includeMetadataChanges: true }, snap => {
+                // ผลจากหน่วยความจำในเครื่อง (ยังไม่ได้คุยกับเซิร์ฟเวอร์) อาจว่างหรือไม่ครบ อย่าเอามาแสดงเป็นสถานะจริง
+                if (snap.metadata && snap.metadata.fromCache) return;
+                wp29FromServer = true;
                 const next = {};
-                snap.forEach(doc => {
-                  const d = doc.data() || {};
-                  if (!d.course_code) return;
-                  next[d.course_code] = {
-                    status: d.status || 'draft',
-                    error_count: Number(d.error_count) || 0,
-                    updated_at: d.updated_at || '',
-                  };
-                });
-                wp29Docs = next;
-                wp29Loaded = true;
-                try { localStorage.setItem(WP29_CACHE_KEY, JSON.stringify(next)); } catch (e) {}
-                wp29Tick();
+                snap.forEach(doc => wp29Pick(doc.data() || {}, next));
+                wp29Apply(next);
               }, () => { wp29Tick(); });
+
+            // เครือข่ายบางแห่งบล็อกการเชื่อมต่อแบบ real-time: ถ้า 8 วินาทียังไม่ได้ข้อมูลจากเซิร์ฟเวอร์ ให้อ่านแบบธรรมดา (REST) แทน
+            setTimeout(() => {
+              if (wp29FromServer) return;
+              const str = v => ({ stringValue: v });
+              const eq = (f, v) => ({ fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: str(v) } });
+              fetch('https://firestore.googleapis.com/v1/projects/tradesimschool/databases/(default)/documents:runQuery', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ structuredQuery: {
+                  from: [{ collectionId: 'test_blueprints' }],
+                  where: { compositeFilter: { op: 'AND', filters: [eq('year', '2569'), eq('term', '2'), eq('exam_type', WP29_EXAM)] } },
+                } }),
+              }).then(r => r.ok ? r.json() : null).then(rows => {
+                if (wp29FromServer || !Array.isArray(rows)) return;
+                const val = v => !v ? undefined : ('stringValue' in v ? v.stringValue : 'integerValue' in v ? Number(v.integerValue) : 'doubleValue' in v ? v.doubleValue : undefined);
+                const next = {};
+                rows.forEach(row => {
+                  const f = row.document && row.document.fields;
+                  if (f) wp29Pick({ course_code: val(f.course_code), status: val(f.status), error_count: val(f.error_count), updated_at: val(f.updated_at) }, next);
+                });
+                wp29Apply(next);
+              }).catch(() => {});
+            }, 8000);
           }
         } catch (e) {}
 
