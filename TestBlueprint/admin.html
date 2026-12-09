@@ -15,9 +15,17 @@
   <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore-compat.js"></script>
   <style>
     html, body { font-family: 'Sarabun', system-ui, sans-serif; background: #F8FAFC; }
-    .bar { height: 8px; border-radius: 9999px; background: #E2E8F0; overflow: hidden; }
-    .bar > span { display: block; height: 100%; background: #059669; }
+    .sbar { display: flex; border-radius: 9999px; background: #E2E8F0; overflow: hidden; }
+    .sbar > span { display: block; height: 100%; }
+    .c-ok { background: #059669; } .c-fix { background: #F59E0B; } .c-none { background: #CBD5E1; }
     th { position: sticky; top: 0; background: #F1F5F9; z-index: 1; }
+    .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    @media (max-width: 640px) {
+      #list thead { display: none; }
+      #list tr { display: block; padding: 10px 12px; }
+      #list td { display: block; padding: 2px 0; }
+      #list td[data-l]::before { content: attr(data-l) ' '; color: #64748B; font-size: 12px; }
+    }
   </style>
 </head>
 <body class="text-slate-800">
@@ -40,36 +48,30 @@
   </header>
 
   <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
-    <section id="kpis" class="grid grid-cols-2 md:grid-cols-4 gap-3"></section>
+    <section id="summary" class="bg-white border border-slate-200 rounded-xl p-5">
+      <div class="text-slate-500">กำลังโหลดข้อมูล...</div>
+    </section>
 
     <section class="bg-white border border-slate-200 rounded-xl p-4">
-      <h2 class="font-bold text-slate-900 mb-3">ความคืบหน้ารายกลุ่มสาระฯ</h2>
-      <div id="areaProgress" class="grid md:grid-cols-2 gap-x-8 gap-y-2.5"></div>
+      <h2 class="font-bold text-slate-900">รายกลุ่มสาระฯ</h2>
+      <p class="text-xs text-slate-500 mb-3">กดที่กลุ่มสาระฯ เพื่อดูเฉพาะวิชาของกลุ่มนั้น</p>
+      <div id="areaProgress" class="grid md:grid-cols-2 gap-2"></div>
     </section>
 
     <section class="bg-white border border-slate-200 rounded-xl">
       <div class="p-4 flex flex-wrap gap-2 items-center border-b border-slate-200">
         <input id="q" type="search" placeholder="ค้นหารหัสวิชา / ชื่อวิชา / ชื่อครู" class="flex-1 min-w-[200px] border border-slate-300 rounded-lg px-3 py-2 text-sm">
-        <select id="areaSel" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"><option value="">ทุกกลุ่มสาระฯ</option></select>
-        <select id="statusSel" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
-          <option value="">ทุกสถานะ</option>
-          <option value="none">ยังไม่เริ่ม</option>
-          <option value="draft">กำลังทำ / ยังมีข้อผิดพลาด</option>
-          <option value="complete">ครบถ้วน</option>
-        </select>
-        <button id="csvBtn" class="text-sm px-3 py-2 rounded-lg bg-slate-800 text-white hover:bg-slate-700">ดาวน์โหลด CSV</button>
+        <button id="csvBtn" class="text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">ดาวน์โหลด CSV</button>
       </div>
-      <div class="overflow-auto max-h-[70vh]">
-        <table class="w-full text-sm">
+      <div id="filterNote" class="hidden px-4 py-2 text-sm bg-blue-50 text-blue-800 border-b border-blue-100 flex flex-wrap items-center gap-2"></div>
+      <div class="overflow-auto max-h-[75vh]">
+        <table id="list" class="w-full text-sm">
           <thead>
             <tr class="text-left text-slate-600">
-              <th class="px-3 py-2">รหัสวิชา</th>
-              <th class="px-3 py-2">รายวิชา</th>
+              <th class="px-3 py-2">วิชา</th>
               <th class="px-3 py-2">ครูผู้สอน</th>
               <th class="px-3 py-2">สถานะ</th>
-              <th class="px-3 py-2 text-right">ข้อ/คะแนน</th>
-              <th class="px-3 py-2">บลูม (จำ·เข้าใจ·ใช้·วิเคราะห์·ประเมิน·สร้าง %)</th>
-              <th class="px-3 py-2">อัปเดตล่าสุด</th>
+              <th class="px-3 py-2 whitespace-nowrap">อัปเดตล่าสุด</th>
               <th class="px-3 py-2"></th>
             </tr>
           </thead>
@@ -80,8 +82,8 @@
     </section>
   </main>
 
-  <script src="../assessment-plan/data/courses_2_2569.js"></script>
-  <script src="data/assessment_plan_sync.js"></script>
+  <script src="../assessment-plan/data/courses_2_2569.js?v=20261209a"></script>
+  <script src="data/assessment_plan_sync.js?v=20261209a"></script>
   <script src="js/config.js"></script>
   <script src="js/courses.js"></script>
   <script src="js/model.js"></script>
@@ -93,13 +95,16 @@
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const STATUS = {
-      none: { label: 'ยังไม่เริ่ม', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
-      draft: { label: 'กำลังทำ', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-      complete: { label: 'ครบถ้วน', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      complete: { label: 'เรียบร้อย', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', bar: 'c-ok', num: 'text-emerald-700' },
+      draft: { label: 'ต้องแก้', cls: 'bg-amber-50 text-amber-800 border-amber-200', bar: 'c-fix', num: 'text-amber-700' },
+      none: { label: 'ยังไม่ส่ง', cls: 'bg-slate-100 text-slate-600 border-slate-200', bar: 'c-none', num: 'text-slate-700' },
     };
+    const ORDER = ['complete', 'draft', 'none'];
     let docs = {};      // docId -> data
     let rows = [];      // computed
     let unsub = null;
+    let stFilter = '';  // '' | complete | draft | none
+    let areaFilter = '';
 
     function targetCourses(exam) {
       // วิชาที่เปิดสอนภาคนี้และมีคะแนนสอบ + วิชาใดก็ตามที่ครูบันทึก วผ.29 ไว้แล้ว
@@ -113,7 +118,8 @@
       const d = docs[id];
       const teachers = WP29.validCourseTeachers(course).join(', ') || (d && d.teacher_name) || '-';
       if (!d) return { course, exam, teachers, status: 'none', doc: null };
-      const draft = { ...d, exam_type: exam, course_code: course.course_code };
+      // ร่างรุ่นเก่า (v1) นับเลขอัตนัยต่อจากปรนัย — แปลงก่อนตรวจ เหมือนตอนครูเปิดในเครื่องมือ
+      const draft = WP29.migrateSubjNumbering({ ...d, exam_type: exam, course_code: course.course_code });
       let errors = [];
       try { errors = (WP29.validate(draft, course) || []).filter(i => i.level === 'error'); } catch (_) {}
       let bloom = [];
@@ -128,50 +134,65 @@
       rows = targetCourses(exam).map(c => evaluate(c, exam))
         .sort((a, b) => String(a.course.learning_area).localeCompare(String(b.course.learning_area), 'th') ||
           String(a.course.course_code).localeCompare(String(b.course.course_code), 'th'));
-      const areas = Array.from(new Set(rows.map(r => r.course.learning_area || 'ไม่ระบุ')));
-      const areaSel = $('areaSel');
-      const keep = areaSel.value;
-      areaSel.innerHTML = '<option value="">ทุกกลุ่มสาระฯ</option>' + areas.map(a => `<option ${a === keep ? 'selected' : ''}>${esc(a)}</option>`).join('');
-      renderKpis(); renderAreas(areas); renderTable();
+      renderAll();
     }
 
-    function renderKpis() {
+    function renderAll() { renderSummary(); renderAreas(); renderTable(); }
+
+    const areaOf = r => r.course.learning_area || 'ไม่ระบุ';
+    const countBy = list => Object.fromEntries(ORDER.map(s => [s, list.filter(r => r.status === s).length]));
+    const stackBar = (cnt, n, h) => `<div class="sbar" style="height:${h}px">${ORDER.map(s =>
+      cnt[s] ? `<span class="${STATUS[s].bar}" style="width:${cnt[s] / n * 100}%"></span>` : '').join('')}</div>`;
+
+    function renderSummary() {
       const n = rows.length;
-      const c = s => rows.filter(r => r.status === s).length;
-      const done = c('complete');
-      const pct = n ? Math.round(done / n * 100) : 0;
-      const card = (label, val, sub, tone) => `
-        <div class="bg-white border border-slate-200 rounded-xl p-4">
-          <div class="text-xs text-slate-500">${label}</div>
+      const cnt = countBy(rows);
+      const sent = cnt.complete + cnt.draft;
+      const pill = (key, label, val, tone) => {
+        const on = stFilter === key;
+        return `<button data-st="${key}" class="text-left rounded-xl border px-4 py-2.5 ${on ? 'border-blue-500 ring-2 ring-blue-200 bg-blue-50' : 'border-slate-200 bg-white hover:bg-slate-50'}">
           <div class="text-2xl font-bold ${tone}">${val}</div>
-          <div class="text-xs text-slate-500">${sub}</div>
-        </div>`;
-      $('kpis').innerHTML =
-        card('รายวิชาที่ต้องทำ', n, 'มีคะแนนสอบในภาคนี้', 'text-slate-900') +
-        card('ครบถ้วน', done, `${pct}% ของทั้งหมด`, 'text-emerald-700') +
-        card('กำลังทำ', c('draft'), 'บันทึกแล้วแต่ยังมีข้อผิดพลาด', 'text-amber-700') +
-        card('ยังไม่เริ่ม', c('none'), 'ยังไม่มีข้อมูลในฐานข้อมูล', 'text-rose-700');
+          <div class="text-sm text-slate-600">${label}</div>
+        </button>`;
+      };
+      $('summary').innerHTML = `
+        <div class="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+          <div class="text-lg font-bold text-slate-900">ส่งแล้ว ${sent} จาก ${n} วิชา <span class="text-slate-500 font-normal">(${n ? Math.round(sent / n * 100) : 0}%)</span></div>
+          <div class="text-sm text-slate-500">เรียบร้อยแล้ว ${n ? Math.round(cnt.complete / n * 100) : 0}%</div>
+        </div>
+        ${stackBar(cnt, n || 1, 14)}
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-4">
+          ${pill('', 'ทั้งหมด', n, 'text-slate-900')}
+          ${pill('complete', 'เรียบร้อย', cnt.complete, STATUS.complete.num)}
+          ${pill('draft', 'ส่งแล้ว แต่ต้องแก้', cnt.draft, STATUS.draft.num)}
+          ${pill('none', 'ยังไม่ส่ง', cnt.none, STATUS.none.num)}
+        </div>
+        <p class="text-xs text-slate-500 mt-3">กดตัวเลขเพื่อดูรายชื่อวิชาในกลุ่มนั้น · "เรียบร้อย" = ผ่านการตรวจทุกข้อ รวมเกณฑ์บลูม (มีเข้าใจและประยุกต์ใช้ · ความจำไม่เกิน ${WP29.BLOOM_RULES.rememberMaxPct}%)</p>`;
     }
 
-    function renderAreas(areas) {
+    function renderAreas() {
+      const areas = Array.from(new Set(rows.map(areaOf)));
       $('areaProgress').innerHTML = areas.map(a => {
-        const list = rows.filter(r => (r.course.learning_area || 'ไม่ระบุ') === a);
-        const done = list.filter(r => r.status === 'complete').length;
-        const pct = list.length ? Math.round(done / list.length * 100) : 0;
-        return `<div>
-          <div class="flex justify-between text-sm"><span>${esc(a)}</span><span class="text-slate-500">${done}/${list.length} (${pct}%)</span></div>
-          <div class="bar"><span style="width:${pct}%"></span></div>
-        </div>`;
+        const list = rows.filter(r => areaOf(r) === a);
+        const cnt = countBy(list);
+        const on = areaFilter === a;
+        return `<button data-area="${esc(a)}" class="text-left rounded-lg border px-3 py-2 ${on ? 'border-blue-500 ring-2 ring-blue-200 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'}">
+          <div class="flex justify-between gap-2 text-sm"><span class="font-semibold">${esc(a)}</span><span class="text-slate-500 whitespace-nowrap">ส่ง ${cnt.complete + cnt.draft}/${list.length}</span></div>
+          ${stackBar(cnt, list.length || 1, 8)}
+          <div class="text-xs mt-1 text-slate-500">
+            <span class="${STATUS.complete.num}">เรียบร้อย ${cnt.complete}</span> ·
+            <span class="${cnt.draft ? STATUS.draft.num : ''}">ต้องแก้ ${cnt.draft}</span> ·
+            <span>ยังไม่ส่ง ${cnt.none}</span>
+          </div>
+        </button>`;
       }).join('');
     }
 
     function filtered() {
       const q = $('q').value.trim().toLowerCase();
-      const area = $('areaSel').value;
-      const st = $('statusSel').value;
       return rows.filter(r => {
-        if (area && (r.course.learning_area || 'ไม่ระบุ') !== area) return false;
-        if (st && r.status !== st) return false;
+        if (areaFilter && areaOf(r) !== areaFilter) return false;
+        if (stFilter && r.status !== stFilter) return false;
         if (q && ![r.course.course_code, r.course.course_name, r.teachers].some(v => String(v || '').toLowerCase().includes(q))) return false;
         return true;
       });
@@ -188,24 +209,29 @@
       $('tbody').innerHTML = list.map(r => {
         const s = STATUS[r.status];
         const d = r.doc;
-        const errTip = r.errors && r.errors.length ? ` title="${esc(r.errors.map(e => e.msg).join('\n'))}"` : '';
-        const errTxt = r.status === 'draft' && r.errors && r.errors.length ? ` · ${r.errors.length} ข้อผิดพลาด` : '';
-        const bloom = r.bloom && r.bloom.length
-          ? r.bloom.map((p, i) => `<span class="${i === 0 && p > WP29.BLOOM_RULES.rememberMaxPct ? 'text-rose-600 font-bold' : (WP29.BLOOM_RULES.requiredLevels.includes(i + 1) && !p ? 'text-rose-600' : '')}">${Math.round(p)}</span>`).join(' · ')
-          : '<span class="text-slate-400">-</span>';
+        const errs = r.errors || [];
+        const problem = r.status === 'draft'
+          ? (errs.length
+            ? `<div class="clamp2 text-xs text-amber-800 mt-1" title="${esc(errs.map(e => e.msg).join('\n'))}">${esc(errs[0].msg)}${errs.length > 1 ? ` <span class="text-slate-500">(และอีก ${errs.length - 1} เรื่อง)</span>` : ''}</div>`
+            : '<div class="text-xs text-amber-800 mt-1">ยังไม่ได้ใส่ข้อสอบในตาราง</div>')
+          : '';
         const link = `index.html?code=${encodeURIComponent(r.course.course_code)}&exam=${r.exam}`;
-        return `<tr class="border-t border-slate-100 hover:bg-slate-50">
-          <td class="px-3 py-2 font-semibold whitespace-nowrap">${esc(r.course.course_code)}</td>
-          <td class="px-3 py-2">${esc(r.course.course_name)}<div class="text-xs text-slate-500">${esc(r.course.learning_area || '')} · ${esc(r.course.grade_level || '')}</div></td>
-          <td class="px-3 py-2 text-xs">${esc(r.teachers)}</td>
-          <td class="px-3 py-2 whitespace-nowrap"><span${errTip} class="text-xs px-2 py-0.5 rounded-full border ${s.cls}">${s.label}${errTxt}</span></td>
-          <td class="px-3 py-2 text-right whitespace-nowrap">${d ? `${d.total_items ?? '-'} / ${d.total_score ?? '-'}` : '-'}<div class="text-xs text-slate-500">เต็ม ${WP29.getCourseExamTotal(r.course, r.exam) ?? '-'}</div></td>
-          <td class="px-3 py-2 whitespace-nowrap text-xs">${bloom}</td>
-          <td class="px-3 py-2 text-xs whitespace-nowrap">${d ? esc(fmtTime(d.updated_at)) : '-'}</td>
-          <td class="px-3 py-2"><a class="text-blue-700 hover:underline text-xs whitespace-nowrap" href="${link}" target="_blank" rel="noopener">เปิด</a></td>
+        return `<tr class="border-t border-slate-100 hover:bg-slate-50 align-top">
+          <td class="px-3 py-2"><span class="font-semibold">${esc(r.course.course_code)}</span> ${esc(r.course.course_name)}<div class="text-xs text-slate-500">${esc(r.course.learning_area || '')} · ${esc(r.course.grade_level || '')}</div></td>
+          <td class="px-3 py-2 text-xs" data-l="ครู:">${esc(r.teachers)}</td>
+          <td class="px-3 py-2 max-w-[360px]"><span class="text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${s.cls}">${s.label}</span>${problem}</td>
+          <td class="px-3 py-2 text-xs whitespace-nowrap" data-l="อัปเดต:">${d ? esc(fmtTime(d.updated_at)) : '-'}</td>
+          <td class="px-3 py-2"><a class="text-blue-700 hover:underline text-xs whitespace-nowrap" href="${link}" target="_blank" rel="noopener">เปิดดู →</a></td>
         </tr>`;
-      }).join('') || '<tr><td colspan="8" class="px-3 py-6 text-center text-slate-500">ไม่พบรายวิชา</td></tr>';
-      $('foot').textContent = `แสดง ${list.length} จาก ${rows.length} รายวิชา · สถานะ "ครบถ้วน" = บันทึกแล้วและผ่านการตรวจทุกข้อ (รวมเกณฑ์บลูม: ต้องมีเข้าใจและประยุกต์ใช้ · ความจำไม่บังคับ ถ้ามีไม่เกิน ${WP29.BLOOM_RULES.rememberMaxPct}%)`;
+      }).join('') || '<tr><td colspan="5" class="px-3 py-6 text-center text-slate-500">ไม่พบรายวิชา</td></tr>';
+      const parts = [];
+      if (stFilter) parts.push(`สถานะ: <b>${STATUS[stFilter].label}</b>`);
+      if (areaFilter) parts.push(`กลุ่มสาระฯ: <b>${esc(areaFilter)}</b>`);
+      $('filterNote').classList.toggle('hidden', !parts.length);
+      $('filterNote').innerHTML = parts.length
+        ? `กำลังแสดงเฉพาะ ${parts.join(' · ')} <button id="clearFilter" class="ml-auto text-xs px-2 py-1 rounded border border-blue-300 bg-white hover:bg-blue-100">ดูทั้งหมด</button>`
+        : '';
+      $('foot').textContent = `แสดง ${list.length} จาก ${rows.length} รายวิชา · เรียงตามกลุ่มสาระฯ และรหัสวิชา`;
     }
 
     function downloadCsv() {
@@ -224,33 +250,86 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
 
-    function subscribe() {
-      if (!WP29.cloud.isAvailable()) {
-        $('liveBadge').textContent = 'เชื่อมต่อฐานข้อมูลไม่ได้';
-        $('liveBadge').className = 'text-xs px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
-        recompute();
-        return;
+    const BADGE = {
+      wait: 'text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200',
+      ok: 'text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200',
+      bad: 'text-xs px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200',
+    };
+    const setBadge = (text, tone) => { $('liveBadge').textContent = text; $('liveBadge').className = BADGE[tone]; };
+    const hhmm = () => new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+    let gotServer = false;
+
+    function decodeValue(v) {
+      if (!v || typeof v !== 'object') return null;
+      if ('stringValue' in v) return v.stringValue;
+      if ('integerValue' in v) return Number(v.integerValue);
+      if ('doubleValue' in v) return Number(v.doubleValue);
+      if ('booleanValue' in v) return v.booleanValue;
+      if ('timestampValue' in v) return v.timestampValue;
+      if ('arrayValue' in v) return (v.arrayValue.values || []).map(decodeValue);
+      if ('mapValue' in v) {
+        const out = {};
+        for (const [k, x] of Object.entries(v.mapValue.fields || {})) out[k] = decodeValue(x);
+        return out;
       }
+      return null;
+    }
+
+    // ใช้เมื่อเครือข่ายบล็อกช่องข้อมูลสดของ Firestore: ดึงครั้งเดียวผ่าน REST
+    async function loadViaRest() {
+      try {
+        const base = `https://firestore.googleapis.com/v1/projects/tradesimschool/databases/(default)/documents/${WP29.cloud.COLLECTION}?pageSize=300`;
+        const out = {};
+        let tok = '';
+        do {
+          const res = await fetch(base + (tok ? '&pageToken=' + encodeURIComponent(tok) : ''), { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const j = await res.json();
+          for (const d of j.documents || []) {
+            const data = {};
+            for (const [k, v] of Object.entries(d.fields || {})) data[k] = decodeValue(v);
+            if (String(data.year) === '2569' && String(data.term) === '2') out[d.name.split('/').pop()] = data;
+          }
+          tok = j.nextPageToken || '';
+        } while (tok);
+        if (gotServer) return;
+        docs = out;
+        setBadge(`ข้อมูล ณ ${hhmm()} (กดรีเฟรชเพื่ออัปเดต)`, 'ok');
+        recompute();
+      } catch (e) {
+        if (!gotServer) setBadge('โหลดข้อมูลไม่สำเร็จ — ลองรีเฟรช', 'bad');
+      }
+    }
+
+    function subscribe() {
+      if (!WP29.cloud.isAvailable()) { loadViaRest(); return; }
       const db = firebase.firestore();
       if (unsub) unsub();
+      const fallback = setTimeout(() => { if (!gotServer) loadViaRest(); }, 6000);
       unsub = db.collection(WP29.cloud.COLLECTION).where('year', '==', '2569').where('term', '==', '2')
-        .onSnapshot(snap => {
+        .onSnapshot({ includeMetadataChanges: true }, snap => {
+          if (snap.metadata.fromCache) return; // อย่าแสดงข้อมูลจากแคชว่างว่าเป็นข้อมูลสด
+          gotServer = true;
+          clearTimeout(fallback);
           docs = {};
           snap.forEach(doc => { docs[doc.id] = doc.data(); });
-          $('liveBadge').textContent = `● ข้อมูลสด · ${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}`;
-          $('liveBadge').className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+          setBadge(`● ข้อมูลสด · ${hhmm()}`, 'ok');
           recompute();
-        }, err => {
-          $('liveBadge').textContent = `โหลดไม่สำเร็จ: ${err.code || err.message}`;
-          $('liveBadge').className = 'text-xs px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
-          recompute();
-        });
+        }, () => { clearTimeout(fallback); loadViaRest(); });
     }
 
     $('examSel').addEventListener('change', recompute);
     $('q').addEventListener('input', renderTable);
-    $('areaSel').addEventListener('change', renderTable);
-    $('statusSel').addEventListener('change', renderTable);
+    document.addEventListener('click', e => {
+      const st = e.target.closest('[data-st]');
+      const ar = e.target.closest('[data-area]');
+      if (st) stFilter = stFilter === st.dataset.st ? '' : st.dataset.st;
+      else if (ar) areaFilter = areaFilter === ar.dataset.area ? '' : ar.dataset.area;
+      else if (e.target.closest('#clearFilter')) { stFilter = ''; areaFilter = ''; }
+      else return;
+      renderAll();
+      if (st || ar) $('list').closest('section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     $('csvBtn').addEventListener('click', downloadCsv);
     const p = new URLSearchParams(location.search);
     if (String(p.get('exam') || '').toUpperCase() === 'FINAL') $('examSel').value = 'FINAL';
