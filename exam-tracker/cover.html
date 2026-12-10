@@ -185,10 +185,9 @@ function slotNo(l) { return String(l || '?').charCodeAt(0) - 64; }
 // ตามแบบ "ใบปะหน้ากระดาษคำตอบ" เดิมของโรงเรียน + เติมข้อมูลจากระบบ + QR + ข้อมูลห้อง/เวลา
 function dotted(v, w = '40mm') { return `<span class="v" style="min-width:${w}">${v ? esc(v) : '&nbsp;'}</span>`; }
 function page(p) {
-  const proctors = (p.proctor_codes || []).map(nm);
   const teachers = (p.teacher_codes || []).map(nm);
   const signRow = (role, name = '') => `<div class="sg"><span>ลงชื่อ</span><span class="ln"></span><span class="role">${role}</span>
-    ${name ? `<div class="nm">(${esc(name)})</div>` : ''}</div>`;
+    ${name ? `<div class="nm">(${name === true ? '&nbsp;'.repeat(60) : esc(name)})</div>` : ''}</div>`;
   return `<section class="page">
     <div class="top">
       <div class="room"><div class="no">${esc(p.room_label || p.room)}</div>
@@ -204,7 +203,7 @@ function page(p) {
       <div>ชั้นมัธยมศึกษาปีที่ ${dotted(p.class_name.replace(/ม\./g, ''), '50mm')}</div>
     </div>
     <div class="row">วิชา ${dotted(p.subj_name, '88mm')} รหัส ${dotted(p.subj_code, '32mm')}</div>
-    <div class="row muted2">ครูผู้สอน ${dotted(teachers.join(', '), '140mm')}</div>
+    <div class="row muted2">ครูผู้สอน ${dotted(teachers.join(', '), '82mm')} เบอร์ติดต่อผู้สอน ${dotted('', '38mm')}</div>
     <div class="counts">
       <div>จำนวนนักเรียนทั้งหมด ${dotted('', '30mm')} คน</div>
       <div>จำนวนนักเรียนที่เข้าสอบ ${dotted('', '30mm')} คน</div>
@@ -214,12 +213,10 @@ function page(p) {
     </div>
     <div class="signs">
       ${signRow('ประธานกรรมการ')}
-      ${signRow('กรรมการคุมสอบ', proctors[0])}
-      ${signRow('กรรมการคุมสอบ', proctors[1])}
-      ${signRow('ผู้ตรวจกระดาษคำตอบ')}
-      ${signRow('ผู้ตรวจทาน')}
-      ${signRow('ผู้กรอกคะแนน')}
-      ${signRow('ผู้ทานคะแนน')}
+      ${signRow('กรรมการคุมสอบ', true)}
+      ${signRow('กรรมการคุมสอบ', true)}
+      ${signRow('เจ้าหน้าที่ตรวจข้อสอบ')}
+      ${signRow('ผู้ตรวจทานกระดาษคำตอบ')}
     </div>
     <div class="note">บันทึกเหตุการณ์ (กรรมการคุมสอบ) <span class="ln"></span><br><span class="ln full"></span></div>
     <div class="foot"><span>สแกน QR มุมบนทุกครั้งที่ส่ง–รับซอง</span>
