@@ -46,9 +46,8 @@
       video: '',
       steps: [
         'พิมพ์ชื่อครู 2–3 ตัว แล้ว<b>เลือกชื่อจากรายการ</b> — หรือเลือก <b>ระดับชั้น → รายวิชา</b>',
-        'ใส่ <b>📞 เบอร์ผู้สอน</b> ครั้งเดียว ขึ้นทุกแผ่น (เครื่องจำไว้)',
         'ตรวจใบปะหน้า: <b>1 ห้อง = 1 แผ่น</b> มีวัน เวลา ห้อง และ QR',
-        'กด <b>🖨 พิมพ์</b> (กระดาษ A4) แล้วติดหน้าซองให้ตรงห้อง',
+        'ใส่ <b>📞 เบอร์ผู้สอน</b> แล้วกด <b>🖨 พิมพ์</b> (A4) หรือ <b>⬇ ดาวน์โหลด PDF</b> เก็บไว้พิมพ์ทีหลัง',
       ],
       tip: 'งานวัดผล: กด <b>📦 แสดงทั้งชุด</b> = ทุกซองทั้งภาค (หรือเลือกวันสอบใน “ตัวกรองเพิ่มเติม” ก่อน) · เก็บเป็นไฟล์: 🖨 พิมพ์ → บันทึกเป็น PDF',
     },
@@ -59,7 +58,7 @@
   if (!cfg) return;
 
   const css = `
-  .hlp-btn{position:fixed;left:14px;bottom:14px;z-index:9990;font:600 15px 'Sarabun',system-ui,sans-serif;background:#1e40af;color:#fff;border:0;border-radius:999px;padding:9px 15px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+  .hlp-btn{position:fixed;left:16px;bottom:16px;z-index:9990;font:700 19px 'Sarabun',system-ui,sans-serif;background:#1e40af;color:#fff;border:3px solid #fff;border-radius:999px;padding:12px 22px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
   .hlp-btn:hover{background:#1e3a8a}
   .hlp-dlg{box-sizing:border-box;margin:auto;border:0;border-radius:16px;padding:0;max-width:560px;width:calc(100% - 24px);font:16px/1.6 'Sarabun',system-ui,sans-serif;color:#0f172a;box-shadow:0 20px 60px rgba(0,0,0,.35)}
   .hlp-dlg::backdrop{background:rgba(15,23,42,.55)}
