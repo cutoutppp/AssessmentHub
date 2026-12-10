@@ -75,7 +75,7 @@
 </main>
 <script src="../assessment-plan/data/teacher_directory.js"></script>
 <script type="module">
-import { login, list, listWhere, getOne, getSession, transition, watch, me, LOCAL, STATES, STATE_TH, stationKey, leaveStation } from './exam-db.js';
+import { login, list, listWhere, getOne, getSession, transition, watch, me, LOCAL, STATES, STATE_TH, stationKey, stationSteps, leaveStation } from './exam-db.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P = new URLSearchParams(location.search);
@@ -93,7 +93,10 @@ const STATION = !!stationKey();   // เปิดจากลิงก์จุ�
 // ① ส่งเข้าตู้ ย้ายไป submit.html (ส่งเป็นรายวิชา + จำนวนซอง) — ลิงก์เก่ายังใช้ได้
 if (P.get('step') === 'submit') { location.replace('submit.html' + (P.get('term') ? '?term=' + encodeURIComponent(P.get('term')) : '')); throw new Error('moved'); }
 if (STATION) delete STEPS.arrive;
-const KEY = STEPS[P.get('step')] ? P.get('step') : 'dispatch';
+// ลิงก์จุดเฉพาะหน้าที่ (เช่น จุดรับ–ส่งซอง / จุดตรวจสอบ) → ซ่อนขั้นอื่น
+const LOCK = STATION ? stationSteps().filter(k => STEPS[k]) : [];
+if (LOCK.length) Object.keys(STEPS).forEach(k => { if (!LOCK.includes(k)) delete STEPS[k]; });
+const KEY = STEPS[P.get('step')] ? P.get('step') : Object.keys(STEPS)[0];
 const S = STEPS[KEY];
 const ORDER = STATES;
 const rank = s => ORDER.indexOf(s);

@@ -90,11 +90,11 @@
     <p id="planNote" class="muted"></p>
   </section>
   <section class="card" id="stationCard">
-    <h2>ลิงก์จุดสแกน (กองกลาง — ไม่ต้องล็อกอิน)</h2>
-    <p class="muted">เปิดลิงก์บนเครื่องที่จุดรับ-ส่งซอง สแกนได้ทันที (จ่ายซอง / รับคืน / ตรวจสอบ / ครูรับไปตรวจ) · เฉพาะแอดมินสร้างได้ · ลิงก์หลุดไปใครก็สแกนได้ — เก็บไว้เฉพาะเครื่องที่จุด</p>
+    <h2>ลิงก์จุดสแกน (ไม่ต้องล็อกอิน)</h2>
+    <p class="muted">1 จุด = 1 ลิงก์ · เปิดบนเครื่องประจำจุด แล้วเห็นเฉพาะขั้นของจุดนั้น (กันกดผิดขั้น) · เฉพาะแอดมินสร้างได้ · ลิงก์หลุดไปใครก็สแกนได้ — เก็บไว้เฉพาะเครื่องที่จุด</p>
     <div class="row">
-      <span>ประเภท:</span><select id="stKind"><option value="center">จุดสแกนกองกลาง</option><option value="submit">ลิงก์ส่งข้อสอบเข้าตู้ (ครู)</option></select>
-      <span>ชื่อ:</span><input type="text" id="stName" value="กองกลาง1" maxlength="40">
+      <span>ประเภท:</span><select id="stKind"><option value="handoff">📦 จุดรับ–ส่งซอง (จ่ายออก + รับคืน) · วันสอบ</option><option value="verify">🔎 จุดตรวจสอบ + ครูรับคืนไปตรวจ</option><option value="submit">📥 ส่งข้อสอบเข้าตู้ (ครู)</option><option value="all">จุดกองกลาง ทุกขั้น (สำรอง)</option></select>
+      <span>ชื่อจุด:</span><input type="text" id="stName" value="จุดรับส่ง1" maxlength="40">
       <span>ใช้ได้</span><input type="number" id="stDays" value="30" min="1" max="120" style="width:70px"><span>วัน</span>
       <button id="stMake">สร้างลิงก์</button>
     </div>
@@ -109,6 +109,18 @@
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
+// ประเภทลิงก์: kind = สิทธิ์ที่ backend ออกให้ (center/submit) · steps = ขั้นที่เครื่องนั้นเห็น
+const ST_TYPES = {
+  handoff: { kind: 'center', steps: 'dispatch,return', name: 'จุดรับส่ง1', label: 'จุดรับ–ส่งซอง (จ่ายออก + รับคืน)',
+    title: 'สแกนจุดรับ–ส่งซองข้อสอบ', poster: ['สแกน QR นี้ด้วยมือถือ/แท็บเล็ตประจำจุด (ครั้งเดียว)', 'เลือกชื่อผู้สแกน', 'กรรมการมารับซอง → แท็บ "② จ่ายซอง" แล้วสแกน QR บนซอง', 'กรรมการนำซองมาคืน → แท็บ "③ รับซองคืน" แล้วสแกน'] },
+  verify: { kind: 'center', steps: 'verify,deliver', name: 'จุดตรวจ1', label: 'จุดตรวจสอบ + ครูรับคืนไปตรวจ',
+    title: 'สแกนจุดตรวจสอบซองข้อสอบ', poster: ['สแกน QR นี้ด้วยมือถือ/แท็บเล็ตประจำจุด (ครั้งเดียว)', 'เลือกชื่อผู้สแกน', 'ตรวจซองที่รับคืน → แท็บ "③.5 ตรวจสอบ" สแกนแล้วกด ผ่าน/ไม่ผ่าน', 'ครูมารับซองไปตรวจ → แท็บ "④ ครูรับไปตรวจ" แล้วสแกน'] },
+  submit: { kind: 'submit', steps: '', name: 'ส่งข้อสอบ', label: 'ลิงก์ส่งข้อสอบ (ทำได้แค่ส่งเข้าตู้)',
+    title: 'สแกนส่งข้อสอบเข้าตู้', poster: ['สแกน QR ด้วยกล้องมือถือ', 'เลือกชื่อตัวเอง (ครั้งแรกครั้งเดียว)', 'กดวิชาที่จะส่ง ใส่จำนวนซอง แล้วกดยืนยัน', 'วางซองในตู้ — ส่งแทนครูท่านอื่นได้โดยพิมพ์รหัสวิชา'] },
+  all: { kind: 'center', steps: '', name: 'กองกลาง1', label: 'จุดกองกลาง ทุกขั้น',
+    title: 'สแกนจุดรับ–ส่งซองข้อสอบ (กองกลาง)', poster: ['สแกน QR ด้วยมือถือของจุดสแกน', 'เลือกชื่อผู้สแกน', 'เลือกขั้นตอน แล้วสแกน QR บนซอง'] },
+};
+const stType = () => ST_TYPES[document.getElementById('stKind').value];
 document.getElementById('stMake').addEventListener('click', async () => {
   const note = document.getElementById('stNote'), out = document.getElementById('stOut');
   const sgs = localStorage.getItem('sgs_token');
@@ -116,18 +128,20 @@ document.getElementById('stMake').addEventListener('click', async () => {
   const station = document.getElementById('stName').value.trim();
   const days = +document.getElementById('stDays').value || 30;
   const r = await fetch(ExamCore.BACKEND + '/api/exam/station-link', { method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sgs }, body: JSON.stringify({ station, days, kind: document.getElementById('stKind').value }) });
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sgs }, body: JSON.stringify({ station, days, kind: stType().kind }) });
   if (r.status === 403) { alert('เฉพาะแอดมินสร้างลิงก์ได้'); return; }
   if (!r.ok) { alert('สร้างลิงก์ไม่สำเร็จ (' + r.status + ')'); return; }
   const t = await r.json();
-  const url = new URL((t.kind === 'submit' ? 'submit.html' : 'scan.html') + '?term=' + encodeURIComponent(document.getElementById('term').value) + '&key=' + encodeURIComponent(t.key), location.href).href;
+  const T = stType();
+  const url = new URL((t.kind === 'submit' ? 'submit.html' : 'scan.html') + '?term=' + encodeURIComponent(document.getElementById('term').value)
+    + (t.kind === 'submit' || !T.steps ? '' : '&steps=' + T.steps) + '&key=' + encodeURIComponent(t.key), location.href).href;
   document.getElementById('stUrl').value = url;
   document.getElementById('stQr').innerHTML = ''; new QRCode(document.getElementById('stQr'), { text: url, width: 180, height: 180 });
-  note.textContent = `${t.kind === 'submit' ? 'ลิงก์ส่งข้อสอบ (ทำได้แค่ส่งเข้าตู้)' : 'จุดสแกนกองกลาง'} "${t.station}" · หมดอายุ ${new Date(t.expires_at).toLocaleString('th-TH')}`;
+  note.textContent = `${T.label} "${t.station}" · หมดอายุ ${new Date(t.expires_at).toLocaleString('th-TH')}`;
   out.hidden = false;
 });
-document.getElementById('stKind').addEventListener('change', e => {
-  document.getElementById('stName').value = e.target.value === 'submit' ? 'ส่งข้อสอบ' : 'กองกลาง1';
+document.getElementById('stKind').addEventListener('change', () => {
+  document.getElementById('stName').value = stType().name; document.getElementById('stOut').hidden = true;
 });
 // ---------- รายวิชาจากแผนวัดผล ----------
 async function fetchPlan() {
@@ -175,12 +189,8 @@ document.getElementById('stPrint').addEventListener('click', () => {
   const box = document.createElement('div');
   new QRCode(box, { text: url, width: 900, height: 900, correctLevel: QRCode.CorrectLevel.L });
   const img = box.querySelector('canvas').toDataURL('image/png');
-  const submit = document.getElementById('stKind').value === 'submit';
-  const term = document.getElementById('term').value.trim();
-  const title = submit ? 'สแกนส่งข้อสอบเข้าตู้' : 'สแกนจุดรับ–ส่งซองข้อสอบ (กองกลาง)';
-  const steps = submit
-    ? ['สแกน QR ด้วยกล้องมือถือ', 'เลือกชื่อตัวเอง (ครั้งแรกครั้งเดียว)', 'กดวิชาที่จะส่ง ใส่จำนวนซอง แล้วกดยืนยัน', 'วางซองในตู้ — ส่งแทนครูท่านอื่นได้โดยพิมพ์รหัสวิชา']
-    : ['สแกน QR ด้วยมือถือของจุดสแกน', 'เลือกชื่อผู้สแกน', 'เลือกขั้นตอน แล้วสแกน QR บนซอง'];
+  const T = stType(), term = document.getElementById('term').value.trim();
+  const title = T.title, steps = T.poster;
   const exp = (document.getElementById('stNote').textContent.match(/หมดอายุ (.+)$/) || [])[1] || '';
   const w = window.open('', '_blank');
   w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${title}</title>
@@ -188,7 +198,7 @@ document.getElementById('stPrint').addEventListener('click', () => {
 <style>@page{size:A4;margin:15mm}body{font-family:'Sarabun','TH SarabunPSK',sans-serif;text-align:center;margin:0;color:#111}
 h1{font-size:34pt;margin:4mm 0 2mm}.sub{font-size:18pt;margin:0 0 6mm}img{width:125mm;height:125mm;image-rendering:pixelated}
 ol{font-size:18pt;text-align:left;display:inline-block;margin:6mm 0 0;line-height:1.5}.foot{font-size:13pt;color:#555;margin-top:6mm}</style></head>
-<body><h1>📥 ${title}</h1><p class="sub">งานวัดผล โรงเรียนพัฒนานิคม · ภาค ${term.slice(-1)}/25${term.slice(0, 2)} · ${document.getElementById('kind').selectedOptions[0].text}</p>
+<body><h1>📥 ${title}</h1><p class="sub">งานวัดผล โรงเรียนพัฒนานิคม · ภาค ${term.slice(-1)}/25${term.slice(0, 2)} · ${document.getElementById('kind').selectedOptions[0].text} · <b>${(document.getElementById('stNote').textContent.match(/"(.+)"/) || [])[1] || ''}</b></p>
 <img src="${img}" alt="QR"><br><ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol>
 <p class="foot">ไม่ต้องล็อกอิน · ลิงก์ใช้ได้ถึง ${exp}</p>
 ${window.__noPrint ? '' : '<script>document.fonts.ready.then(()=>setTimeout(()=>print(),300))<\/script>'}</body></html>`);

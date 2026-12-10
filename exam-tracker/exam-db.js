@@ -42,13 +42,18 @@ const PAGE_KIND = /submit\.html$/.test(location.pathname) ? 'submit' : 'center';
 const SLOT = 'exam_station_key_' + PAGE_KIND, LEGACY = 'exam_station_key';
 const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }, del: k => { try { localStorage.removeItem(k); } catch {} } };
-const urlKey = new URLSearchParams(location.search).get('key');
+// จุดสแกนแยกหน้าที่: ลิงก์มี &steps=dispatch,return → เครื่องนั้นเห็นเฉพาะขั้นเหล่านั้น (กันกดผิดขั้น ไม่ใช่ระบบสิทธิ์)
+// ลิงก์ใหม่ทุกครั้งเขียนทับ · ลิงก์ไม่มี steps (โปสเตอร์รุ่นเก่า) = ทุกขั้นเหมือนเดิม
+const STEPS_SLOT = 'exam_station_steps';
+const urlP = new URLSearchParams(location.search), urlKey = urlP.get('key');
 if (urlKey) {
   ls.set(SLOT, urlKey);
-  const u = new URL(location.href); u.searchParams.delete('key'); history.replaceState(null, '', u);
+  if (PAGE_KIND === 'center') { if (urlP.get('steps')) ls.set(STEPS_SLOT, urlP.get('steps')); else ls.del(STEPS_SLOT); }
+  const u = new URL(location.href); u.searchParams.delete('key'); u.searchParams.delete('steps'); history.replaceState(null, '', u);
 }
 export const stationKey = () => ls.get(SLOT) || ls.get(LEGACY);
-export function leaveStation() { ls.del(SLOT); }
+export const stationSteps = () => (ls.get(STEPS_SLOT) || '').split(',').map(s => s.trim()).filter(Boolean);
+export function leaveStation() { ls.del(SLOT); if (PAGE_KIND === 'center') ls.del(STEPS_SLOT); }
 
 /** ล็อกอิน: ลิงก์จุดสแกน (ไม่ต้องล็อกอิน) หรือ token ของ AssessmentHub (localStorage.sgs_token) */
 export async function login({ allowStation = false } = {}) {
