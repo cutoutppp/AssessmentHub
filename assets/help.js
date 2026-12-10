@@ -2,7 +2,7 @@
  * ปุ่ม "❓ วิธีใช้" มุมจอ — ใช้ร่วมทุกหน้าที่ครูใช้
  * ใส่ในหน้า:  <script src="../assets/help.js" data-page="wp29" defer></script>
  *
- * ★ ใส่คลิป: วางลิงก์ YouTube (หรือ Google Drive แบบแชร์) ในช่อง video ของหน้านั้น — ว่างไว้ = ขึ้น "คลิปกำลังจัดทำ"
+ * ★ ใส่คลิป: วางลิงก์ YouTube / Google Drive แบบแชร์ หรือไฟล์ .mp4 ใน assets/clips/ ในช่อง video ของหน้านั้น — ว่างไว้ = ขึ้น "คลิปกำลังจัดทำ"
  */
 (function () {
   const PAGES = {
@@ -43,7 +43,7 @@
     },
     cover: {
       title: 'พิมพ์ใบปะหน้าซองข้อสอบ',
-      video: '',
+      video: '../assets/clips/cover.mp4',
       steps: [
         'พิมพ์ชื่อครู 2–3 ตัว แล้ว<b>เลือกชื่อจากรายการ</b> — หรือเลือก <b>ระดับชั้น → รายวิชา</b>',
         'ตรวจใบปะหน้า: <b>1 ห้อง = 1 แผ่น</b> มีวัน เวลา ห้อง และ QR',
@@ -86,7 +86,8 @@
     const dlg = document.createElement('dialog'); dlg.className = 'hlp-dlg';
     dlg.innerHTML = `<div class="hlp-hd"><b>❓ ${cfg.title}</b><button type="button" class="hlp-x" aria-label="ปิด">✕</button></div>
       <div class="hlp-bd">
-        ${cfg.video ? `<iframe class="hlp-vid" data-src="${embed(cfg.video)}" allow="encrypted-media; fullscreen" allowfullscreen title="คลิปวิธีใช้"></iframe>`
+        ${/\.(mp4|webm)(\?|$)/i.test(cfg.video || '') ? `<video class="hlp-vid" data-src="${cfg.video}" controls playsinline preload="none" title="คลิปวิธีใช้"></video>`
+          : cfg.video ? `<iframe class="hlp-vid" data-src="${embed(cfg.video)}" allow="encrypted-media; fullscreen" allowfullscreen title="คลิปวิธีใช้"></iframe>`
                     : '<div class="hlp-novid">🎬 คลิปสั้นวิธีใช้ กำลังจัดทำ</div>'}
         <ol>${cfg.steps.map(s => `<li>${s}</li>`).join('')}</ol>
         ${cfg.tip ? `<div class="hlp-tip">💡 ${cfg.tip}</div>` : ''}
@@ -94,11 +95,12 @@
       </div>`;
     document.body.append(btn, dlg);
     const vid = dlg.querySelector('.hlp-vid');
-    btn.onclick = () => { if (vid && !vid.src) vid.src = vid.dataset.src; dlg.showModal(); };   // โหลดคลิปเมื่อเปิดเท่านั้น
-    const close = () => { dlg.close(); if (vid) vid.src = ''; };   // ปิดแล้วหยุดเล่น
+    const isV = vid && vid.tagName === 'VIDEO';
+    btn.onclick = () => { if (vid && !vid.getAttribute('src')) vid.src = vid.dataset.src; dlg.showModal(); if (isV) vid.play().catch(() => {}); };   // โหลดคลิปเมื่อเปิดเท่านั้น
+    const close = () => { dlg.close(); if (isV) vid.pause(); else if (vid) vid.removeAttribute('src'); };   // ปิดแล้วหยุดเล่น
     dlg.querySelector('.hlp-x').onclick = close;
     dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
-    dlg.addEventListener('cancel', () => { if (vid) vid.src = ''; });
+    dlg.addEventListener('cancel', () => { if (isV) vid.pause(); else if (vid) vid.removeAttribute('src'); });
     const tour = dlg.querySelector('.hlp-tour');
     if (tour) tour.onclick = () => { close(); document.querySelector(cfg.tour).click(); };
   }
