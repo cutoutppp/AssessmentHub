@@ -102,7 +102,7 @@
       const ctx = `${subj} ${norm(r.class_name)} ห้อง ${room.label}`;
       const teachers = splitPeople(r.teachers).map(p => resolvePerson(p, ctx));
       const proctors = splitPeople(r.proctors).map(p => resolvePerson(p, ctx));
-      if (!proctors.length) add('err', 'ไม่มีกรรมการคุมสอบ', `${line}: ${ctx}`);
+      if (!proctors.length) add('warn', 'ไม่มีกรรมการคุมสอบ', `${line}: ${ctx}`);
       packets.push({
         row: i + 2, date, start: hhmm(s), end: hhmm(e), start_min: s, end_min: e,
         room: room.code, room_label: room.label, building: room.building, floor: room.floor,
