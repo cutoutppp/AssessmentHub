@@ -179,6 +179,14 @@ async function handle(raw) {
   const s = raw.trim(); if (!s || busy) return; busy = true; $('choices').innerHTML = '';
   try {
     if (/^P\d{3}-/i.test(s)) return await act(s.toUpperCase());
+    // QR ที่เป็นลิงก์ (โปสเตอร์/คู่มือ) ไม่ใช่ QR ซอง — บอกให้ชัด และไม่แสดงลิงก์ (มีกุญแจอยู่ในนั้น)
+    if (/^https?:\/\//i.test(s)) {
+      const where = 'ให้สแกน QR มุมขวาบนของใบปะหน้าซอง (ใต้ QR มีรหัสขึ้นต้นด้วย P' + TERM + '-)';
+      if (/guide\.html/i.test(s)) return fb('warn', 'นี่คือ QR วิธีเย็บกระดาษคำตอบ ไม่ใช่ QR ซอง', where);
+      if (/submit\.html/i.test(s)) return fb('warn', 'นี่คือโปสเตอร์ส่งข้อสอบเข้าตู้ ไม่ใช่ QR ซอง', where + ' · ถ้าจะส่งข้อสอบ ให้เปิดแอปกล้องของมือถือสแกนโปสเตอร์แทน');
+      if (/scan\.html/i.test(s)) return fb('warn', 'นี่คือโปสเตอร์ตั้งค่าจุดสแกน ไม่ใช่ QR ซอง', where + ' · ถ้าจะเปลี่ยนจุด ให้เปิดแอปกล้องของมือถือสแกนโปสเตอร์แทน');
+      return fb('warn', 'QR นี้ไม่ใช่ QR ซอง', where);
+    }
     // พิมพ์รหัสวิชา → ให้เลือกห้อง
     const code = s.replace(/\s/g, '');
     let hits = Object.values(packets).filter(p => p.subj_code === code);
