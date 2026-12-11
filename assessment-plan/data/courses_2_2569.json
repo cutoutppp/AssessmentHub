@@ -76260,7 +76260,7 @@
       {
         "unit_no": "1",
         "unit_name": "ภัยพิบัติ ทางธรรมชาติ",
-        "hours": 8,
+        "hours": 9,
         "score_k": 10,
         "score_p": 3,
         "score_a": 2,
@@ -76283,7 +76283,7 @@
       {
         "unit_no": "2",
         "unit_name": "ทรัพยากร ธรรมชาติและสิ่งแวดล้อมกับการพัฒนาที่ยั่งยืน",
-        "hours": 4,
+        "hours": 10,
         "score_k": 10,
         "score_p": 6,
         "score_a": 4,
@@ -76314,7 +76314,7 @@
       {
         "unit_no": "3",
         "unit_name": "นโยบายการเงิน นโยบาย การคลัง",
-        "hours": 7,
+        "hours": 9,
         "score_k": 10,
         "score_p": 3,
         "score_a": 2,
@@ -76337,7 +76337,7 @@
       {
         "unit_no": "4",
         "unit_name": "การเปิดเสรีทางเศรษฐกิจในยุคโลกา- ภิวัตน์และองค์กรทางเศรษฐกิจ",
-        "hours": 19,
+        "hours": 10,
         "score_k": 10,
         "score_p": 6,
         "score_a": 4,
@@ -76385,8 +76385,7 @@
     "target_mid_score": null,
     "target_fin_score": null,
     "midExamScores": [
-      5,
-      5,
+      10,
       5
     ],
     "finExamScores": [
