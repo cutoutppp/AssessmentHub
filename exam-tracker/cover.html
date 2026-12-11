@@ -97,7 +97,7 @@
   <div class="top-row">
     <h1>🖨 ใบปะหน้าชุดข้อสอบ <small>1 ห้อง = 1 แผ่น A4</small></h1>
     <span id="count" class="cnt">กำลังโหลด…</span>
-    <label class="ph" id="phBox" title="ใส่ครั้งเดียว ขึ้นทุกแผ่น (เครื่องจำไว้)"><span>📞 เบอร์ผู้สอน *<small id="phHint">จำเป็น · ขึ้นทุกแผ่น</small></span><input id="phone" type="tel" inputmode="tel" placeholder="08x-xxx-xxxx" autocomplete="tel"></label>
+    <label class="ph" id="phBox" title="ใส่ครั้งเดียว ขึ้นทุกแผ่น (เครื่องจำไว้แยกตามครู)"><span>📞 เบอร์ผู้สอน *<small id="phHint">จำเป็น · ขึ้นทุกแผ่น</small></span><input id="phone" type="tel" inputmode="tel" placeholder="08x-xxx-xxxx" autocomplete="tel"></label>
     <button id="all" class="ghost" title="แสดงใบปะหน้าทุกซองตามตัวกรองที่เลือก (ไม่เลือก = ทั้งภาค)">📦 แสดงทั้งชุด</button>
     <button id="dl" class="dl" title="ดาวน์โหลดใบปะหน้าที่แสดงอยู่เป็นไฟล์ PDF เก็บไว้พิมพ์ทีหลัง">⬇ ดาวน์โหลด PDF</button>
     <button id="print" class="primary">🖨 พิมพ์</button>
@@ -159,6 +159,27 @@ const hay = p => norm([p.subj_code, p.subj_name, ...(p.teacher_codes || []).flat
 const qKeys = v => [...new Set([norm(v), norm(nameKey(v))])].filter(Boolean);
 const hit = (p, keys) => !keys.length || keys.some(k => (p._hay ||= hay(p)).includes(k));
 let showAll = false, guideImg = '', phoneOn = true, io = null;
+// เบอร์ผู้สอนจำแยกตามครู {รหัสครู: เบอร์} — เปลี่ยนครูแล้วเบอร์เปลี่ยนตาม ไม่เอาเบอร์คนหนึ่งไปขึ้นใบของอีกคน
+const PH = 'cover_phones', digits = v => (String(v).match(/\d/g) || []).length;
+let phones = {}, phOwner = '', phPend = '';   // phPend = เบอร์ที่พิมพ์ไว้ก่อนเลือกครู (ผูกกับครูตอนกดพิมพ์/ดาวน์โหลด)
+try { phones = JSON.parse(localStorage.getItem(PH) || '{}') || {}; } catch {}
+const savePhones = () => { try { localStorage.setItem(PH, JSON.stringify(phones)); } catch {} };
+try {   // เบอร์รุ่นเดิมจำไว้เบอร์เดียวทั้งเครื่อง → ยกให้ครูที่ล็อกอินเครื่องนี้เท่านั้น
+  const old = localStorage.getItem('cover_phone'), mine = localStorage.getItem('teacher_code');
+  if (old !== null) { if (digits(old) >= 9 && mine && dir[mine]) { phones[mine] ||= old; savePhones(); } localStorage.removeItem('cover_phone'); }
+} catch {}
+// เบอร์นี้เป็นของใคร: ครูที่อยู่ในทุกแผ่น · สอนคู่ 2 คน → คนที่ค้นชื่อ ถ้าไม่ได้ค้นชื่อ = เก็บเป็นเบอร์ของคู่นั้น
+function ownerOf(list, keys) {
+  if (!list.length) return '';
+  const common = (list[0].teacher_codes || []).filter(c => list.every(p => (p.teacher_codes || []).includes(c)));
+  const named = common.filter(c => keys.some(k => norm(nm(c)).includes(k)));
+  if (named.length === 1) return named[0];
+  return list.every(p => (p.teacher_codes || []).length === common.length) ? common.sort().join('+') : '';   // ไม่ได้ค้นชื่อ และครูแต่ละห้องต่างกัน = หลายครู
+}
+function setOwner(owner, many = false) {
+  phOwner = owner; $('phone').disabled = many;
+  $('phone').value = many ? '' : (owner && phones[owner]) || phPend;
+}
 // ระดับชั้นจากชื่อห้อง (ม.1/2 · ม.1/2-3 (เลือก) · ม.3/4-8 (เสรี))
 const lvlOf = p => (String(p.class_name || '').match(/ม\.\s*(\d)/) || [])[1] ? 'ม.' + String(p.class_name).match(/ม\.\s*(\d)/)[1] : '';
 // ?data=ไฟล์.json (ข้อมูลกลางที่ดาวน์โหลดจากหน้านำเข้า) → พิมพ์ได้โดยไม่ต้องต่อฐานข้อมูล (แผนสำรอง)
@@ -270,13 +291,13 @@ function render() {
   ['q', 'lvl', 'grp', 'subj', 'date', 'slot'].forEach(id => $(id).closest('.f').classList.toggle('on', !!$(id).value));
   // พิมพ์ค้นหาอย่างเดียวแล้วยังกว้างเกิน (เช่น พิมพ์ 1–2 ตัวแรก) → ยังไม่วาด ให้พิมพ์ต่อ/เลือกชื่อ (พิมพ์ไม่ค้าง)
   if (q && !(s || lv || sj || d || g) && !showAll && list.length > 60) {
-    $('count').textContent = `พบ ${list.length} แผ่น`;
+    setOwner(''); $('count').textContent = `พบ ${list.length} แผ่น`;
     $('pages').innerHTML = `<div class="empty">🔎 พบ ${list.length} แผ่น — พิมพ์ชื่อต่ออีกนิด แล้ว<b>เลือกชื่อจากรายการ</b><br><small>ต้องการทั้งหมดนี้: กด <b>📦 แสดงทั้งชุด</b></small></div>`;
     return;
   }
   // ยังไม่ได้เลือกอะไรเลย → ไม่วาดทั้งภาค (หลายร้อยแผ่น) ให้ค้นก่อน
   if (!(s || lv || sj || d || g || q) && !showAll) {
-    $('count').textContent = `ทั้งภาค ${packets.length} แผ่น`;
+    setOwner(''); $('count').textContent = `ทั้งภาค ${packets.length} แผ่น`;
     $('pages').innerHTML = `<div class="empty">🔎 พิมพ์ชื่อครูแล้ว<b>เลือกจากรายการ</b> / รหัสวิชา / ชื่อวิชา หรือเลือกกลุ่มสาระฯ เพื่อแสดงใบปะหน้า<br>
       <small>งานวัดผลพิมพ์ทั้งวัน: เปิด “ตัวกรองเพิ่มเติม” แล้วเลือกวันสอบ · ต้องการทุกซอง: กด <b>📦 แสดงทั้งชุด</b> (${packets.length} แผ่น)</small></div>`;
     return;
@@ -284,8 +305,8 @@ function render() {
   $('count').textContent = `${list.length} แผ่น`;
   $('all').textContent = showAll ? '✓ ทั้งชุด' : '📦 แสดงทั้งชุด';
   // เบอร์ผู้สอน: ใช้เมื่อทุกแผ่นเป็นของครูคนเดียวกัน · หลายครู (งานวัดผลพิมพ์รวม) = เว้นให้ครูเขียนเอง
-  const common = list.reduce((acc, p) => acc === null ? new Set(p.teacher_codes || []) : new Set([...acc].filter(c => (p.teacher_codes || []).includes(c))), null);
-  phoneOn = !!(list.length && common && common.size);
+  const owner = ownerOf(list, keys);
+  phoneOn = !!owner; if (document.activeElement !== $('phone') || owner !== phOwner) setOwner(owner, list.length > 0 && !owner);
   $('phBox').classList.toggle('off', !phoneOn); $('phBox').classList.remove('need');
   $('phHint').textContent = phoneOn ? 'จำเป็น · ขึ้นทุกแผ่น' : 'หลายครู: เว้นให้ครูเขียนเอง';
   $('pages').innerHTML = list.length ? list.map(page).join('') : '<div class="empty">ไม่มีซองตามเงื่อนไข</div>';
@@ -304,10 +325,11 @@ window.addEventListener('beforeprint', allQr);
 // ก่อนพิมพ์/ดาวน์โหลด: ต้องมีแผ่น และ (ถ้าเป็นของครูคนเดียว) ต้องใส่เบอร์ผู้สอน
 function ready() {
   if (!document.querySelector('.page')) { alert('ยังไม่มีใบปะหน้า — ค้นชื่อครูหรือเลือกวิชาก่อน'); return false; }
-  if (phoneOn && ($('phone').value.match(/\d/g) || []).length < 9) {
+  if (phoneOn && digits($('phone').value) < 9) {
     $('phBox').classList.remove('need'); void $('phBox').offsetWidth; $('phBox').classList.add('need');
     $('phHint').textContent = 'กรุณาใส่เบอร์โทรก่อน'; $('phone').focus(); return false;
   }
+  if (phoneOn) { phones[phOwner] = $('phone').value.trim(); phPend = ''; savePhones(); }
   return true;
 }
 let qt = null;
@@ -315,14 +337,15 @@ $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() =>
 $('grp').addEventListener('change', () => { $('subj').value = ''; fillTeachers(); fillFilters(); render(); });
 ['subj', 'date', 'slot'].forEach(id => $(id).addEventListener('change', render));
 $('lvl').addEventListener('change', () => { $('subj').value = ''; fillFilters(); render(); });
-// เบอร์ผู้สอน: ใส่ครั้งเดียว แก้ตัวเลขบนทุกแผ่นที่แสดงทันที (ไม่ต้องสร้างหน้าใหม่) · เครื่องจำไว้
-$('phone').value = localStorage.getItem('cover_phone') || '';
+// เบอร์ผู้สอน: ใส่ครั้งเดียว แก้ตัวเลขบนทุกแผ่นที่แสดงทันที (ไม่ต้องสร้างหน้าใหม่) · เครื่องจำไว้แยกตามครู
 $('phone').addEventListener('input', () => {
-  localStorage.setItem('cover_phone', $('phone').value.trim());
-  if (phoneOn) document.querySelectorAll('.page .ph-v').forEach(el => { el.innerHTML = $('phone').value.trim() ? esc($('phone').value.trim()) : '&nbsp;'; });
-  if (($('phone').value.match(/\d/g) || []).length >= 9) { $('phBox').classList.remove('need'); $('phHint').textContent = phoneOn ? 'จำเป็น · ขึ้นทุกแผ่น' : 'หลายครู: เว้นให้ครูเขียนเอง'; }
+  const v = $('phone').value.trim();
+  if (!phOwner) { phPend = v; return; }
+  phPend = '';
+  if (digits(v) >= 9) { phones[phOwner] = v; savePhones(); } else if (!v) { delete phones[phOwner]; savePhones(); }
+  document.querySelectorAll('.page .ph-v').forEach(el => { el.innerHTML = v ? esc(v) : '&nbsp;'; });
+  if (digits(v) >= 9) { $('phBox').classList.remove('need'); $('phHint').textContent = 'จำเป็น · ขึ้นทุกแผ่น'; }
 });
-if ($('phone').value) $('phone').dispatchEvent(new Event('input'));   // หน้าแรกวาดก่อนอ่านเบอร์ที่จำไว้
 $('clear').addEventListener('click', () => { ['q', 'lvl', 'grp', 'subj', 'date', 'slot'].forEach(id => $(id).value = ''); showAll = false; $('all').textContent = '📦 แสดงทั้งชุด'; fillFilters(); render(); });
 $('all').addEventListener('click', () => {
   showAll = !showAll;
