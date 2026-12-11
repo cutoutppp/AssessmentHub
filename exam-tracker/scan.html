@@ -50,7 +50,7 @@
   <section class="card" id="gate" hidden></section>
   <section class="card" id="scanCard" hidden>
     <div id="opBox" hidden style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
-      <span>ผู้สแกน:</span><select id="operator" style="font:inherit;padding:8px;border-radius:8px;border:2px solid var(--accent);flex:1 1 220px"></select>
+      <span>ผู้สแกน:</span><div id="operator" style="flex:1 1 220px"></div>
       <button id="leave" class="muted">ออกจากโหมดจุดสแกน</button>
     </div>
     <div class="scan">
@@ -76,6 +76,7 @@
 <script src="../assessment-plan/data/teacher_directory.js"></script>
 <script type="module">
 import { login, list, listWhere, getOne, getSession, transition, watch, me, LOCAL, STATES, STATE_TH, stationKey, stationSteps, leaveStation } from './exam-db.js';
+import { namePicker } from './name-picker.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P = new URLSearchParams(location.search);
@@ -132,8 +133,8 @@ if (me.station) {
   try { operator = localStorage.getItem('exam_operator') || ''; } catch {}
   const names = [...new Set(Object.values(dir).map(t => t.name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'));
   $('opBox').hidden = false;
-  $('operator').innerHTML = '<option value="">— เลือกชื่อผู้สแกน —</option>' + names.map(n => `<option ${n === operator ? 'selected' : ''}>${esc(n)}</option>`).join('');
-  $('operator').addEventListener('change', e => { operator = e.target.value; try { localStorage.setItem('exam_operator', operator); } catch {} });
+  operator = namePicker($('operator'), { items: names.map(n => ({ value: n, name: n })), value: operator,
+    onPick: v => { operator = v; try { localStorage.setItem('exam_operator', operator); } catch {} } });
   $('leave').addEventListener('click', () => { if (confirm('ออกจากโหมดจุดสแกนบนเครื่องนี้?')) { leaveStation(); location.reload(); } });
 }
 const byName = () => me.station ? `${me.station} · ${operator}` : null;
