@@ -45,8 +45,8 @@
   <!-- เปิดจากลิงก์ (ไม่ต้องล็อกอิน): เลือกชื่อตัวเองครั้งแรก เครื่องจำไว้ -->
   <section class="card" id="whoCard" hidden>
     <h2>คุณครูคือใคร</h2>
-    <select id="teacher"></select>
-    <p class="muted" style="margin:6px 0 0">เลือกครั้งเดียว เครื่องนี้จะจำไว้ · ถ้าใช้เครื่องร่วมกัน เปลี่ยนชื่อได้ตลอด</p>
+    <div id="teacher"></div>
+    <p class="muted" style="margin:6px 0 0">พิมพ์หาแล้วแตะชื่อ · ครั้งเดียว เครื่องนี้จะจำไว้</p>
   </section>
 
   <section id="msg" hidden></section>
@@ -79,6 +79,7 @@
 <script src="../assessment-plan/data/teacher_directory.js"></script>
 <script type="module">
 import { login, listWhere, getSession, transition, me, LOCAL } from './exam-db.js';
+import { namePicker } from './name-picker.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TERM = new URLSearchParams(location.search).get('term') || '692';
@@ -113,8 +114,9 @@ function header() {
 }
 if (LINK) {
   const teachers = Object.values(dir).filter(t => t.name).sort((a, b) => a.name.localeCompare(b.name, 'th'));
-  $('teacher').innerHTML = '<option value="">— เลือกชื่อ —</option>' + teachers.map(t => `<option value="${esc(t.code)}" ${String(t.code) === mine ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
-  $('teacher').addEventListener('change', e => { mine = e.target.value; store('exam_submitter', mine || null); header(); loadMine(); });
+  mine = namePicker($('teacher'), { items: teachers.map(t => ({ value: String(t.code), name: t.name, code: t.code })), value: mine,
+    // เปลี่ยนชื่อระหว่างยืนยันส่ง → กลับไปหน้าเลือกวิชา กันส่งในชื่อคนก่อนหน้า
+    onPick: v => { mine = v; store('exam_submitter', mine || null); $('confirm').hidden = true; header(); loadMine(); } });
   $('whoCard').hidden = false;
 }
 header();
@@ -192,9 +194,9 @@ $('cGps').hidden = !SCHOOL;
 $('cGo').addEventListener('click', async () => {
   const n = count(); if (!(n >= 1 && n <= 200)) return;
   $('cGo').disabled = true; $('cGo').textContent = SCHOOL ? 'กำลังตรวจตำแหน่ง…' : 'กำลังบันทึก…'; $('msg').hidden = true;
-  $('cBack').disabled = true;   // ระหว่างรอ GPS ห้ามเปลี่ยนวิชา
+  $('cBack').disabled = $('teacher').inert = true;   // ระหว่างรอ GPS ห้ามเปลี่ยนวิชา/ผู้ส่ง
   const at = await where();
-  $('cBack').disabled = false;
+  $('cBack').disabled = $('teacher').inert = false;
   if (at === 'out') {
     show('err', 'ยังไม่ได้บันทึก — เครื่องนี้อยู่นอกโรงเรียน<small>ใส่ซองลงตู้แล้วกดส่งที่หน้าตู้ · ถ้าอยู่ที่ตู้แล้วยังขึ้นแบบนี้ แจ้งงานวัดผล</small>');
     $('cGo').textContent = 'ยืนยันส่งเข้าตู้'; check(); scrollTo(0, 0); return;
