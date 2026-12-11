@@ -63,6 +63,7 @@
       <input type="checkbox" id="cAll" style="width:auto;margin-top:5px">
       <span>ซองครบทุกห้องที่สอบ เย็บและปิดซองเรียบร้อย</span>
     </label>
+    <p class="muted" id="cGps" style="margin:0 0 10px" hidden>📍 กดส่งที่หน้าตู้ · ถ้าเครื่องถามเรื่องตำแหน่ง ให้กด "อนุญาต" — ใช้ตรวจแค่ว่าอยู่ในโรงเรียน ไม่เก็บพิกัด</p>
     <button class="main" id="cGo" disabled>ยืนยันส่งเข้าตู้</button>
     <p style="text-align:center;margin:10px 0 0"><button class="ghost" id="cBack">← เลือกวิชาอื่น</button></p>
   </section>
@@ -149,6 +150,28 @@ $('q').addEventListener('keydown', async e => {
 });
 document.addEventListener('click', e => { const b = e.target.closest('button.subj'); if (b && !b.disabled) openConfirm(cache[b.dataset.id]); });
 
+// ---------- ตรวจว่าอยู่ในโรงเรียน (กันกดส่งจากที่บ้าน) ----------
+// GPS ในอาคารคลาดเคลื่อนหลายสิบเมตร: แยกได้แค่ใน/นอกโรงเรียน แยกห้องไม่ได้ · ปลอมตำแหน่งได้ จึงยังต้องนับซองในตู้
+// ไม่ให้ส่งเฉพาะเมื่อแน่ใจว่าอยู่นอกโรงเรียน · ไม่อนุญาต/สัญญาณหยาบ = ส่งได้ แต่บันทึกว่า "ไม่ทราบตำแหน่ง"
+// ไม่เก็บพิกัดของครู (ประวัติเปิดอ่านได้ทุกคน) · SCHOOL = null → ปิดการตรวจ
+const SCHOOL = { lat: 14.852771, lng: 100.989011, r: 400 };   // r = รัศมีเป็นเมตร
+function distance(a, b) {
+  const k = Math.PI / 180, h = Math.sin((b.lat - a.lat) * k / 2) ** 2 + Math.cos(a.lat * k) * Math.cos(b.lat * k) * Math.sin((b.lng - a.lng) * k / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(h));
+}
+function where() {
+  if (!SCHOOL) return Promise.resolve('off');
+  return new Promise(ok => {
+    if (!navigator.geolocation) return ok('unknown');
+    setTimeout(() => ok('unknown'), 15000);
+    navigator.geolocation.getCurrentPosition(({ coords: c }) => {
+      if (c.accuracy > 1000) return ok('unknown');
+      const d = distance(SCHOOL, { lat: c.latitude, lng: c.longitude });
+      ok(d - c.accuracy > SCHOOL.r ? 'out' : d <= SCHOOL.r ? 'in' : 'unknown');
+    }, () => ok('unknown'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+  });
+}
+
 // ---------- ยืนยัน: ใส่จำนวนซอง + ติ๊กครบ ----------
 let cur = null, last = null;
 function openConfirm(b) {
@@ -165,13 +188,22 @@ function check() { const n = count(); $('cGo').disabled = !($('cAll').checked &&
 $('cCount').addEventListener('input', check);
 $('cAll').addEventListener('change', check);
 $('cBack').addEventListener('click', () => { $('confirm').hidden = true; $('pick').hidden = false; });
+$('cGps').hidden = !SCHOOL;
 $('cGo').addEventListener('click', async () => {
   const n = count(); if (!(n >= 1 && n <= 200)) return;
-  $('cGo').disabled = true; $('cGo').textContent = 'กำลังบันทึก…';
+  $('cGo').disabled = true; $('cGo').textContent = SCHOOL ? 'กำลังตรวจตำแหน่ง…' : 'กำลังบันทึก…'; $('msg').hidden = true;
+  $('cBack').disabled = true;   // ระหว่างรอ GPS ห้ามเปลี่ยนวิชา
+  const at = await where();
+  $('cBack').disabled = false;
+  if (at === 'out') {
+    show('err', 'ยังไม่ได้บันทึก — เครื่องนี้อยู่นอกโรงเรียน<small>ใส่ซองลงตู้แล้วกดส่งที่หน้าตู้ · ถ้าอยู่ที่ตู้แล้วยังขึ้นแบบนี้ แจ้งงานวัดผล</small>');
+    $('cGo').textContent = 'ยืนยันส่งเข้าตู้'; check(); scrollTo(0, 0); return;
+  }
+  $('cGo').textContent = 'กำลังบันทึก…';
   try {
     // ซองรายห้องของวิชานี้ (ถ้านำเข้าตารางสอบแล้ว) เปลี่ยนเป็น "ส่งแล้ว" พร้อมกัน ไม่งั้นวันสอบจ่ายซองไม่ได้
     const pk = (await listWhere(TERM, 'packets', 'bundle_id', '==', cur.id)).filter(p => p.state === 'PENDING');
-    await transition(TERM, 'bundles', cur, 'SUBMITTED', `${n} ซอง`, LINK ? `${senderName()} (ลิงก์ ${me.station})` : null,
+    await transition(TERM, 'bundles', cur, 'SUBMITTED', `${n} ซอง${at === 'unknown' ? ' · ไม่ทราบตำแหน่ง' : ''}`, LINK ? `${senderName()} (ลิงก์ ${me.station})` : null,
       { envelope_count: n }, pk.map(p => ['packets', p.id]));
     last = { ...cur }; Object.assign(cur, { state: 'SUBMITTED', envelope_count: n });
     show('ok', `✅ ส่งเข้าตู้แล้ว — ${esc(cur.subj_code)} ${esc(cur.subj_name || '')}<small>${n} ซอง · ผู้ส่ง ${esc(senderName())} · ${fmtTime(new Date())}</small>

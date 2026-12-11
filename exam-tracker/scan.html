@@ -214,8 +214,16 @@ async function act(id, verdict = null) {
         + (p.state === 'FLAGGED' ? '' : `<button data-id="${esc(id)}" data-v="fail" style="background:var(--errbg);border:3px solid var(--err);font-size:22px;font-weight:800;color:var(--err)">❌ ไม่ผ่าน</button>`);
       return;
     }
+    // ② จ่ายซองที่ไม่ได้สอบวันนี้ (หยิบผิดวัน) → ยังไม่บันทึก ต้องกดยืนยันก่อน · คิดวันตอนสแกน เผื่อเปิดหน้าค้างข้ามคืน
+    const offDay = KEY === 'dispatch' && p.date !== new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    if (offDay && verdict !== 'offday') {
+      const d = new Date(p.date + 'T00:00:00').toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' });
+      fb('err', `⛔ ซองนี้สอบ${d} ไม่ใช่วันนี้`, `${label(p)} · ${p.subj_name} · เวลา ${p.start}–${p.end} — ยังไม่ได้บันทึก ถ้าหยิบผิดให้เก็บซองคืนตู้`);
+      $('choices').innerHTML = `<button data-id="${esc(id)}" data-v="offday" style="border:2px solid var(--err);color:var(--err);font-weight:700">ตั้งใจจ่ายนอกวันสอบ — ยืนยันจ่าย</button>`;
+      return;
+    }
     const to = verdict === 'fail' ? 'FLAGGED' : S.to;
-    let note = '';
+    let note = offDay ? `จ่ายนอกวันสอบ (สอบ ${p.date})` : '';
     if (verdict === 'fail') { note = prompt('ไม่ผ่านเพราะอะไร (เช่น กระดาษขาด 2 แผ่น)') || ''; if (!note.trim()) return fb('warn', 'ยังไม่ได้บันทึก', 'ต้องใส่เหตุผลที่ไม่ผ่าน'); }
     await transition(TERM, 'packets', p, to, note, byName());
     packets[id] = { ...p, state: to, updated_by: me.teaccode }; lastDone = { ...packets[id], prev: p.state, to }; $('undo').disabled = false;
