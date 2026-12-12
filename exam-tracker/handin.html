@@ -78,6 +78,7 @@
         <button class="act" id="copyLine">📋 ข้อความทวงทาง LINE</button>
         <button class="act" onclick="print()">🖨 พิมพ์</button>
       </div>
+      <p class="muted" id="outside" hidden style="margin:0 0 8px"></p>
       <div class="scroll" id="list"></div>
     </section>
     <aside class="card" id="side">
@@ -102,7 +103,9 @@ const tm = t => t?.toDate ? t.toDate().toLocaleString('th-TH', { day: 'numeric',
 const toast = m => { $('toast').textContent = m; $('toast').style.display = 'block'; setTimeout(() => $('toast').style.display = 'none', 2200); };
 
 const F = { view: 'subj', st: 'left', dept: null, grade: null, q: '' };
-let bundles = [];
+let bundles = [], outside = [];
+// วิชาที่สอบนอกตาราง (ครูสอบเองในคาบ ไม่ส่งเข้าตู้): ไม่นับ ไม่ทวง · งานวัดผลกำหนดที่ข้อมูลวิชา outside: true
+const keep = rows => { outside = rows.filter(b => b.outside); return rows.filter(b => !b.outside); };
 
 const session = await getSession(TERM).catch(() => null);
 $('sub').textContent = `ภาค ${TERM}${session?.exam_kind === 'final' ? ' · ปลายภาค' : ' · กลางภาค'} · เปิดดูได้ทุกคน อัปเดตอัตโนมัติ${LOCAL ? ' · 🧪 ระบบทดสอบ' : ''}`;
@@ -112,11 +115,11 @@ if (!session) $('list').innerHTML = `<p>ยังไม่มีรายวิ�
 const stamp = (t) => $('live').textContent = t + ' · ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
 let liveOk = false, poll = null;
 async function refresh() {
-  try { bundles = await list(TERM, 'bundles'); stamp(liveOk ? '● สด' : '↻ อัปเดต'); render(); }
+  try { bundles = keep(await list(TERM, 'bundles')); stamp(liveOk ? '● สด' : '↻ อัปเดต'); render(); }
   catch (e) { $('live').textContent = '⚠️ เชื่อมต่อไม่ได้ — กำลังลองใหม่'; }
 }
 await refresh();
-watch(TERM, 'bundles', (m, meta) => { if (meta?.fromCache) return; liveOk = true; if (poll) { clearInterval(poll); poll = null; } bundles = Object.values(m); stamp('● สด'); render(); });
+watch(TERM, 'bundles', (m, meta) => { if (meta?.fromCache) return; liveOk = true; if (poll) { clearInterval(poll); poll = null; } bundles = keep(Object.values(m)); stamp('● สด'); render(); });
 setTimeout(() => { if (!liveOk) poll = setInterval(refresh, 120000); }, 20000);
 watchRecent(TERM, evs => {
   if (!evs) { $('events').innerHTML = '<p class="muted">โหลดไม่ได้</p>'; return; }
@@ -149,6 +152,8 @@ function render() {
     && (F.st === 'all' || (F.st === 'done') === done(b))
     && (!q || [b.subj_code, b.subj_name, ...(b.teacher_codes || []).map(nm)].join(' ').toLowerCase().includes(q)));
 
+  $('outside').hidden = !outside.length;
+  $('outside').textContent = `ไม่นับ ${outside.length} วิชาที่สอบนอกตาราง (ไม่ต้องส่งเข้าตู้): ` + outside.map(b => b.subj_code).sort().join(', ');
   if (!all.length) { $('list').innerHTML = `<p>ยังไม่มีรายวิชาของภาค ${esc(TERM)} — งานวัดผลนำเข้าที่หน้า "นำเข้าข้อมูลจัดสอบ" → "ดึงรายวิชาจากแผนวัดผล"</p>`; return; }
   if (F.view === 'subj') {
     rows.sort((a, b) => a.subj_code.localeCompare(b.subj_code, 'th'));

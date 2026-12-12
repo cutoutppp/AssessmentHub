@@ -125,6 +125,8 @@ header();
 let cache = {};
 const teachOf = b => (b.teacher_codes || []).map(nm).join(', ');
 function subjBtn(b) {
+  if (b.outside) return `<button class="subj done" disabled style="background:#f1f5f9;border-color:var(--line)">
+    <span><b>${esc(b.subj_code)}</b> ${esc(b.subj_name || '')}<small>${esc([b.grade, teachOf(b)].filter(Boolean).join(' · '))}</small></span><span class="tag" style="color:var(--muted)">สอบนอกตาราง · ไม่ต้องส่ง</span></button>`;
   const done = b.state !== 'PENDING';
   const tag = done ? `<span class="tag" style="color:var(--ok)">✅ ส่งแล้ว${b.envelope_count ? ' ' + b.envelope_count + ' ซอง' : ''}</span>` : '<span class="tag">ส่ง ›</span>';
   return `<button class="subj${done ? ' done' : ''}" data-id="${esc(b.id)}" ${done ? 'disabled' : ''}>
