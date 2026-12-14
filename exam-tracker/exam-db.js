@@ -107,7 +107,9 @@ export async function list(term, sub, date = null, teacher = null) {
     const q = query(ref, ...base, orderBy(documentId()), ...(last ? [startAfter(last)] : []), limit(150));
     // การเชื่อมต่อบางครั้งค้าง → ลองใหม่ 1 ครั้งก่อนแจ้งผิดพลาด
     // อ่านจากเซิร์ฟเวอร์เท่านั้น: ถ้าเน็ตหลุด getDocs จะคืนข้อมูลในเครื่องที่อาจมีแค่บางซอง (ตัวเลขผิดแบบเงียบ)
-    const snap = await withTimeout(getDocsFromServer(q), 8000).catch(() => withTimeout(getDocsFromServer(q)));
+    let snap;
+    try { snap = await withTimeout(getDocsFromServer(q), 8000); }
+    catch { if (!LOCAL) return restQuery(term, sub, base.length ? (teacher ? ['teacher_codes', 'array-contains', teacher] : ['date', '==', date]) : null); snap = await withTimeout(getDocsFromServer(q)); }
     snap.docs.forEach(d => out.push({ id: d.id, ...d.data() }));
     if (snap.size < 150) return out;
     last = snap.docs[snap.size - 1].id;
@@ -120,20 +122,58 @@ const withTimeout = (p, ms = 15000) => Promise.race([p,
 /** อ่านตามเงื่อนไขเดียว เช่น ('subj_code','==','ว23101') หรือ ('state','==','PENDING') */
 export async function listWhere(term, sub, field, op, value) {
   const q = query(collection(db, 'exam_sessions', term, sub), where(field, op, value));
-  const snap = await withTimeout(getDocs(q));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const snap = await withTimeout(getDocs(q), 8000).catch(e => { if (LOCAL) throw e; return null; });
+  return snap ? snap.docs.map(d => ({ id: d.id, ...d.data() })) : restQuery(term, sub, [field, op, value]);
 }
 
 export async function getOne(term, sub, id) {
   const ref = doc(db, 'exam_sessions', term, sub, id);
-  const s = await withTimeout(getDoc(ref), 8000).catch(() => withTimeout(getDoc(ref)));
+  const s = await withTimeout(getDoc(ref), 8000).catch(e => { if (LOCAL) throw e; return null; });
+  if (!s) { const d = await restGet(`exam_sessions/${term}/${sub}/${encodeURIComponent(id)}`); return d && { id, ...d }; }
   return s.exists() ? { id: s.id, ...s.data() } : null;
 }
 
 export async function getSession(term) {
   const ref = doc(db, 'exam_sessions', term);
-  const s = await withTimeout(getDoc(ref), 8000).catch(() => withTimeout(getDoc(ref)));
+  const s = await withTimeout(getDoc(ref), 8000).catch(e => { if (LOCAL) throw e; return null; });
+  if (!s) return restGet(`exam_sessions/${term}`);
   return s.exists() ? s.data() : null;
+}
+
+/* ทางสำรองสำหรับ "อ่าน": ช่องเชื่อมต่อของ Firestore SDK (WebChannel) บางเครือข่าย/บางครั้งต่อไม่ติด
+ * → อ่านผ่าน REST แบบ fetch ธรรมดาแทน (ข้อมูลจัดสอบเปิดอ่านได้ทุกคนตาม firestore.rules) · การเขียนยังใช้ SDK เท่านั้น */
+const REST = `https://firestore.googleapis.com/v1/projects/${CONFIG.projectId}/databases/(default)/documents`;
+const restTs = v => { const ms = Date.parse(v); return { toDate: () => new Date(ms), toMillis: () => ms, seconds: Math.floor(ms / 1000) }; };
+function restVal(v) {
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('nullValue' in v) return null;
+  if ('timestampValue' in v) return restTs(v.timestampValue);
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(restVal);
+  if ('mapValue' in v) return restFields(v.mapValue.fields);
+  if ('referenceValue' in v) return v.referenceValue;
+  return null;
+}
+const restFields = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, restVal(v)]));
+const toRest = x => typeof x === 'number' ? (Number.isInteger(x) ? { integerValue: String(x) } : { doubleValue: x })
+  : typeof x === 'boolean' ? { booleanValue: x } : Array.isArray(x) ? { arrayValue: { values: x.map(toRest) } } : { stringValue: String(x) };
+const REST_OP = { '==': 'EQUAL', 'array-contains': 'ARRAY_CONTAINS', 'in': 'IN', '!=': 'NOT_EQUAL', '<': 'LESS_THAN', '<=': 'LESS_THAN_OR_EQUAL', '>': 'GREATER_THAN', '>=': 'GREATER_THAN_OR_EQUAL' };
+const restFetch = (url, init) => withTimeout(fetch(url, init).then(r => {
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('อ่านข้อมูลไม่สำเร็จ (' + r.status + ') — รีเฟรชอีกครั้ง');
+  return r.json();
+}), 20000);
+async function restGet(path) {
+  const d = await restFetch(`${REST}/${path}`);
+  return d ? restFields(d.fields) : null;
+}
+async function restQuery(term, sub, filter) {
+  const structuredQuery = { from: [{ collectionId: sub }], orderBy: [{ field: { fieldPath: '__name__' } }] };
+  if (filter) structuredQuery.where = { fieldFilter: { field: { fieldPath: filter[0] }, op: REST_OP[filter[1]], value: toRest(filter[2]) } };
+  const rows = await restFetch(`${REST}/exam_sessions/${term}:runQuery`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery }) });
+  return (rows || []).filter(r => r.document).map(r => ({ id: r.document.name.split('/').pop(), ...restFields(r.document.fields) }));
 }
 
 /** เปลี่ยนสถานะ 1 รายการ + เขียน event ใน batch เดียว (ตาม firestore.rules) */
