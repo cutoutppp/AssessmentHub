@@ -96321,7 +96321,7 @@ window.COURSES_2_2569 = {
   },
   "อ30236": {
     "course_code": "อ30236",
-    "course_name": "ภาษาอังกฤษเพื่อการมีงานทำ (English for Employability)",
+    "course_name": "ภาษาอังกฤษธุรกิจ (Business English)",
     "learning_area": "ภาษาต่างประเทศ",
     "grade_level": "ม.6",
     "credits": 1.0,
