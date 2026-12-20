@@ -299,7 +299,7 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
   };
 
   return (
-    <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200 animate-fade-in-up">
+    <div className="bg-white p-4 md:p-8 rounded-2xl shadow-sm border border-slate-200 animate-fade-in-up">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
           <h2 className="text-2xl font-bold text-slate-800">📊 แดชบอร์ดติดตามการส่งเกรด</h2>
@@ -312,11 +312,11 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
             </label>
           )}
         </div>
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full md:w-auto">
            <select 
              value={filterGroup} 
              onChange={e => setFilterGroup(e.target.value)}
-             className="border border-slate-300 rounded-xl px-4 py-2 font-medium focus:outline-none focus:border-blue-500 bg-slate-50"
+             className="w-full sm:w-auto border border-slate-300 rounded-xl px-4 py-2 font-medium focus:outline-none focus:border-blue-500 bg-slate-50"
            >
              <option value="all">ทุกกลุ่มสาระฯ</option>
              {groups.map(g => <option key={g as string} value={g as string}>{g as string}</option>)}
@@ -326,7 +326,7 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
              placeholder="🔍 ค้นหาชื่อครู, รหัสวิชา..." 
              value={searchQuery}
              onChange={e => setSearchQuery(e.target.value)}
-             className="border border-slate-300 rounded-xl px-4 py-2 focus:outline-none focus:border-blue-500 w-64"
+             className="border border-slate-300 rounded-xl px-4 py-2 focus:outline-none focus:border-blue-500 w-full sm:w-64"
            />
         </div>
       </div>
@@ -371,8 +371,8 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-        <table className="w-full text-left border-collapse">
-          <thead>
+        <table className="block md:table w-full text-left border-collapse">
+          <thead className="hidden md:table-header-group">
             <tr className="bg-slate-50/90 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-200/80">
               <th className="px-5 py-3.5 w-1/2">กลุ่มสาระการเรียนรู้ / ชื่อครูผู้สอน</th>
               <th className="px-4 py-3.5 hidden md:table-cell text-center">สังกัดกลุ่มสาระฯ</th>
@@ -380,22 +380,22 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
               <th className="px-4 py-3.5 text-center">ภาพรวม (ปลายภาค)</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="block md:table-row-group divide-y divide-slate-100">
             {groupedBySubjectGroup.map((group, groupIdx) => {
               const isExpandedGroup = expandedGroups.has(group.groupName);
               return (
                 <React.Fragment key={groupIdx}>
                   {/* Subject Group Section Header Row (Minimalist Pastel Style) */}
                   <tr 
-                    className={`transition-colors cursor-pointer border-b border-slate-200/60 ${isExpandedGroup ? 'bg-slate-100/90' : 'bg-slate-50/70 hover:bg-slate-100/70'}`}
+                    className={`flex flex-wrap md:table-row transition-colors cursor-pointer border-b border-slate-200/60 ${isExpandedGroup ? 'bg-slate-100/90' : 'bg-slate-50/70 hover:bg-slate-100/70'}`}
                     onClick={() => toggleGroup(group.groupName)}
                   >
-                    <td colSpan={2} className="px-5 py-3 text-sm">
+                    <td colSpan={2} className="block w-full md:table-cell md:w-auto px-4 md:px-5 pt-3 pb-1 md:pb-3 text-sm">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5">
                           <span className={`text-slate-400 text-xs font-bold transition-transform duration-200 ${isExpandedGroup ? 'rotate-90 text-blue-600' : ''}`}>▶</span>
                           <span className="text-slate-800 font-bold text-sm">{group.groupName}</span>
-                          <span className="text-[11px] bg-slate-200/70 text-slate-600 px-2 py-0.5 rounded-full font-medium">
+                          <span className="shrink-0 whitespace-nowrap text-[11px] bg-slate-200/70 text-slate-600 px-2 py-0.5 rounded-full font-medium">
                             ครู {group.totalTeachers} คน
                           </span>
                         </div>
@@ -414,12 +414,14 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="block w-1/2 md:table-cell md:w-auto px-2 pt-1 pb-3 md:px-4 md:py-3 text-center">
+                      <div className="md:hidden text-[11px] text-slate-500 mb-1">กลางภาค</div>
                       <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">
                         ส่งครบแล้ว {group.midCompleteTeachers}/{group.totalTeachers} คน
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="block w-1/2 md:table-cell md:w-auto px-2 pt-1 pb-3 md:px-4 md:py-3 text-center">
+                      <div className="md:hidden text-[11px] text-slate-500 mb-1">ปลายภาค</div>
                       <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/70">
                         ส่งครบแล้ว {group.finCompleteTeachers}/{group.totalTeachers} คน
                       </span>
@@ -433,10 +435,10 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
                       <React.Fragment key={`${groupIdx}-${i}`}>
                         {/* Teacher Main Row */}
                         <tr 
-                          className={`group transition-colors cursor-pointer border-b border-slate-100/80 ${isExpanded ? 'bg-blue-50/40' : 'hover:bg-slate-50/80'}`}
+                          className={`flex flex-wrap md:table-row group transition-colors cursor-pointer border-b border-slate-100/80 ${isExpanded ? 'bg-blue-50/40' : 'hover:bg-slate-50/80'}`}
                           onClick={() => toggleTeacher(t.teacher_name)}
                         >
-                          <td className="px-5 py-3.5 text-slate-800 pl-8">
+                          <td className="block w-full md:table-cell md:w-auto px-4 md:px-5 pt-3 pb-1 md:py-3.5 text-slate-800 md:pl-8">
                             <div className="flex items-center gap-2">
                               <span className="text-slate-300 text-xs">{isExpanded ? '▼' : '▶'}</span>
                               <span className="text-sm font-semibold text-slate-800">{t.teacher_name}</span>
@@ -500,7 +502,8 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
                             )}
                           </td>
                           <td className="px-4 py-3.5 text-slate-500 text-xs hidden md:table-cell text-center">{t.subject_group}</td>
-                          <td className="px-4 py-3.5 text-center">
+                          <td className="block w-1/2 md:table-cell md:w-auto px-2 pt-1 pb-3 md:px-4 md:py-3.5 text-center">
+                            <div className="md:hidden text-[11px] text-slate-500 mb-1">กลางภาค</div>
                             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border
                               ${t.overall_status_midterm.includes('สมบูรณ์') ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60' : 
                                 t.overall_status_midterm.includes('แก้ไข') ? 'bg-rose-50 text-rose-700 border-rose-200/60' : 
@@ -512,7 +515,8 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
                             </span>
                             <div className="text-[11px] text-slate-400 mt-0.5">{t.mid_submitted}/{t.total_classes} วิชา</div>
                           </td>
-                          <td className="px-4 py-3.5 text-center">
+                          <td className="block w-1/2 md:table-cell md:w-auto px-2 pt-1 pb-3 md:px-4 md:py-3.5 text-center">
+                            <div className="md:hidden text-[11px] text-slate-500 mb-1">ปลายภาค</div>
                             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border
                               ${t.overall_status_final.includes('สมบูรณ์') ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60' : 
                                 t.overall_status_final.includes('แก้ไข') ? 'bg-rose-50 text-rose-700 border-rose-200/60' : 
@@ -528,10 +532,10 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
                   
                   {/* Expanded Classes Details */}
                   {isExpanded && (
-                    <tr className="bg-slate-50/50">
-                      <td colSpan={4} className="p-0 border-b border-slate-200">
-                        <div className="pl-12 pr-4 py-4">
-                          <table className="w-full text-left text-sm border-l-2 border-blue-200">
+                    <tr className="block md:table-row bg-slate-50/50">
+                      <td colSpan={4} className="block md:table-cell p-0 border-b border-slate-200">
+                        <div className="px-3 md:pl-12 md:pr-4 py-4 max-md:overflow-x-auto">
+                          <table className="w-full max-md:min-w-[960px] text-left text-sm border-l-2 border-blue-200">
                             <thead>
                               <tr className="text-slate-500 bg-white shadow-sm border-y border-slate-200">
                                 <th className="px-4 py-2 font-semibold border-r border-slate-100">รหัสวิชา</th>
@@ -608,8 +612,8 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
           })}
             
             {groupedBySubjectGroup.length === 0 && (
-              <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-slate-500">
+              <tr className="block md:table-row">
+                <td colSpan={4} className="block md:table-cell px-4 py-8 text-center text-slate-500">
                   ไม่พบข้อมูลที่ตรงกับเงื่อนไข
                 </td>
               </tr>
