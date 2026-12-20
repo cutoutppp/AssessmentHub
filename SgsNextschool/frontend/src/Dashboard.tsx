@@ -10,10 +10,14 @@ interface DashboardProps {
   roundType: string;
   backendUrl?: string;
   webAppUrl?: string;
+  importRoster?: (file: File) => void;
   downloadSavedDoc?: (type: 'wp16' | 'wp17' | 'wp25' | 'wp25_group', teacher_name: string, extraData?: any) => void;
 }
 
-export default function Dashboard({ teacherData, submissions, academicYear, semester, roundType, backendUrl = 'http://localhost:8000', webAppUrl, downloadSavedDoc }: DashboardProps) {
+export default function Dashboard({ teacherData, submissions, academicYear, semester, roundType, backendUrl = 'http://localhost:8000', webAppUrl, downloadSavedDoc, importRoster }: DashboardProps) {
+  const isAdmin = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem('sgs_user') || '{}').is_admin === true; } catch { return false; }
+  }, []);
   const [filterGroup, setFilterGroup] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedTeachers, setExpandedTeachers] = useState<Set<string>>(new Set());
@@ -297,6 +301,13 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
         <div>
           <h2 className="text-2xl font-bold text-slate-800">📊 แดชบอร์ดติดตามการส่งเกรด</h2>
           <p className="text-slate-500 mt-1">ปีการศึกษา {academicYear} ภาคเรียนที่ {semester}</p>
+          {isAdmin && importRoster && (
+            <label className="inline-block mt-2 text-xs font-medium text-blue-700 underline cursor-pointer">
+              นำเข้ารายชื่อครูจาก SGS (View_ClassTeacher.xls)
+              <input type="file" accept=".xls,.xlsx" className="hidden"
+                onChange={e => { const f = e.target.files?.[0]; if (f) importRoster(f); e.target.value = ''; }} />
+            </label>
+          )}
         </div>
         <div className="flex items-center space-x-3">
            <select 

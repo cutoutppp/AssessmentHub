@@ -79,7 +79,12 @@ const StudentErrorRow = ({ studentId, errors }: { studentId: string, errors: any
 const StudentWarningRow = ({ studentId, warnings }: { studentId: string, warnings: any[] }) => {
   const [expanded, setExpanded] = useState(false);
   const studentName = warnings[0]?.name || '';
-  const isMissingWork = warnings.some(warn => warn.message?.includes('ขาด') || warn.message?.includes('ยังไม่ได้กรอก') || warn.message?.includes('0'));
+  const isLowScore = (warn: any) => warn.type === 'Low Score Warning';
+  const isMissing = (warn: any) => isLowScore(warn)
+    ? warn.has_zero === true
+    : warn.message?.includes('ขาด') || warn.message?.includes('ยังไม่ได้กรอก') || warn.message?.includes('0');
+  const isMissingWork = warnings.some(isMissing);
+  const single = warnings.length === 1;
   
   return (
     <>
@@ -90,16 +95,22 @@ const StudentWarningRow = ({ studentId, warnings }: { studentId: string, warning
         </td>
         <td className="px-4 py-3">
           <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${isMissingWork ? 'bg-orange-100 text-orange-700' : 'bg-amber-100 text-amber-700'}`}>
-            {isMissingWork ? 'ค้างส่งงาน' : 'จุดสังเกต'}
+            {isMissingWork ? 'ค้างส่งงาน' : warnings.every(isLowScore) ? 'คะแนนต่ำ' : 'จุดสังเกต'}
           </span>
         </td>
         <td className="px-4 py-3 text-slate-600 flex items-center justify-between">
-          <span className="font-medium text-amber-700 text-sm">พบ {warnings.length} รายการ</span>
-          <span className="text-slate-400 text-xs font-semibold">{expanded ? '▲ ย่อ' : '▼ ดูรายละเอียด'}</span>
+          {single ? (
+            <span className="text-slate-700 text-sm">{warnings[0].message}</span>
+          ) : (
+            <>
+              <span className="font-medium text-amber-700 text-sm">พบ {warnings.length} รายการ</span>
+              <span className="text-slate-400 text-xs font-semibold">{expanded ? '▲ ย่อ' : '▼ ดูรายละเอียด'}</span>
+            </>
+          )}
         </td>
       </tr>
-      {expanded && warnings.map((warn, idx) => {
-        const isMissingRow = warn.message?.includes('ขาด') || warn.message?.includes('ยังไม่ได้กรอก') || warn.message?.includes('0');
+      {expanded && !single && warnings.map((warn, idx) => {
+        const isMissingRow = isMissing(warn);
         return (
           <tr key={`${studentId}-${idx}`} className={`${isMissingRow ? 'bg-orange-50/40' : 'bg-amber-50/40'} border-b border-amber-100/60`}>
             <td className={`px-4 py-2 border-l-4 ${isMissingRow ? 'border-orange-400' : 'border-amber-400'}`}></td>
@@ -113,8 +124,9 @@ const StudentWarningRow = ({ studentId, warnings }: { studentId: string, warning
   );
 };
 
-const PRIMARY_BACKEND = 'https://teacherhub-api-zqhv.onrender.com';
-const BACKUP_BACKEND = 'https://teacherhub-backend-324760995892.asia-southeast1.run.app';
+// ใช้ Cloud Run ที่เดียว: ฐานข้อมูลของภาคเรียนอยู่ที่นี่ (เลิกใช้ Render แล้ว) ค่าทั้งสองเท่ากัน = ลองซ้ำที่เดิมอีกครั้ง
+const PRIMARY_BACKEND = 'https://teacherhub-backend-324760995892.asia-southeast1.run.app';
+const BACKUP_BACKEND = PRIMARY_BACKEND;
 
 const isLocal = window.location.hostname === 'localhost' || 
                 window.location.hostname === '127.0.0.1' || 
@@ -144,6 +156,46 @@ export const promptLogin = () => {
   });
 };
 
+// สัดส่วนคะแนนที่ครูกดยืนยันในหน้า "ยืนยันสัดส่วนคะแนน SGS" แปลงเป็นหัวคอลัมน์เดียวกับแท็บ score
+const CONFIRMED_SCORES_URL = 'https://firestore.googleapis.com/v1/projects/tradesimschool/databases/(default)/documents/survey_config'
+const CONFIRMED_FIELDS = ['course_code', 'confirmed_status', 'pre_slots', 'pre_sum', 'mid_exam', 'post_slots', 'post_sum', 'fin_exam']
+
+async function fetchConfirmedScores(year: string, semester: string): Promise<any[]> {
+  const num = (v: any) => Number(v?.integerValue ?? v?.doubleValue ?? v?.stringValue ?? 0)
+  const slots = (v: any): any[] => v?.arrayValue?.values || []
+  const rows: any[] = []
+  let pageToken = ''
+  try {
+    do {
+      const params = new URLSearchParams({ pageSize: '300' })
+      CONFIRMED_FIELDS.forEach(f => params.append('mask.fieldPaths', f))
+      if (pageToken) params.set('pageToken', pageToken)
+      const res = await fetch(`${CONFIRMED_SCORES_URL}?${params}`)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = await res.json()
+      for (const doc of data.documents || []) {
+        const f = doc.fields || {}
+        if (!doc.name.includes(`/sgs_${year}_${semester}_`) || f.confirmed_status?.stringValue !== 'ยืนยัน') continue
+        const row: any = {
+          'รหัสวิชา': f.course_code?.stringValue,
+          'รวมคะแนนก่อนกลางภาค': num(f.pre_sum),
+          'สอบกลางภาค': num(f.mid_exam),
+          'รวมคะแนนหลังกลางภาค': num(f.post_sum),
+          'สอบปลายภาค': num(f.fin_exam),
+        }
+        slots(f.pre_slots).forEach((v, i) => { if (num(v) > 0) row[`คะแนนก่อนกลางภาค ${i + 1}`] = num(v) })
+        slots(f.post_slots).forEach((v, i) => { if (num(v) > 0) row[`คะแนนหลังกลางภาค ${i + 1}`] = num(v) })
+        rows.push(row)
+      }
+      pageToken = data.nextPageToken || ''
+    } while (pageToken)
+    return rows
+  } catch (err) {
+    console.error('โหลดสัดส่วนคะแนนที่ยืนยันไม่สำเร็จ', err)
+    return []
+  }
+}
+
 function App() {
   const [files, setFiles] = useState<File[]>([])
   const [loading, setLoading] = useState(false)
@@ -154,26 +206,36 @@ function App() {
   const defaultView = searchParams.get('view') === 'dashboard' ? 'dashboard' : 'validator'
   const [viewMode, setViewMode] = useState<'validator' | 'dashboard'>(defaultView)
   const [currentUser, setCurrentUser] = useState<string>('')
-  const [savedWorksDb, setSavedWorksDb] = useState<any>({})
   const [submissions, setSubmissions] = useState<any[]>([])
   const [errorMsg, setErrorMsg] = useState("")
   const [isDragging, setIsDragging] = useState(false)
   const [selectedPairIndex, setSelectedPairIndex] = useState(0)
   const [roundType, setRoundType] = useState<string>("")
-  const [academicYear, setAcademicYear] = useState("2566")
-  const [semester, setSemester] = useState("1")
-  const [webAppUrl, setWebAppUrl] = useState("https://script.google.com/macros/s/AKfycbxzpP9b_eBJUU5KaNX1CbMOLHygMsrUdO7earro-bQIs8lMS9H6YM6Z6mlamm3jJd1fDQ/exec")
+  const [academicYear, setAcademicYear] = useState("")
+  const [semester, setSemester] = useState("")
+  const [webAppUrl] = useState("https://script.google.com/macros/s/AKfycbxzpP9b_eBJUU5KaNX1CbMOLHygMsrUdO7earro-bQIs8lMS9H6YM6Z6mlamm3jJd1fDQ/exec")
   const [teacherData, setTeacherData] = useState<any[]>([])
   const [masterScores, setMasterScores] = useState<any[]>([])
   const [dbConnected, setDbConnected] = useState(false)
+  // ขาดข้อมูลกลาง: ยังเทียบคะแนนสองระบบได้ แต่ตรวจโครงสร้างคะแนนและบันทึกผลไม่ได้
+  const referenceDataMissing = masterScores.length === 0 || teacherData.length === 0
   const [savedPairs, setSavedPairs] = useState<Record<number, boolean>>({})
+  const [uploadFailures, setUploadFailures] = useState<string[]>([])
+  const uploadQueue = useRef<Promise<void>>(Promise.resolve())
+  const pendingUploads = useRef(0)
+
+  useEffect(() => {
+    const warnIfUploading = (e: BeforeUnloadEvent) => { if (pendingUploads.current > 0) e.preventDefault(); };
+    window.addEventListener('beforeunload', warnIfUploading);
+    return () => window.removeEventListener('beforeunload', warnIfUploading);
+  }, [])
   const [showPatchNotes, setShowPatchNotes] = useState(false)
 
   // Active backend URL state with Google Cloud Run as resilient backup
   const [backendUrl, setBackendUrl] = useState<string>(() => {
     if (isLocal) return `http://${window.location.hostname || 'localhost'}:8000`;
     // Use cached working backend or default to Cloud Run backup (since Render free bandwidth is currently exhausted)
-    return sessionStorage.getItem('active_backend_url') || BACKUP_BACKEND;
+    return sessionStorage.getItem('sgs_backend_url') || BACKUP_BACKEND;
   });
 
   // Resilient fetch with automatic failover between Render and Google Cloud Run
@@ -224,14 +286,14 @@ function App() {
           const nextBackend = candidates[i+1];
           console.warn(`[Failover] Backend ${base} returned HTTP ${res.status}. Switching to backup: ${nextBackend}`);
           setBackendUrl(nextBackend);
-          sessionStorage.setItem('active_backend_url', nextBackend);
+          sessionStorage.setItem('sgs_backend_url', nextBackend);
           continue;
         }
 
         // Successfully connected to backend
         if (base !== backendUrl && !isLocalEnv) {
           setBackendUrl(base);
-          sessionStorage.setItem('active_backend_url', base);
+          sessionStorage.setItem('sgs_backend_url', base);
         }
         return res;
       } catch (err: any) {
@@ -241,7 +303,7 @@ function App() {
           const nextBackend = candidates[i+1];
           console.warn(`[Failover] Switching to backup: ${nextBackend}`);
           setBackendUrl(nextBackend);
-          sessionStorage.setItem('active_backend_url', nextBackend);
+          sessionStorage.setItem('sgs_backend_url', nextBackend);
         }
       }
     }
@@ -260,59 +322,54 @@ function App() {
           if (res.status === 200) {
             console.log('[Backend] Primary Render is active');
             setBackendUrl(PRIMARY_BACKEND);
-            sessionStorage.setItem('active_backend_url', PRIMARY_BACKEND);
+            sessionStorage.setItem('sgs_backend_url', PRIMARY_BACKEND);
             return;
           }
         } catch (_) {}
         // If primary is down or 503, use Cloud Run backup
         console.log('[Backend] Primary Render offline (503/exhausted). Active: Cloud Run backup');
         setBackendUrl(BACKUP_BACKEND);
-        sessionStorage.setItem('active_backend_url', BACKUP_BACKEND);
+        sessionStorage.setItem('sgs_backend_url', BACKUP_BACKEND);
       };
       pingPrimary();
     }
   }, []);
 
   const fetchDbData = async () => {
-    if (!webAppUrl) return;
     try {
-      const res = await fetch(webAppUrl);
+      const res = await fetchWithFailover('/api/sgs/term');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (data.status === "success") {
-         setAcademicYear(data.settings.year);
-         setSemester(data.settings.semester);
-         setTeacherData(data.teachers || []);
-         setSubmissions(data.submissions || []);
-         setMasterScores(data.scores || []);
-         setDbConnected(true);
-      } else {
-         setDbConnected(false);
-      }
+      const { year, semester: term } = data.settings;
+      setAcademicYear(year || '');
+      setSemester(term || '');
+      setTeacherData(data.teachers);
+      setSubmissions(data.submissions);
+      setMasterScores(year ? await fetchConfirmedScores(year, term) : []);
+      setDbConnected(true);
     } catch (err) {
-      console.error(err);
+      console.error('โหลดข้อมูลภาคเรียนไม่สำเร็จ', err);
       setDbConnected(false);
     }
   };
 
   useEffect(() => {
     fetchDbData();
-  }, [webAppUrl]);
+  }, []);
 
-  const fetchSavedWorks = async () => {
+  const importRoster = async (file: File) => {
+    const body = new FormData();
+    body.append('file', file);
     try {
-      const res = await fetchWithFailover('/api/works');
+      const res = await fetchWithFailover('/api/sgs/roster', { method: 'POST', body });
       const data = await res.json();
-      if (data.status === 'success') {
-         setSavedWorksDb(data.data);
-      }
-    } catch (err) {
-      console.error('Error fetching works', err);
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      await fetchDbData();
+      Swal.fire('นำเข้ารายชื่อครูแล้ว', `ภาคเรียนที่ ${data.semester}/${data.year}: ครู ${data.teachers} คน ${data.subjects} วิชา ${data.rows} รายการ (ตัดแนะแนว/กิจกรรม ${data.skipped_activities} รายการ)`, 'success');
+    } catch (err: any) {
+      Swal.fire('นำเข้าไม่สำเร็จ', err.message || String(err), 'error');
     }
   };
-
-  useEffect(() => {
-    fetchSavedWorks();
-  }, []);
 
   const getTeacherInfo = (code: string, classLevel: string) => {
     const normalizeClass = (c: string) => {
@@ -435,11 +492,6 @@ function App() {
       return;
     }
     
-    if (!masterScores || masterScores.length === 0) {
-      setErrorMsg("ไม่พบข้อมูลโครงสร้างคะแนน (กรุณารีเฟรชหน้าเว็บ หรือ ตรวจสอบว่าแผ่นงานชื่อ Scores มีข้อมูล)")
-      return
-    }
-
     const token = localStorage.getItem('sgs_token');
     if (!token) {
       promptLogin();
@@ -484,7 +536,7 @@ function App() {
             teacher_info: getTeacherInfo(pair.subject_code, pair.class_level)
           }));
         }
-        setResults(data.data)
+        setResults({ ...data.data, round: roundType })  // บันทึกตามรอบที่ตรวจ แม้ครูสลับปุ่มรอบทีหลัง
       }
     } catch (err: any) {
       console.error(err);
@@ -507,6 +559,247 @@ function App() {
     }
   }
 
+  // บันทึก 1 ห้อง: คืน null เมื่อต้องล็อกอินใหม่, โยน error เมื่อบันทึกไม่สำเร็จ
+  const savePair = async (idx: number) => {
+    const round = results.round;
+      const webhookUrl = webAppUrl;
+
+    const p = results.pairs[idx];
+    const subjectCode = p.subject_code || "Unknown";
+    const classLevel = p.class_level || "";
+    const tInfo = getTeacherInfo(subjectCode, classLevel);
+    
+    // คำนวณสถิติ
+    const sgsStudentsObj = p.raw_data?.sgs_students || {};
+    const sgsStudents = Object.values(sgsStudentsObj);
+    const totalStudents = sgsStudents.length;
+    let gradeCounts: Record<string, number> = {};
+    let attrCounts: Record<string, number> = {};
+    let readCounts: Record<string, number> = {};
+    
+    const getMode = (scores: string[]) => {
+      const valid = scores.map(s => String(s || "").trim()).filter(s => ["3", "2", "1", "0"].includes(s));
+      if (valid.length === 0) return null;
+      const counts: Record<string, number> = {};
+      let maxCount = 0;
+      let mode = valid[0];
+      valid.forEach(s => {
+         counts[s] = (counts[s] || 0) + 1;
+         if (counts[s] > maxCount) {
+            maxCount = counts[s];
+            mode = s;
+         }
+      });
+      return mode;
+    };
+
+    sgsStudents.forEach((student: any) => {
+       const grade = String(student.grade || "").trim();
+       if (grade) gradeCounts[grade] = (gradeCounts[grade] || 0) + 1;
+       
+       const charMode = getMode(student.char_scores || []);
+       if (charMode) attrCounts[charMode] = (attrCounts[charMode] || 0) + 1;
+       
+       const readMode = getMode(student.comp_scores || []);
+       if (readMode) readCounts[readMode] = (readCounts[readMode] || 0) + 1;
+    });
+
+    const stats = {
+       total_students: totalStudents,
+       grades: round === "midterm" ? {} : gradeCounts,
+       attributes: round === "midterm" ? {} : attrCounts,
+       reading: round === "midterm" ? {} : readCounts
+    };
+    
+    // ดึงรายชื่อนักเรียนจากไฟล์ Excel ของ NextSchool มาจับคู่เพื่อแก้ชื่อเพี้ยนจาก PDF
+    const nsStudentsObj = p.raw_data?.nextschool_students || {};
+    const nsNameMap: Record<string, string> = {};
+    if (Array.isArray(nsStudentsObj)) {
+      nsStudentsObj.forEach((ns: any) => {
+        const sid = String(ns?.student_id || ns?.id || "").trim();
+        const sname = (ns?.name || ns?.student_name || "").trim();
+        if (sid && sname && sname.toLowerCase() !== "nan" && sname !== "-") nsNameMap[sid] = sname;
+      });
+    } else if (typeof nsStudentsObj === 'object') {
+      Object.entries(nsStudentsObj).forEach(([k, ns]: [string, any]) => {
+        const sid = String(ns?.student_id || ns?.id || k || "").trim();
+        const sname = (ns?.name || ns?.student_name || "").trim();
+        if (sid && sname && sname.toLowerCase() !== "nan" && sname !== "-") nsNameMap[sid] = sname;
+      });
+    }
+
+    const subjCode = tInfo.subject_code || subjectCode;
+    const subjName = p.subject_name || tInfo.subject_name || "";
+    const teachName = tInfo.teacher_name || "";
+    // ห้องที่ไม่มีในรายชื่อครู ให้คงห้องจากไฟล์ ไม่ใช้ห้องของรายการที่เทียบได้แค่รหัสวิชา
+    const cLevel = (!(tInfo as any)._is_fallback && tInfo.class_level) || classLevel;
+    const nowIso = '';
+
+    const failingStudents: any[] = [];
+    sgsStudents.forEach((student: any) => {
+      let g = String(student.grade || "").trim();
+      if (g.endsWith(".0")) g = g.slice(0, -2);
+      const isMan = Boolean(student.is_manual);
+      if (["0", "ร", "มส", "มผ"].includes(g) || isMan) {
+        const sid = String(student.student_id || student.id || "").trim();
+        if (sid) {
+          // ดึงชื่อภาษาไทยที่ถูกต้องจาก NextSchool ก่อนเสมอ หากไม่มีค่อยใช้ชื่อจาก SGS
+          const cleanName = (nsNameMap[sid] && !isMan)
+            ? nsNameMap[sid]
+            : (student.name || `${student.prefix || ""}${student.firstname || ""} ${student.lastname || ""}`.trim());
+
+          const defaultTask = g === "0" ? "สอบแก้ตัว" : (g === "มส" ? "มส. (ขาดเรียนเกิน 20%)" : "");
+          const defaultRemark = isMan ? "[เพิ่มเอง]" : (g === "มส" ? "[มส. ประกาศทางการ]" : "");
+          const oldScore = String(student.total ?? student.score ?? student.raw_score ?? "");
+
+          failingStudents.push({
+            special_id: `${subjCode}${sid}`,
+            specialId: `${subjCode}${sid}`,
+            academic_year: academicYear,
+            year: academicYear,
+            semester: semester,
+            term: semester,
+            subject_code: subjCode,
+            subjCode: subjCode,
+            subject_name: subjName,
+            subjName: subjName,
+            teacher_name: teachName,
+            teacherName: teachName,
+            class_level: cLevel,
+            classLevel: cLevel,
+            student_id: sid,
+            stuId: sid,
+            student_name: cleanName,
+            stuName: cleanName,
+            old_score: oldScore,
+            oldScore: oldScore,
+            old_grade: g,
+            oldGrade: g,
+            pending_task: student.pending_task || defaultTask,
+            pendingTask: student.pending_task || defaultTask,
+            remark: student.remark || defaultRemark,
+            updated_at: nowIso,
+            is_manual: isMan
+          });
+        }
+      }
+    });
+
+    const payloadPairs = [{
+      subject_code: subjCode,
+      subject_name: subjName,
+      subject_group: tInfo.subject_group,
+      teacher_name: teachName,
+      class_level: cLevel,
+      sgs_filename: p.sgs_filename,
+      nextschool_filename: p.nextschool_filename,
+      sgs_pdf_b64: p.results?.sgs_pdf_b64,
+      nextschool_pdf_b64: p.results?.nextschool_pdf_b64,
+      results: p.results, // Contains errors, warnings, grading stats
+      stats: stats,
+      raw_data: p.raw_data,
+      failing_students: failingStudents
+    }];
+
+    const payload = {
+      round_type: round,
+      academic_year: academicYear,
+      semester: semester,
+      spreadsheetId: "1OJh1FUnvLeIPGls4QIlture5f7GbAM0IieO8J5q9LuQ",
+      failing_students: failingStudents,
+      pairs: payloadPairs
+    };
+
+        // บันทึกผลลงฐานข้อมูลก่อน ไม่ส่งไฟล์แนบไปด้วย จึงเสร็จเร็ว
+        const { sgs_pdf_b64: _sgsFile, nextschool_pdf_b64: _nsFile, ...pairToSave } = payloadPairs[0];
+        const res = await fetchWithFailover('/api/save_work', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            round_type: round,
+            teacher_name: teachName,
+            pairs: [{ ...pairToSave, results: { errors: p.results?.errors || [], warnings: p.results?.warnings || [] } }],
+          })
+        });
+        if (res.status === 401) return null;
+        if (!res.ok) {
+          const detail = (await res.json().catch(() => ({}))).detail;
+          throw new Error(detail || `HTTP ${res.status}`);
+        }
+
+        // เก็บไฟล์ต้นฉบับลง Google Drive และซิงค์งานค้างเบื้องหลัง ทีละห้องตามคิว ครูไม่ต้องรอ
+        const postToGas = async (body: any) => {
+          const r = await fetch(webhookUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(body)
+          }).then(r => r.json());
+          if (r.status === 'error') throw new Error(r.message);
+        };
+        pendingUploads.current += 1;
+        uploadQueue.current = uploadQueue.current.then(async () => {
+          try {
+            await postToGas(payload);
+          } catch (err) {
+            console.error('เก็บไฟล์ลง Google Drive ไม่สำเร็จ', err);
+            setUploadFailures(prev => [...prev, `${subjCode} ${cLevel}`]);
+          }
+          if (failingStudents.length > 0) {
+            await postToGas({
+              action: "sync-wp16-sheet",
+              spreadsheetId: "1OJh1FUnvLeIPGls4QIlture5f7GbAM0IieO8J5q9LuQ",
+              sheetName: "WP16_งานค้าง",
+              items: failingStudents
+            }).catch(e => console.warn('WP16 sync error:', e));
+          }
+          pendingUploads.current -= 1;
+        });
+
+        setSavedPairs(prev => ({ ...prev, [idx]: true }));
+        return { failingStudents };
+  };
+
+  // ห้องที่บันทึกได้เลยโดยไม่ต้องถามครูเพิ่ม (มีผิด / รายชื่อตกหล่น / ไม่พบครูประจำห้อง ต้องเปิดดูทีละห้อง)
+  const readyPairs: number[] = (results?.pairs || []).flatMap((pair: any, idx: number) => {
+    const r = pair.results || {};
+    const teacher: any = getTeacherInfo(pair.subject_code, pair.class_level);
+    const ready = r.precheck_passed && !r.errors?.length && !r.missing_students?.length
+      && teacher.subject_code && !teacher._is_fallback && !savedPairs[idx];
+    return ready ? [idx] : [];
+  });
+
+  const saveAllPassed = async () => {
+    if (isSaving || loading || referenceDataMissing) return;
+    setIsSaving(true);
+    const label = (idx: number) => `${results.pairs[idx].subject_code} ${results.pairs[idx].class_level}`;
+    const done: string[] = [];
+    const failed: string[] = [];
+    for (const idx of readyPairs) {
+      try {
+        if (!await savePair(idx)) { setIsSaving(false); return; }
+        done.push(label(idx));
+      } catch (err: any) {
+        console.error(err);
+        failed.push(`${label(idx)}: ${err?.message || err}`);
+      }
+    }
+    await fetchDbData();
+    setIsSaving(false);
+    const left = results.pairs.length - Object.keys(savedPairs).length - done.length - failed.length;
+    const list = (items: string[]) => items.map(escapeHtml).join('<br>');
+    Swal.fire({
+      icon: failed.length ? 'warning' : 'success',
+      title: `บันทึกแล้ว ${done.length} ห้อง`,
+      html: `<div class="text-left text-sm space-y-2">
+        <p>${list(done)}</p>
+        ${failed.length ? `<p class="text-rose-700"><b>บันทึกไม่สำเร็จ ${failed.length} ห้อง</b> กดบันทึกอีกครั้งได้<br>${list(failed)}</p>` : ''}
+        ${left > 0 ? `<p class="text-amber-700">เหลือ ${left} ห้องที่ต้องเปิดดูก่อน</p>` : ''}
+        ${done.length ? '<p class="text-xs text-slate-500">กำลังเก็บไฟล์ลง Google Drive เบื้องหลัง กรุณาอย่าเพิ่งปิดหน้านี้ทันที</p>' : ''}
+      </div>`,
+      confirmButtonText: 'ตกลง',
+    });
+  };
+
   const exportToGoogleSheets = async () => {
     if (isSaving || loading) return;
     try {
@@ -515,6 +808,16 @@ function App() {
         return;
       }
       
+      if (referenceDataMissing) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'ยังบันทึกผลไม่ได้',
+          text: 'ระบบยังโหลดรายชื่อครูหรือสัดส่วนคะแนนของภาคเรียนนี้ไม่ได้ กรุณารีเฟรชหน้า ถ้ายังไม่ได้ให้แจ้งงานวัดผล (ผลการเทียบคะแนนด้านบนใช้ได้ตามปกติ)',
+          confirmButtonColor: '#f59e0b',
+        });
+        return;
+      }
+
       const activePair = results.pairs[selectedPairIndex];
       const hasErrors = activePair.results.errors && activePair.results.errors.length > 0;
       
@@ -536,7 +839,7 @@ function App() {
           <div class="text-left text-sm space-y-3 max-h-[65vh] overflow-y-auto pr-1">
             <div class="p-3 bg-red-50 border-l-4 border-red-500 rounded text-red-900 text-xs">
               <span class="font-bold text-sm">⛔ พบข้อผิดพลาดทั้งหมด ${errorList.length} จุด</span>
-              <p class="mt-0.5 text-slate-600">ระบบจำเป็นต้องระงับการบันทึกข้อมูลเข้า Google Sheets และ Drive ชั่วคราว เพื่อป้องกันข้อมูลเกรดหรือสถิติผิดพลาด</p>
+              <p class="mt-0.5 text-slate-600">ระบบจำเป็นต้องระงับการบันทึกข้อมูลชั่วคราว เพื่อป้องกันข้อมูลเกรดหรือสถิติผิดพลาด</p>
             </div>
         `;
 
@@ -661,243 +964,24 @@ function App() {
         if (!res.isConfirmed) return;
       }
 
-      let currentWebhookUrl = webAppUrl;
-      if (!currentWebhookUrl) {
-        const { value: url } = await Swal.fire({
-          title: 'ตั้งค่าการเชื่อมต่อ',
-          input: 'url',
-          inputLabel: 'กรุณาใส่ Web App URL ของ Google Apps Script ที่ได้จากการ Deploy:',
-          inputPlaceholder: 'https://script.google.com/macros/s/.../exec',
-          showCancelButton: true,
-        });
-        if (!url) return;
-        currentWebhookUrl = url;
-        setWebAppUrl(url);
-      }
-      const webhookUrl = currentWebhookUrl;
-
-    const p = activePair;
-    const subjectCode = p.subject_code || "Unknown";
-    const classLevel = p.class_level || "";
-    const tInfo = getTeacherInfo(subjectCode, classLevel);
-    
-    // คำนวณสถิติ
-    const sgsStudentsObj = p.raw_data?.sgs_students || {};
-    const sgsStudents = Object.values(sgsStudentsObj);
-    const totalStudents = sgsStudents.length;
-    let gradeCounts: Record<string, number> = {};
-    let attrCounts: Record<string, number> = {};
-    let readCounts: Record<string, number> = {};
-    
-    const getMode = (scores: string[]) => {
-      const valid = scores.map(s => String(s || "").trim()).filter(s => ["3", "2", "1", "0"].includes(s));
-      if (valid.length === 0) return null;
-      const counts: Record<string, number> = {};
-      let maxCount = 0;
-      let mode = valid[0];
-      valid.forEach(s => {
-         counts[s] = (counts[s] || 0) + 1;
-         if (counts[s] > maxCount) {
-            maxCount = counts[s];
-            mode = s;
-         }
-      });
-      return mode;
-    };
-
-    sgsStudents.forEach((student: any) => {
-       const grade = String(student.grade || "").trim();
-       if (grade) gradeCounts[grade] = (gradeCounts[grade] || 0) + 1;
-       
-       const charMode = getMode(student.char_scores || []);
-       if (charMode) attrCounts[charMode] = (attrCounts[charMode] || 0) + 1;
-       
-       const readMode = getMode(student.comp_scores || []);
-       if (readMode) readCounts[readMode] = (readCounts[readMode] || 0) + 1;
-    });
-
-    const stats = {
-       total_students: totalStudents,
-       grades: roundType === "midterm" ? {} : gradeCounts,
-       attributes: roundType === "midterm" ? {} : attrCounts,
-       reading: roundType === "midterm" ? {} : readCounts
-    };
-    
-    // ดึงรายชื่อนักเรียนจากไฟล์ Excel ของ NextSchool มาจับคู่เพื่อแก้ชื่อเพี้ยนจาก PDF
-    const nsStudentsObj = p.raw_data?.nextschool_students || {};
-    const nsNameMap: Record<string, string> = {};
-    if (Array.isArray(nsStudentsObj)) {
-      nsStudentsObj.forEach((ns: any) => {
-        const sid = String(ns?.student_id || ns?.id || "").trim();
-        const sname = (ns?.name || ns?.student_name || "").trim();
-        if (sid && sname && sname.toLowerCase() !== "nan" && sname !== "-") nsNameMap[sid] = sname;
-      });
-    } else if (typeof nsStudentsObj === 'object') {
-      Object.entries(nsStudentsObj).forEach(([k, ns]: [string, any]) => {
-        const sid = String(ns?.student_id || ns?.id || k || "").trim();
-        const sname = (ns?.name || ns?.student_name || "").trim();
-        if (sid && sname && sname.toLowerCase() !== "nan" && sname !== "-") nsNameMap[sid] = sname;
-      });
-    }
-
-    const subjCode = tInfo.subject_code || subjectCode;
-    const subjName = p.subject_name || tInfo.subject_name || "";
-    const teachName = tInfo.teacher_name || "";
-    const cLevel = tInfo.class_level || classLevel;
-    const nowIso = '';
-
-    const failingStudents: any[] = [];
-    sgsStudents.forEach((student: any) => {
-      let g = String(student.grade || "").trim();
-      if (g.endsWith(".0")) g = g.slice(0, -2);
-      const isMan = Boolean(student.is_manual);
-      if (["0", "ร", "มส", "มผ"].includes(g) || isMan) {
-        const sid = String(student.student_id || student.id || "").trim();
-        if (sid) {
-          // ดึงชื่อภาษาไทยที่ถูกต้องจาก NextSchool ก่อนเสมอ หากไม่มีค่อยใช้ชื่อจาก SGS
-          const cleanName = (nsNameMap[sid] && !isMan)
-            ? nsNameMap[sid]
-            : (student.name || `${student.prefix || ""}${student.firstname || ""} ${student.lastname || ""}`.trim());
-
-          const defaultTask = g === "0" ? "สอบแก้ตัว" : (g === "มส" ? "มส. (ขาดเรียนเกิน 20%)" : "");
-          const defaultRemark = isMan ? "[เพิ่มเอง]" : (g === "มส" ? "[มส. ประกาศทางการ]" : "");
-          const oldScore = String(student.total ?? student.score ?? student.raw_score ?? "");
-
-          failingStudents.push({
-            special_id: `${subjCode}${sid}`,
-            specialId: `${subjCode}${sid}`,
-            academic_year: academicYear,
-            year: academicYear,
-            semester: semester,
-            term: semester,
-            subject_code: subjCode,
-            subjCode: subjCode,
-            subject_name: subjName,
-            subjName: subjName,
-            teacher_name: teachName,
-            teacherName: teachName,
-            class_level: cLevel,
-            classLevel: cLevel,
-            student_id: sid,
-            stuId: sid,
-            student_name: cleanName,
-            stuName: cleanName,
-            old_score: oldScore,
-            oldScore: oldScore,
-            old_grade: g,
-            oldGrade: g,
-            pending_task: student.pending_task || defaultTask,
-            pendingTask: student.pending_task || defaultTask,
-            remark: student.remark || defaultRemark,
-            updated_at: nowIso,
-            is_manual: isMan
-          });
-        }
-      }
-    });
-
-    const payloadPairs = [{
-      subject_code: subjCode,
-      subject_name: subjName,
-      subject_group: tInfo.subject_group,
-      teacher_name: teachName,
-      class_level: cLevel,
-      sgs_filename: p.sgs_filename,
-      nextschool_filename: p.nextschool_filename,
-      sgs_pdf_b64: p.results?.sgs_pdf_b64,
-      nextschool_pdf_b64: p.results?.nextschool_pdf_b64,
-      results: p.results, // Contains errors, warnings, grading stats
-      stats: stats,
-      raw_data: p.raw_data,
-      failing_students: failingStudents
-    }];
-
-    const payload = {
-      round_type: roundType,
-      academic_year: academicYear,
-      semester: semester,
-      spreadsheetId: "1OJh1FUnvLeIPGls4QIlture5f7GbAM0IieO8J5q9LuQ",
-      failing_students: failingStudents,
-      pairs: payloadPairs
-    };
-
       try {
         setIsSaving(true);
-        let backendSaved = false;
-        let driveFolderUrl = "https://drive.google.com/drive/folders/1U2m3mnYaJvq4e4e3iGR5QOPrZoDUNPYj";
-        try {
-          const res = await fetchWithFailover('/api/queue_save', {
-            method: "POST",
-            body: JSON.stringify({
-              webhookUrl: webhookUrl,
-              payload: payload
-            }),
-            headers: {
-              "Content-Type": "application/json"
-            }
-          });
-          if (res.ok) {
-            backendSaved = true;
-            try {
-              const resJson = await res.json();
-              if (resJson?.drive_folder_url) driveFolderUrl = resJson.drive_folder_url;
-            } catch (_) {}
-          }
-        } catch (backendErr) {
-          console.warn("Backend queue_save offline/failed, falling back to direct GAS Webhook:", backendErr);
-        }
+        const driveFolderUrl = "https://drive.google.com/drive/folders/1U2m3mnYaJvq4e4e3iGR5QOPrZoDUNPYj";
 
-        // หาก Backend ไม่ได้เปิดทำงาน หรือตอบสนองช้า ให้ส่งข้อมูลตรงไปยัง Google Apps Script ทันที เพื่อบันทึกลงชีต History
-        let directSaved = false;
-        if (!backendSaved && webhookUrl) {
-          try {
-            const directRes = await fetch(webhookUrl, {
-              method: "POST",
-              headers: { "Content-Type": "text/plain;charset=utf-8" },
-              body: JSON.stringify(payload)
-            });
-            if (directRes.ok) {
-              const directJson = await directRes.json().catch(() => null);
-              if (directJson && directJson.status !== 'error') {
-                directSaved = true;
-                if (directJson?.drive_folder_url) driveFolderUrl = directJson.drive_folder_url;
-              }
-            }
-          } catch (_) {}
-        }
-
-        if (!backendSaved && !directSaved) {
-          throw new Error("ไม่สามารถบันทึกข้อมูลได้ เนื่องจากเซิร์ฟเวอร์ Backend และ Google Apps Script ไม่ตอบสนอง");
-        }
-
-        // Directly sync failing students to Google Sheets WP16_งานค้าง tab (14 columns)
-        if (failingStudents.length > 0 && webhookUrl) {
-          try {
-            fetch(webhookUrl, {
-              method: "POST",
-              headers: { "Content-Type": "text/plain;charset=utf-8" },
-              body: JSON.stringify({
-                action: "sync-wp16-sheet",
-                spreadsheetId: "1OJh1FUnvLeIPGls4QIlture5f7GbAM0IieO8J5q9LuQ",
-                sheetName: "WP16_งานค้าง",
-                items: failingStudents
-              })
-            }).catch(e => console.warn('Direct GAS WP16 sync error:', e));
-          } catch (syncErr) {
-            console.warn("Direct WP16 GAS sync error:", syncErr);
-          }
-        }
+        const saved = await savePair(selectedPairIndex);
+        if (!saved) return;
+        const { failingStudents } = saved;
 
         await Swal.fire({
           icon: 'success',
           title: 'บันทึกสำเร็จ!',
           html: `
             <div class="text-left text-sm space-y-2">
-              <p class="text-emerald-700 font-semibold">✅ บันทึกสถิติลง Google Sheet และอัปโหลดไฟล์ลง Google Drive เรียบร้อยแล้ว</p>
+              <p class="text-emerald-700 font-semibold">✅ บันทึกผลลงระบบเรียบร้อยแล้ว</p>
               
               <div class="p-2.5 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-900 space-y-1">
                 <div>📁 <b>โฟลเดอร์ใน Google Drive:</b> <a href="${driveFolderUrl}" target="_blank" class="underline font-bold text-blue-600">คลิกที่นี่เพื่อเปิดโฟลเดอร์เก็บไฟล์วิชานี้</a></div>
-                <div class="text-[11px] text-slate-500">บันทึกไฟล์ PDF SGS และ Excel NextSchool แยกตามกลุ่มสาระและชื่อครูอัตโนมัติ</div>
+                <div class="text-[11px] text-slate-500">กำลังเก็บไฟล์ PDF และ Excel ลงโฟลเดอร์เบื้องหลัง กรุณาอย่าเพิ่งปิดหน้านี้ทันที</div>
               </div>
 
               ${failingStudents.length > 0 
@@ -911,29 +995,6 @@ function App() {
           confirmButtonColor: '#10b981',
           confirmButtonText: 'ตกลง'
         });
-        setSavedPairs(prev => ({...prev, [selectedPairIndex]: true}));
-
-        // Save to Local DB
-        try {
-           await fetchWithFailover('/api/save_work', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                pairs: payloadPairs,
-                academic_year: academicYear,
-                semester: semester,
-                teacher_name: tInfo.teacher_name,
-                subject_code: tInfo.subject_code || subjectCode,
-                subject_name: p.subject_name || tInfo.subject_name || "",
-                failing_students: failingStudents,
-                webhookUrl: webhookUrl
-              })
-           });
-           await fetchSavedWorks();
-        } catch(e) {
-           console.error('Failed to save to local DB', e);
-        }
-
         await fetchDbData(); // Re-fetch dashboard data after saving
       } catch (err: any) {
         console.error(err);
@@ -1097,6 +1158,7 @@ function App() {
             backendUrl={backendUrl}
             webAppUrl={webAppUrl}
             downloadSavedDoc={downloadSavedDoc}
+            importRoster={importRoster}
           />
         )}
 
@@ -1120,7 +1182,7 @@ function App() {
               <p className="mb-2 text-lg text-slate-600">
                 <span className="font-semibold text-blue-600">คลิกที่นี่</span> หรือลากไฟล์หลายๆ ไฟล์มาวางพร้อมกัน
               </p>
-              <p className="text-sm text-slate-500">รองรับไฟล์ PDF (SGS) และไฟล์ Excel (.xlsx) ของ NextSchool</p>
+              <p className="text-sm text-slate-500">PDF จาก SGS + Excel จาก NextSchool (หน้ากรอกคะแนน → "ดาวน์โหลดคะแนนปัจจุบัน" ทีละห้อง)</p>
             </div>
             <input 
               type="file" 
@@ -1162,24 +1224,7 @@ function App() {
           
           <div className="flex items-center space-x-4 bg-white px-4 py-2 rounded-xl shadow-sm border border-slate-200">
 
-            <label className="font-semibold text-slate-700">ปีการศึกษา:</label>
-            <input 
-              type="text" 
-              value={academicYear} 
-              onChange={(e) => setAcademicYear(e.target.value)} 
-              disabled={dbConnected}
-              className={`w-20 border border-slate-300 rounded px-2 py-1 text-center font-medium focus:outline-none focus:border-blue-500 ${dbConnected ? 'bg-slate-100 cursor-not-allowed' : ''}`} 
-            />
-            <label className="font-semibold text-slate-700 ml-2">ภาคเรียน:</label>
-            <select 
-              value={semester} 
-              onChange={(e) => setSemester(e.target.value)} 
-              disabled={dbConnected}
-              className={`border border-slate-300 rounded px-2 py-1 font-medium focus:outline-none focus:border-blue-500 ${dbConnected ? 'bg-slate-100 cursor-not-allowed' : ''}`}
-            >
-              <option value="1">1</option>
-              <option value="2">2</option>
-            </select>
+            <span className="font-semibold text-slate-700">{dbConnected && semester ? `ภาคเรียนที่ ${semester}/${academicYear}` : 'กำลังโหลดภาคเรียน...'}</span>
           </div>
 
           <div className="flex items-center space-x-3 bg-slate-100 p-1 rounded-xl shadow-inner border border-slate-200">
@@ -1246,6 +1291,12 @@ function App() {
           </div>
         )}
 
+        {results && referenceDataMissing && (
+          <div className="mt-3 text-sm text-amber-800 bg-amber-50 py-2.5 px-4 rounded-xl border border-amber-200 text-center">
+            ⚠️ ระบบยังโหลดรายชื่อครูหรือสัดส่วนคะแนนของภาคเรียนนี้ไม่ได้: เทียบคะแนน SGS กับ NextSchool ได้ แต่ยังไม่ได้ตรวจโครงสร้างคะแนน และยังบันทึกผลไม่ได้
+          </div>
+        )}
+
         {/* Error Message */}
         {errorMsg && (
           <div className="bg-red-50 text-red-600 p-4 rounded-xl border border-red-200 text-center animate-fade-in-up mt-3">
@@ -1275,8 +1326,10 @@ function App() {
                           : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
                       }`}
                     >
-                      <span>วิชา {pair.subject_code}</span>
-                      {errorCount > 0 ? (
+                      <span>วิชา {pair.subject_code} {pair.class_level || pair.teacher_info?.class_level}</span>
+                      {savedPairs[idx] ? (
+                        <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600">บันทึกแล้ว</span>
+                      ) : errorCount > 0 ? (
                         <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${selectedPairIndex === idx ? 'bg-white text-red-600' : 'bg-red-100 text-red-600'}`}>
                           ผิด {errorCount} จุด
                         </span>
@@ -1292,6 +1345,24 @@ function App() {
                     </button>
                   )
                 })}
+              </div>
+            )}
+
+            {results.pairs?.length > 1 && readyPairs.length > 0 && !referenceDataMissing && (
+              <div className="flex justify-center">
+                <button
+                  onClick={saveAllPassed}
+                  disabled={isSaving}
+                  className="px-8 py-3.5 font-bold rounded-xl shadow-md bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  💾 บันทึกทุกห้องที่ผ่าน ({readyPairs.length} จาก {results.pairs.length} ห้อง)
+                </button>
+              </div>
+            )}
+
+            {uploadFailures.length > 0 && (
+              <div className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-sm">
+                บันทึกผลแล้ว แต่เก็บไฟล์ลง Google Drive ไม่สำเร็จ: {uploadFailures.join(', ')}
               </div>
             )}
 
@@ -1648,7 +1719,7 @@ function App() {
                               <span>ตรวจสอบความถูกต้องผ่าน 100% (ข้อมูลตรงกันทุกจุด)</span>
                             </div>
                             <p className="text-xs text-emerald-600">
-                              ข้อมูลคะแนนและผลการเรียนถูกต้องสมบูรณ์ พร้อมส่งเข้า Google Sheets และสำรองไฟล์ต้นฉบับลง Google Drive
+                              ข้อมูลคะแนนและผลการเรียนถูกต้องสมบูรณ์ พร้อมบันทึกเข้าระบบและสำรองไฟล์ต้นฉบับลง Google Drive
                             </p>
                           </>
                         )}
