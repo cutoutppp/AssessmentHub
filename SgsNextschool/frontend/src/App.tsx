@@ -665,8 +665,8 @@ function App() {
             subjName: subjName,
             teacher_name: teachName,
             teacherName: teachName,
-            class_level: cLevel,
-            classLevel: cLevel,
+            class_level: student.room || cLevel,
+            classLevel: student.room || cLevel,
             student_id: sid,
             stuId: sid,
             student_name: cleanName,
@@ -760,6 +760,12 @@ function App() {
   };
 
   // ห้องที่บันทึกได้เลยโดยไม่ต้องถามครูเพิ่ม (มีผิด / รายชื่อตกหล่น / ไม่พบครูประจำห้อง ต้องเปิดดูทีละห้อง)
+  // วิชาเลือกเสรี: SGS ให้เลขกลุ่มซึ่งไม่ใช่ห้องเรียนจริงของนักเรียน จึงแสดงเป็น "กลุ่ม"
+  const roomLabel = (pair: any) => {
+    const level = pair.class_level || pair.teacher_info?.class_level || '';
+    return pair.student_rooms?.length ? level.replace('/', ' กลุ่ม ') : level;
+  };
+
   const readyPairs: number[] = (results?.pairs || []).flatMap((pair: any, idx: number) => {
     const r = pair.results || {};
     const teacher: any = getTeacherInfo(pair.subject_code, pair.class_level);
@@ -771,7 +777,7 @@ function App() {
   const saveAllPassed = async () => {
     if (isSaving || loading || referenceDataMissing) return;
     setIsSaving(true);
-    const label = (idx: number) => `${results.pairs[idx].subject_code} ${results.pairs[idx].class_level}`;
+    const label = (idx: number) => `${results.pairs[idx].subject_code} ${roomLabel(results.pairs[idx])}`;
     const done: string[] = [];
     const failed: string[] = [];
     for (const idx of readyPairs) {
@@ -1182,7 +1188,7 @@ function App() {
               <p className="mb-2 text-lg text-slate-600">
                 <span className="font-semibold text-blue-600">คลิกที่นี่</span> หรือลากไฟล์หลายๆ ไฟล์มาวางพร้อมกัน
               </p>
-              <p className="text-sm text-slate-500">PDF จาก SGS + Excel จาก NextSchool (หน้ากรอกคะแนน → "ดาวน์โหลดคะแนนปัจจุบัน" ทีละห้อง)</p>
+              <p className="text-sm text-slate-500">PDF จาก SGS (เลือกกลุ่ม/ห้อง "ทั้งหมด" ได้ ระบบแยกห้องให้) + Excel จาก NextSchool (กรอกคะแนน → เครื่องมือช่วย → ลงคะแนนจาก Excel → "ดาวน์โหลดคะแนนปัจจุบัน" ทีละห้อง)</p>
             </div>
             <input 
               type="file" 
@@ -1326,7 +1332,7 @@ function App() {
                           : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
                       }`}
                     >
-                      <span>วิชา {pair.subject_code} {pair.class_level || pair.teacher_info?.class_level}</span>
+                      <span>วิชา {pair.subject_code} {roomLabel(pair)}</span>
                       {savedPairs[idx] ? (
                         <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600">บันทึกแล้ว</span>
                       ) : errorCount > 0 ? (
@@ -1381,6 +1387,11 @@ function App() {
                       {results.pairs[selectedPairIndex].teacher_info && results.pairs[selectedPairIndex].teacher_info.teacher_name !== "ไม่พบในฐานข้อมูล" && (
                         <p className="text-slate-500 mt-1">
                           สอนโดย: {results.pairs[selectedPairIndex].teacher_info.teacher_name} (ชั้น {results.pairs[selectedPairIndex].teacher_info.class_level || results.pairs[selectedPairIndex].class_level})
+                        </p>
+                      )}
+                      {results.pairs[selectedPairIndex].student_rooms?.length > 0 && (
+                        <p className="text-slate-500 mt-1">
+                          {roomLabel(results.pairs[selectedPairIndex])} ตามที่ SGS กำหนด นักเรียนมาจากห้อง {results.pairs[selectedPairIndex].student_rooms.join(', ')}
                         </p>
                       )}
                     </div>
@@ -1769,8 +1780,8 @@ function App() {
                 <div className="flex items-start space-x-3">
                   <span className="text-2xl">⚠️</span>
                   <div>
-                    <h3 className="text-lg font-bold text-orange-800">มีไฟล์ที่ไม่สามารถจับคู่ได้</h3>
-                    <p className="text-orange-700 mt-1">ไฟล์เหล่านี้ไม่มีรายชื่อนักเรียนที่ตรงกับไฟล์ใดๆ เลยในระบบ หรืออ่านข้อมูลไม่ได้:</p>
+                    <h3 className="text-lg font-bold text-orange-800">ไฟล์หรือห้องที่ยังไม่ได้ตรวจ</h3>
+                    <p className="text-orange-700 mt-1">แก้ตามเหตุผลของแต่ละรายการ แล้วนำไฟล์มาตรวจเพิ่มได้ ห้องอื่นบันทึกได้ตามปกติ:</p>
                     <ul className="mt-3 space-y-1">
                       {results.unmatched.map((fname: string, idx: number) => (
                         <li key={idx} className="text-orange-900 flex items-center space-x-2">

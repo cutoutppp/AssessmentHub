@@ -288,9 +288,12 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
     });
   };
 
+  // ฐานข้อมูลเก็บคำเดิมไว้ (ใช้นับและเปิดปุ่มเอกสาร) เปลี่ยนเฉพาะคำที่แสดง
+  const statusLabel = (s: string) => s.includes('สังเกต') ? '✅ ส่งแล้ว มีข้อสังเกต' : s;
+
   const getStatusBadge = (statusStr: string) => {
     if (statusStr.includes('สมบูรณ์')) return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-700">{statusStr}</span>;
-    if (statusStr.includes('สังเกต')) return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">{statusStr}</span>;
+    if (statusStr.includes('สังเกต')) return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">{statusLabel(statusStr)}</span>;
     if (statusStr.includes('แก้ไข')) return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-rose-100 text-rose-700">{statusStr}</span>;
     return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-200 text-slate-600">{statusStr}</span>;
   };
@@ -351,14 +354,14 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
           <div className="text-sm text-blue-700 mt-1">{activeSubmittedClasses} จากทั้งหมด {totalClasses} รายวิชา</div>
         </div>
         <div className="bg-emerald-50 p-4 rounded-xl border border-emerald-100 transition-all duration-300">
-          <div className="text-emerald-600 font-semibold mb-1">✅ สมบูรณ์</div>
+          <div className="text-emerald-600 font-semibold mb-1">✅ ส่งแล้ว</div>
           <div className="text-3xl font-bold text-emerald-900">{activeCompleteClasses} <span className="text-lg font-medium text-emerald-700">/ {totalClasses}</span></div>
-          <div className="text-sm text-emerald-700 mt-1">รายวิชาที่พร้อมพิมพ์</div>
+          <div className="text-sm text-emerald-700 mt-1">ไม่มีข้อสังเกต</div>
         </div>
         <div className="bg-amber-50 p-4 rounded-xl border border-amber-100 transition-all duration-300">
-          <div className="text-amber-600 font-semibold mb-1">🟡 มีจุดสังเกต</div>
+          <div className="text-amber-600 font-semibold mb-1">✅ ส่งแล้ว มีข้อสังเกต</div>
           <div className="text-3xl font-bold text-amber-900">{activeWarningClasses} <span className="text-lg font-medium text-amber-700">/ {totalClasses}</span></div>
-          <div className="text-sm text-amber-700 mt-1">รายวิชาที่มีเกรดขัดแย้ง</div>
+          <div className="text-sm text-amber-700 mt-1">เช่น มีนักเรียนคะแนนต่ำกว่าครึ่ง</div>
         </div>
         <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 transition-all duration-300">
           <div className="text-slate-600 font-semibold mb-1">⏳ ยังไม่ส่ง</div>
@@ -505,7 +508,7 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
                                 t.overall_status_midterm.includes('ส่งแล้ว') ? 'bg-blue-50 text-blue-700 border-blue-200/60' : 
                                 'bg-slate-50 text-slate-500 border-slate-200/60'}`
                             }>
-                              {t.overall_status_midterm}
+                              {statusLabel(t.overall_status_midterm)}
                             </span>
                             <div className="text-[11px] text-slate-400 mt-0.5">{t.mid_submitted}/{t.total_classes} วิชา</div>
                           </td>
@@ -517,7 +520,7 @@ export default function Dashboard({ teacherData, submissions, academicYear, seme
                                 t.overall_status_final.includes('ส่งแล้ว') ? 'bg-blue-50 text-blue-700 border-blue-200/60' : 
                                 'bg-slate-50 text-slate-500 border-slate-200/60'}`
                             }>
-                              {t.overall_status_final}
+                              {statusLabel(t.overall_status_final)}
                             </span>
                             <div className="text-[11px] text-slate-400 mt-0.5">{t.fin_submitted}/{t.total_classes} วิชา</div>
                           </td>
