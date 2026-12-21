@@ -9,7 +9,7 @@
   :root { --bg:#0f172a; --panel:#111c33; --line:#1e2b47; --ink:#e2e8f0; --muted:#94a3b8;
           --PENDING:#475569; --SUBMITTED:#64748b; --DISPATCHED:#2563eb; --ARRIVED_ROOM:#0d9488; --RETURNED_CENTER:#d97706;
           --FLAGGED:#dc2626; --VERIFIED:#16a34a; --DELIVERED_TEACHER:#7c3aed; --none:#1e293b; --alert:#ef4444;
-          --red:#dc2626; --yellow:#ca8a04; --green:#15803d; --gray:#334155; }
+          --red:#dc2626; --yellow:#ca8a04; --green:#15803d; --blue:#1d4ed8; --gray:#334155; }
   * { box-sizing:border-box; } [hidden] { display:none !important; }
   body { margin:0; font-family:Sarabun,sans-serif; background:var(--bg); color:var(--ink); font-size:16px; }
   header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 16px; border-bottom:1px solid var(--line); }
@@ -182,7 +182,7 @@ const freshRed = (room, red) => {
   return Date.now() - redSince.get(room) < 5 * 60e3;
 };
 
-$('legend').innerHTML = [['red', 'ต้องจัดการเดี๋ยวนี้'], ['yellow', 'ใกล้เวลา / ตรวจไม่ผ่าน'], ['green', 'ปกติ'], ['gray', 'ยังไม่ถึงเวลา / ไม่มีสอบ']]
+$('legend').innerHTML = [['red', 'ต้องจัดการเดี๋ยวนี้'], ['yellow', 'ใกล้เวลา / ตรวจไม่ผ่าน'], ['blue', 'ยังไม่จ่ายซอง'], ['green', 'จ่ายซองแล้ว'], ['gray', 'คืนซองครบแล้ว']]
   .map(([c, t]) => `<span><i style="--c:var(--${c})"></i>${t}</span>`).join('');
 $('lunch').value = P.get('lunch') || '12:00';
 $('lunch').addEventListener('change', () => render());
@@ -258,9 +258,9 @@ function roomView(r, t) {
   else if (out(p)) word = t < st ? 'จ่ายแล้ว' : t < en ? `สอบถึง ${p.end}` : 'รอคืนซอง';
   else word = 'คืนแล้ว';
   const left = r.list.filter(out).length;
-  const idle = !lvl && rank(p.state) < rank('DISPATCHED') && st > t + 60;
+  // สีบอกสถานะซองของห้อง: น้ำเงิน = ยังไม่จ่าย · เขียว = จ่ายแล้ว (ยังไม่คืน) · เทา = คืนครบ
   const allBack = r.list.every(x => rank(x.state) >= rank('RETURNED_CENTER'));
-  return { word: allBack ? 'คืนครบ' : word, c: lvl || (idle || allBack ? 'gray' : 'green'), left };
+  return { word: allBack ? 'คืนครบ' : word, c: lvl || (allBack ? 'gray' : rank(p.state) < rank('DISPATCHED') ? 'blue' : 'green'), left };
 }
 
 function render() {
@@ -362,7 +362,7 @@ const C = window.CAMPUS;
 // ห้องในตารางสอบ → บล็อกบนผัง: ฝ.N แยกหลัง · ชค.1–3 กับ ชค.4–10 คนละอาคาร
 const keyOf = r => r.building === 'ฝ' ? r.label.replace(/\s/g, '')
   : r.building === 'ชค' ? ((parseInt(r.label.replace(/\D/g, ''), 10) || 0) <= 3 ? 'ชค1' : 'ชค4') : r.building;
-const RANK = { red: 3, yellow: 2, green: 1, gray: 0 };
+const RANK = { red: 4, yellow: 3, blue: 2, green: 1, gray: 0 };
 function drawCampus(rv) {
   if (!C) { $('campus').hidden = true; return; }
   const agg = {};
@@ -507,7 +507,8 @@ function suggest(p) {
   }));
   return [...subPool()].filter(([k]) => !leave.has(k) && !busy.has(k) && !teach.has(k) && !here.has(k))
     .map(([k, code]) => ({ k, code, load: load[k] || 0, near: near.has(k) }))
-    .sort((a, b) => a.load - b.load || b.near - a.near || nm(a.code).localeCompare(nm(b.code), 'th'));
+    // ไม่มีคาบคุมเลยวันนี้ = กรรมการกองกลาง → ไว้ท้ายสุด · ที่เหลือ: คุมน้อยก่อน แล้วคนที่อยู่อาคารเดียวกันคาบติดกัน
+    .sort((a, b) => !a.load - !b.load || a.load - b.load || b.near - a.near || nm(a.code).localeCompare(nm(b.code), 'th'));
 }
 function showSub(msg = '') {
   const day = $('date').value;
@@ -519,8 +520,8 @@ function showSub(msg = '') {
     const sg = suggest(p), co = (p.proctor_codes || []).filter(c => pk(c) !== pk(SUB_WHO)).map(nm).join(', ') || '—';
     return `<div class="row"><b>${esc(p.start)}–${esc(p.end)} · ห้อง ${esc(p.room_label || p.room || '-')}</b> · ${esc(p.subj_code)} ${esc(p.subj_name)} · ${esc(p.class_name)}
       <br><span class="muted">คุมร่วม: ${esc(co)}</span>
-      <div class="sg">${sg.length ? 'แนะนำ: ' + sg.slice(0, 3).map(c => `<button data-swap="${esc(p.id)}" data-to="${esc(c.code)}">${esc(nm(c.code))} <small>· คุมวันนี้ ${c.load} ห้อง${c.near ? ' · อยู่อาคารนี้คาบติดกัน' : ''}</small></button>`).join('')
-        + ` <select data-pick="${esc(p.id)}"><option value="">คนอื่น… (${sg.length} คนว่าง)</option>${sg.map(c => `<option value="${esc(c.code)}">${esc(nm(c.code))} · ${c.load} ห้อง</option>`).join('')}</select>`
+      <div class="sg">${sg.length ? 'แนะนำ: ' + sg.slice(0, 3).map(c => `<button data-swap="${esc(p.id)}" data-to="${esc(c.code)}">${esc(nm(c.code))} <small>· ${c.load ? `คุมวันนี้ ${c.load} ห้อง` : 'ไม่มีคาบคุม (กรรมการ)'}${c.near ? ' · อยู่อาคารนี้คาบติดกัน' : ''}</small></button>`).join('')
+        + ` <select data-pick="${esc(p.id)}"><option value="">คนอื่น… (${sg.length} คนว่าง)</option>${sg.map(c => `<option value="${esc(c.code)}">${esc(nm(c.code))} · ${c.load ? c.load + ' ห้อง' : 'ไม่มีคาบคุม (กรรมการ)'}</option>`).join('')}</select>`
         : '<span style="color:#f87171">ไม่มีครูว่างในคาบนี้</span>'}</div></div>`;
   }).join('');
   // คนเดียวแทนทั้งวัน: ว่างทุกคาบที่ครูคนนี้ต้องคุม (เรียงคนที่คุมน้อยสุด)
@@ -530,13 +531,13 @@ function showSub(msg = '') {
     whole = [...lists[0].values()].filter(c => lists.every(l => l.has(c.k))).slice(0, 4);
   }
   const wholeHtml = mine.length > 1 ? `<div class="row" style="border-color:#6366f1"><b>⭐ ให้คนเดียวคุมแทนทั้งวัน (${mine.length} คาบ)</b>
-    <div class="sg">${whole.length ? whole.map(c => `<button data-whole="${esc(c.code)}">${esc(nm(c.code))} <small>· คุมวันนี้ ${c.load} ห้อง</small></button>`).join('')
+    <div class="sg">${whole.length ? whole.map(c => `<button data-whole="${esc(c.code)}">${esc(nm(c.code))} <small>· ${c.load ? `คุมวันนี้ ${c.load} ห้อง` : 'ไม่มีคาบคุม (กรรมการ)'}</small></button>`).join('')
       : '<span class="muted">ไม่มีใครว่างครบทุกคาบ — เลือกรายคาบด้านล่าง</span>'}</div></div>` : '';
   const msgTxt = done.map(p => (p.proctor_swaps || []).map(x => `• ${p.start}–${p.end} ห้อง ${p.room_label || p.room} ${p.subj_code} ${p.subj_name}: ${nm(x.to)} คุมแทน ${nm(x.from)}`).join('\n')).join('\n');
   $('dlg').classList.add('wide');
   $('dlgBody').innerHTML = `<div class="sub"><h2>🙋 ครูลา / คุมสอบแทน · ${esc($('date').selectedOptions[0]?.text || day)}</h2>
     <p>ครูที่ลา <select id="subWho"><option value="">— เลือกครู —</option>${who.map(c => `<option value="${esc(c)}" ${pk(c) === pk(SUB_WHO) ? 'selected' : ''}>${esc(nm(c))}</option>`).join('')}</select>
-      <span class="muted">แนะนำคนที่ว่างคาบนั้น · ไม่ได้สอนวิชานั้น · คุมน้อยที่สุดก่อน</span></p>
+      <span class="muted">แนะนำครูที่คุมสอบวันนี้แต่ว่างคาบนั้น · ไม่ได้สอนวิชานั้น · คุมน้อยที่สุดก่อน · กรรมการ (ไม่มีคาบคุม) อยู่ท้ายสุด</span></p>
     ${msg ? `<p style="color:#4ade80;font-weight:700">${esc(msg)}</p>` : ''}
     ${SUB_WHO ? wholeHtml + (rows || '<p class="muted">ครูคนนี้ไม่มีคาบคุมสอบในวันนี้แล้ว ✅</p>') : ''}
     ${done.length ? `<h3>แทนแล้ววันนี้ (${done.reduce((n, p) => n + p.proctor_swaps.length, 0)})</h3><textarea id="subMsg" readonly>${esc(msgTxt)}</textarea>
