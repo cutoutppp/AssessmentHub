@@ -87,7 +87,7 @@ const STEPS = {
   dispatch: { title: '② จ่ายซองออกจากกองกลาง', who: 'กองกลาง · วันสอบ', color: '#0369a1', from: ['SUBMITTED'], to: 'DISPATCHED', group: 'bld', perDay: true, todo: 'ยังไม่จ่าย', center: true },
   arrive:   { title: 'ถึงห้องสอบ (ไม่บังคับ)', who: 'กรรมการคุมสอบ', color: '#0f766e', from: ['DISPATCHED'], to: 'ARRIVED_ROOM', group: 'bld', perDay: true, todo: 'ยังไม่ยืนยัน' },
   return:   { title: '③ รับซองคืน', who: 'กองกลาง · วันสอบ', color: '#b45309', from: ['DISPATCHED', 'ARRIVED_ROOM'], to: 'RETURNED_CENTER', group: 'bld', perDay: true, todo: 'ยังไม่คืน', center: true },
-  verify:   { title: '③.5 ตรวจสอบก่อนเก็บ', who: 'กองกลาง · สแกน = ผ่าน', color: '#be185d', from: ['RETURNED_CENTER', 'FLAGGED'], to: 'VERIFIED', group: 'dept', perDay: false, todo: 'ยังไม่ตรวจ', center: true, verify: true, empty: 'ยังไม่มีซองรับคืนเข้ามา — รอกรรมการนำซองมาคืนที่จุดรับ–ส่ง' },
+  verify:   { title: '③.5 ตรวจสอบก่อนเก็บ', who: 'กองกลาง · สแกน 1 ซอง = ผ่านทั้งวิชา', color: '#be185d', from: ['RETURNED_CENTER', 'FLAGGED'], to: 'VERIFIED', group: 'dept', perDay: false, todo: 'ยังไม่ตรวจ', center: true, verify: true, empty: 'ยังไม่มีซองรับคืนเข้ามา — รอกรรมการนำซองมาคืนที่จุดรับ–ส่ง' },
   deliver:  { title: '④ ครูรับไปตรวจ', who: 'กองกลาง ยิงตอนครูมารับ', color: '#7c3aed', from: ['VERIFIED'], to: 'DELIVERED_TEACHER', group: 'dept', perDay: false, todo: 'ยังไม่มารับ', center: true, empty: 'ยังไม่มีซองที่ตรวจผ่าน — รอจุดตรวจสอบ' },
 };
 const STATION = !!stationKey();   // เปิดจากลิงก์จุดสแกน (ไม่ต้องล็อกอิน) → เฉพาะขั้นของกองกลาง
@@ -228,7 +228,8 @@ async function act(id, verdict = null) {
     if (!p) return fb('err', 'ไม่พบซองนี้ในระบบ', id);
     if (p.state === S.to || rank(p.state) > rank(S.to)) return fb('warn', `ซองนี้${STATE_TH[S.to]}ไปแล้ว`, `${label(p)} · ตอนนี้: ${STATE_TH[p.state]}`);
     if (!S.from.includes(p.state)) return fb('err', 'ยังทำขั้นนี้ไม่ได้', `${label(p)} · ตอนนี้: ${STATE_TH[p.state]} — ต้องผ่านขั้นก่อนหน้าก่อน`);
-    // ③.5 ตรวจสอบ: สแกน = ผ่านทันที (สแกนต่อเนื่องได้ทั้งชุด) · ซองไหนไม่ผ่าน → กด "ยกเลิกรายการล่าสุด" แล้วกด ❌ ไม่ผ่าน
+    // ③.5 ตรวจสอบ: สแกนซองเดียว = ผ่านทั้งวิชา (ทุกซองของวิชานี้ที่คืนแล้ว) · ซองไหนไม่ผ่าน → กด "ยกเลิกรายการล่าสุด" แล้วเลือกซองที่ไม่ผ่าน
+    // ซองที่เคยไม่ผ่าน (FLAGGED) ไม่ถูกพาไปด้วย ต้องสแกนซองนั้นเองหลังแก้แล้ว
     // ② จ่ายซองที่ไม่ได้สอบวันนี้ (หยิบผิดวัน) → ยังไม่บันทึก ต้องกดยืนยันก่อน · คิดวันตอนสแกน เผื่อเปิดหน้าค้างข้ามคืน
     const offDay = KEY === 'dispatch' && p.date !== new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
     if (offDay && verdict !== 'offday') {
@@ -240,8 +241,17 @@ async function act(id, verdict = null) {
     const to = verdict === 'fail' ? 'FLAGGED' : S.to;
     let note = offDay ? `จ่ายนอกวันสอบ (สอบ ${p.date})` : '';
     if (verdict === 'fail') { note = prompt('ไม่ผ่านเพราะอะไร (เช่น กระดาษขาด 2 แผ่น)') || ''; if (!note.trim()) return fb('warn', 'ยังไม่ได้บันทึก', 'ต้องใส่เหตุผลที่ไม่ผ่าน'); }
-    await transition(TERM, 'packets', p, to, note, byName());
-    packets[id] = { ...p, state: to, updated_by: me.teaccode }; lastDone = { ...packets[id], prev: p.state, to }; $('undo').disabled = false;
+    let batch = [];
+    if (S.verify && to === S.to) {   // ซองอื่นของวิชาเดียวกันที่คืนแล้ว รอตรวจ
+      const rows = await listWhere(TERM, 'packets', 'subj_code', '==', p.subj_code).catch(() => []);
+      rows.forEach(x => { if (x.id !== id) packets[x.id] = x; });
+      batch = rows.filter(x => x.id !== id && x.state === 'RETURNED_CENTER');
+      if (batch.length) note = `ผ่านทั้งวิชา ${batch.length + 1} ซอง`;
+    }
+    await transition(TERM, 'packets', p, to, note, byName(), {}, batch.map(x => ['packets', x.id]));
+    packets[id] = { ...p, state: to, updated_by: me.teaccode };
+    batch.forEach(x => (packets[x.id] = { ...x, state: to, updated_by: me.teaccode }));
+    lastDone = { ...packets[id], prev: p.state, to, batch: batch.map(x => ({ ...x, prev: x.state })) }; $('undo').disabled = false;
     if (to === 'FLAGGED') { fb('err', `❌ ตรวจไม่ผ่าน — ${label(p)}`, note); render(); return; }
     // ซองอื่นของวิชาเดียวกัน (อ่านเฉพาะวิชานี้ ~1–10 ซอง)
     const sibRows = S.perDay ? [] : await listWhere(TERM, 'packets', 'subj_code', '==', p.subj_code).catch(() => []);
@@ -249,7 +259,7 @@ async function act(id, verdict = null) {
     const sib = Object.values(packets).filter(x => x.subj_code === p.subj_code);
     const done = sib.filter(x => rank(x.state) >= rank(S.to)).length;
     const all = done === sib.length;
-    fb('ok', `${all ? '🎉 ครบวิชาแล้ว · ' : '✅ '}${STATE_TH[S.to]} — ${label(p)}`, `${p.subj_name} · วิชานี้ ${done}/${sib.length} ซอง${done < sib.length ? ' · ยังขาด: ' + sib.filter(x => rank(x.state) < rank(S.to)).map(x => x.class_name).join(', ') : ' ครบแล้ว'}`);
+    fb('ok', `${all ? '🎉 ครบวิชาแล้ว · ' : '✅ '}${STATE_TH[S.to]}${batch.length ? ` ${batch.length + 1} ซอง (ทั้งวิชาที่คืนแล้ว)` : ''} — ${label(p)}`, `${p.subj_name} · วิชานี้ ${done}/${sib.length} ซอง${done < sib.length ? ' · ยังขาด: ' + sib.filter(x => rank(x.state) < rank(S.to)).map(x => x.class_name).join(', ') : ' ครบแล้ว'}`);
     all ? fanfare() : chime();
     render();
   } catch (e) { fb('err', 'บันทึกไม่สำเร็จ', e.code === 'permission-denied' ? 'สถานะซองเปลี่ยนไปแล้ว (อาจมีเครื่องอื่นสแกนก่อน) หรือไม่มีสิทธิ์ขั้นนี้ - กด ↻ รีเฟรช' : e.message); }
@@ -258,11 +268,14 @@ $('code').addEventListener('keydown', e => { if (e.key === 'Enter') { const v = 
 document.addEventListener('click', e => { if (!e.target.closest('button,input,select,a,#reader')) $('code').focus(); });
 
 $('undo').addEventListener('click', async () => {
-  const p = lastDone; if (!p || !confirm(`ยกเลิก "${STATE_TH[p.to || S.to]}" ของ ${label(p)}?`)) return;
-  try { await transition(TERM, 'packets', p, p.prev, 'ยกเลิกรายการ', byName()); packets[p.id] = { ...p, state: p.prev };
+  const p = lastDone, bt = p?.batch || [];
+  if (!p || !confirm(`ยกเลิก "${STATE_TH[p.to || S.to]}" ของ ${label(p)}${bt.length ? ` และซองอื่นของวิชานี้อีก ${bt.length} ซอง` : ''}?`)) return;
+  try { await transition(TERM, 'packets', p, p.prev, 'ยกเลิกรายการ', byName(), {}, bt.map(x => ['packets', x.id]));
+    packets[p.id] = { ...p, state: p.prev }; bt.forEach(x => (packets[x.id] = { ...x, state: x.prev }));
     fb('warn', 'ยกเลิกแล้ว', label(p)); lastDone = null; $('undo').disabled = true; render();
     // ขั้นตรวจสอบ: ยกเลิกแล้วให้เลือกบันทึกว่า "ไม่ผ่าน" ได้ทันที
-    if (S.verify && p.prev === 'RETURNED_CENTER') $('choices').innerHTML = `<button data-id="${esc(p.id)}" data-v="fail" style="background:var(--errbg);border:3px solid var(--err);font-size:22px;font-weight:800;color:var(--err)">❌ ซองนี้ไม่ผ่าน</button>`; }
+    if (S.verify && p.prev === 'RETURNED_CENTER') $('choices').innerHTML = '<p style="margin:0 0 4px">ซองไหนไม่ผ่าน แตะเลือก · ที่เหลือสแกนใหม่เพื่อผ่าน</p>'
+      + [p, ...bt].sort((a, b) => a.class_name.localeCompare(b.class_name, 'th', { numeric: true })).map(x => `<button data-id="${esc(x.id)}" data-v="fail" style="background:var(--errbg);border:2px solid var(--err);font-weight:700;color:var(--err)">❌ ไม่ผ่าน — ${esc(label(x))}</button>`).join(''); }
   catch (e) { fb('err', 'ยกเลิกไม่สำเร็จ', e.message); }
 });
 
