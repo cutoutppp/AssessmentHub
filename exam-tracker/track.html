@@ -43,12 +43,12 @@
   <section class="card" id="mineCard" hidden>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
       <h2 style="margin:0">วิชาของฉัน</h2>
-      <span class="muted" id="upd"></span>
+      <span class="muted"><span id="upd"></span> <button class="ghost" id="refresh">🔄 อัปเดต</button></span>
     </div>
     <div class="steps" id="legend" style="margin:8px 0 12px"></div>
     <div id="mine"></div>
   </section>
-  <p class="muted" style="text-align:center">หน้านี้ดูอย่างเดียว ไม่ต้องล็อกอิน · อัปเดตเองทุก 30 วินาที</p>
+  <p class="muted" style="text-align:center">หน้านี้ดูอย่างเดียว ไม่ต้องล็อกอิน · อัปเดตเองทุก 1 ชั่วโมง หรือกด 🔄 อัปเดต</p>
 </main>
 <script src="../assessment-plan/data/teacher_directory.js"></script>
 <script type="module">
@@ -114,8 +114,9 @@ async function load() {
     </div>`;
   }).join('');
   $('upd').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-  timer = setTimeout(load, 30000);
+  timer = setTimeout(load, 60 * 60 * 1000);   // ทุก 1 ชั่วโมง (ประหยัดการอ่านฐานข้อมูล) · อยากรู้ทันทีกด 🔄
 }
+$('refresh').addEventListener('click', () => { $('upd').textContent = 'กำลังอัปเดต…'; load(); });
 load();
 </script>
 </body>
