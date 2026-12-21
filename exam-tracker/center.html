@@ -136,6 +136,7 @@
     <div id="alerts"></div>
   </aside>
 </main>
+<section class="panel" id="backPage" style="margin:12px 16px;display:none"></section>
 <dialog id="dlg"><div id="dlgBody"></div><p style="text-align:right;margin:8px 0 0"><button onclick="dlg.close()" style="font:inherit">ปิด</button></p></dialog>
 <script src="../assessment-plan/data/teacher_directory.js"></script>
 <script src="data/campus.js"></script>
@@ -302,7 +303,7 @@ function render() {
   ].map(([c, n, l, s]) => `<div class="count" style="--c:var(--${c})"><b>${n}</b><span>${l}</span><small>${esc(s)}</small></div>`).join('');
 
   drawCampus(rv); LAST_RV = rv;
-  if (BACK_OPEN && $('dlg').open) showBack();
+  if (BACK_PAGE) showBack();
   const bOrder = k => ({ '1': 1, '2': 2, '3': 3, '4': 4 })[k] || 9;
   const tile = r => {
     const p = r.cur, v = roomView(r, t), red = v.c === 'red', fresh = freshRed(r.room, red);
@@ -438,7 +439,7 @@ function walkPlan(from, n) {
   order.forEach(k => { if (cnt >= per && runs.length < n) { runs.push([]); cnt = 0; } runs.at(-1).push(k); cnt += blocks[k].length; });
   return { blocks, runs: runs.filter(x => x.length), total, cen };
 }
-function showWalk() { BACK_OPEN = false;
+function showWalk() {
   let cfg = { from: '1', n: 1 }; try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem(WKEY) || '{}') }; } catch {}
   const keys = (C?.shapes || []).filter(x => x.key).map(x => [x.key, x.label]);
   const { blocks, runs, total, cen } = walkPlan(cfg.from, cfg.n);
@@ -477,9 +478,10 @@ function showWalk() { BACK_OPEN = false;
 }
 // ---------- 📥 มัดซอง: คืนรายวิชา (วันที่เลือก) — วิชาที่คืนครบทุกห้อง = มัดได้ · วิชาที่คืนบางห้อง = ห้องที่ยังขาด ----------
 // เปิดแยกแท็บได้: center.html?term=…&show=back · อัปเดตเองทุกครั้งที่จอรับข้อมูลใหม่
-let BACK_OPEN = false;
+const BACK_PAGE = P.get('show') === 'back';
+if (BACK_PAGE) { document.querySelector('main').style.display = 'none'; $('backPage').style.display = 'block'; TV = false; applyView(); $('viewBtn').style.display = 'none'; document.title = '📥 มัดซอง · จอกองกลาง'; }
 function showBack() {
-  BACK_OPEN = true;
+  if (!BACK_PAGE) return;
   const subj = {};
   packets.forEach(p => (subj[p.subj_code] ||= { code: p.subj_code, name: p.subj_name, ps: [] }).ps.push(p));
   const isBack = p => rank(p.state) >= rank('RETURNED_CENTER');
@@ -488,23 +490,26 @@ function showBack() {
   const wait = all.filter(g => !g.ps.some(isBack)).length;
   const missing = g => g.ps.filter(p => !isBack(p)).sort((a, b) => a.class_name.localeCompare(b.class_name, 'th', { numeric: true }))
     .map(p => `<span data-room="${esc(p.room || '-')}">${esc(p.class_name)} · ห้อง ${esc(p.room_label || p.room)} · ${esc(SHORT[p.state] || p.state)}</span>`).join('');
-  $('dlg').classList.add('wide');
-  $('dlgBody').innerHTML = `<h2>📥 มัดซอง · คืนรายวิชา · ${esc($('date').selectedOptions[0]?.text || '')}</h2>
+  $('backPage').innerHTML = `<h2>📥 มัดซอง · คืนรายวิชา · ${esc($('date').selectedOptions[0]?.text || '')}</h2>
     <p class="muted">คืนครบ ${done.length} วิชา · คืนบางห้อง ${part.length} วิชา · ยังไม่มีซองคืน ${wait} วิชา · อัปเดตเอง</p>
     <h3 class="sec">✅ คืนครบแล้ว มัดได้ (${done.length})</h3>
     ${done.length ? done.map(g => `<div class="al next" style="border-color:#22c55e;background:#12291c"><b>${esc(g.code)} ${esc(g.name)} · ${g.ps.length} ซอง</b><small>${g.ps.map(p => esc(p.class_name)).sort((a, b) => a.localeCompare(b, 'th', { numeric: true })).join(', ')}</small></div>`).join('') : '<p class="muted">ยังไม่มี</p>'}
     <h3 class="sec">⏳ คืนบางห้อง — ยังขาด (${part.length})</h3>
     ${part.length ? part.sort((a, b) => b.ps.filter(isBack).length / b.ps.length - a.ps.filter(isBack).length / a.ps.length).map(g => `<div class="al next" style="border-color:#64748b;background:#1a2233"><b>${esc(g.code)} ${esc(g.name)} · คืนแล้ว ${g.ps.filter(isBack).length}/${g.ps.length} ซอง</b><div class="rms">${missing(g)}</div></div>`).join('') : '<p class="muted">ไม่มี</p>'}`;
-  if (!$('dlg').open) $('dlg').showModal();
 }
-$('backBtn').addEventListener('click', showBack);
-$('dlg').addEventListener('close', () => { BACK_OPEN = false; });
+// ปุ่มบนจอกลาง = เปิดหน้ามัดซองในแท็บใหม่ (ไม่ใช่ป๊อปอัพ) · ในแท็บมัดซองเอง = กลับจอกลาง
+$('backBtn').addEventListener('click', () => {
+  const u = new URL(location.href);
+  if (BACK_PAGE) { u.searchParams.delete('show'); location.href = u; return; }
+  u.searchParams.set('show', 'back'); window.open(u, '_blank');
+});
+if (BACK_PAGE) $('backBtn').textContent = '🖥 กลับจอกลาง';
 $('walkBtn').addEventListener('click', () => { WALK_NEXT = !LAST_RV.some(x => x.v.c === 'red' || x.v.c === 'yellow') && !!NEXT_ROUND; showWalk(); });
 document.addEventListener('click', e => { if (e.target.closest('[data-walknext]')) { WALK_NEXT = true; showWalk(); } });
 $('dlg').addEventListener('close', () => $('dlg').classList.remove('wide'));
 
 // ---------- ตารางสอบแบบละเอียด (วันที่เลือก): คาบ → วิชา → ห้อง/ชั้น/กรรมการ/สถานะซอง ----------
-function showTT(q = '') { BACK_OPEN = false;
+function showTT(q = '') {
   const t = toMin($('at').value), key = x => x.toLowerCase();
   const slots = {};
   packets.forEach(p => ((slots[p.start + '–' + p.end] ||= {})[p.subj_code] ||= []).push(p));
@@ -572,7 +577,7 @@ function suggest(p) {
 }
 const sgNote = c => c.grp === 0 ? `ดึงจากห้อง ${c.where} (มี 3 คน)` : c.grp === 2 ? 'ไม่มีคาบคุม (กรรมการ)'
   : `ว่าง · คุมวันนี้ ${c.load} ห้อง · ${c.where}${c.near ? ' · คาบติดกันอาคารนี้' : ''}`;
-function showSub(msg = '') { BACK_OPEN = false;
+function showSub(msg = '') {
   const day = $('date').value;
   const who = [...new Map(packets.flatMap(p => (p.proctor_codes || []).map(c => [pk(c), c]))).values()].sort((a, b) => nm(a).localeCompare(nm(b), 'th'));
   if (SUB_WHO && !who.some(c => pk(c) === pk(SUB_WHO))) SUB_WHO = '';
@@ -646,7 +651,7 @@ $('dlgBody').addEventListener('change', e => { const s = e.target.closest('[data
 const NEXT = { SUBMITTED: ['DISPATCHED', '📦 จ่ายซอง'], DISPATCHED: ['RETURNED_CENTER', '📥 รับคืน'], ARRIVED_ROOM: ['RETURNED_CENTER', '📥 รับคืน'] };
 const BACK = { DISPATCHED: 'SUBMITTED', ARRIVED_ROOM: 'DISPATCHED', RETURNED_CENTER: 'DISPATCHED' };
 let ROOM = null, ME = null;
-function showRoom(room) { BACK_OPEN = false;
+function showRoom(room) {
   ROOM = room;
   const rs = packets.filter(p => (p.room || '-') === room).sort((a, b) => toMin(a.start) - toMin(b.start));
   const btn = (p, to, txt, back) => `<button data-st="${esc(p.id)}" data-to="${to}"${back ? ' data-back="1"' : ''} style="font:inherit;margin:4px 4px 0 0;padding:${back ? '3px 8px' : '6px 12px'};border-radius:8px;cursor:pointer;${back ? 'background:none;border:1px solid var(--line);color:inherit' : 'font-weight:700;border:2px solid var(--blue,#2563eb)'}">${txt}</button>`;
@@ -673,7 +678,6 @@ $('dlgBody').addEventListener('click', e => { const b = e.target.closest('[data-
 document.addEventListener('click', e => { const el = e.target.closest('[data-room]'); if (el) showRoom(el.dataset.room); });
 
 await load();
-if (P.get('show') === 'back') showBack();
 </script>
 </body>
 </html>
