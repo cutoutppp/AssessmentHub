@@ -169,15 +169,33 @@ $('date').addEventListener('change', load);
 $('refresh').addEventListener('click', load);
 await load();
 
+// ---------- เสียง: ติ๊ด = อ่าน QR ติดแล้ว · ตื้ด ตื้ด (เสียงต่ำ) = บันทึกไม่ได้/ผิด ----------
+// มือถือต้องแตะหน้าจอก่อนหนึ่งครั้งเสียงถึงจะออก (กดปุ่มกล้องก็นับ) · iPhone ที่เปิดโหมดเงียบจะไม่มีเสียง
+let AC = null;
+const audio = () => { try { AC ||= new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch {} return AC; };
+function tone(freq, ms, delay = 0) {
+  const c = audio(); if (!c) return;
+  try {
+    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + delay / 1000;
+    o.type = 'square'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + ms / 1000 + 0.02);
+  } catch {}
+}
+const beep = () => tone(2000, 90);
+const buzz = () => { tone(330, 170); tone(330, 170, 230); };
+document.addEventListener('pointerdown', audio, { once: true });
+
 // ---------- สแกน ----------
 function fb(kind, title, detail = '') {
   $('feedback').className = kind; $('feedback').innerHTML = esc(title) + (detail ? `<small>${esc(detail)}</small>` : '');
   if (navigator.vibrate) navigator.vibrate(kind === 'ok' ? 60 : [90, 60, 90]);
+  if (kind === 'err') buzz();
 }
 const label = p => `${p.subj_code} ${p.class_name} · ห้องสอบ ${p.room_label || p.room}`;
 let busy = false;
 async function handle(raw) {
-  const s = raw.trim(); if (!s || busy) return; busy = true; $('choices').innerHTML = '';
+  const s = raw.trim(); if (!s || busy) return; busy = true; $('choices').innerHTML = ''; beep();
   try {
     if (/^P\d{3}-/i.test(s)) return await act(s.toUpperCase());
     // QR ที่เป็นลิงก์ (โปสเตอร์/คู่มือ) ไม่ใช่ QR ซอง — บอกให้ชัด และไม่แสดงลิงก์ (มีกุญแจอยู่ในนั้น)
@@ -251,7 +269,7 @@ $('undo').addEventListener('click', async () => {
 let cam = null;
 $('cam').addEventListener('click', async () => {
   if (cam) { await cam.stop(); cam = null; $('reader').hidden = true; $('cam').textContent = '📷 กล้อง'; return; }
-  $('reader').hidden = false; $('cam').textContent = '⏹ ปิดกล้อง'; cam = new Html5Qrcode('reader');
+  audio(); $('reader').hidden = false; $('cam').textContent = '⏹ ปิดกล้อง'; cam = new Html5Qrcode('reader');
   let last = '', at = 0;
   try { await cam.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, t => { if (t === last && Date.now() - at < 3000) return; last = t; at = Date.now(); handle(t); }); }
   catch { fb('err', 'เปิดกล้องไม่ได้', 'อนุญาตกล้องในเบราว์เซอร์ หรือใช้เครื่องยิง/พิมพ์รหัสแทน'); cam = null; $('reader').hidden = true; $('cam').textContent = '📷 กล้อง'; }
