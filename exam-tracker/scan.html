@@ -26,7 +26,7 @@
   #feedback.warn { display:block; background:var(--warnbg); color:var(--warn); border:3px solid var(--warn); }
   #feedback.err { display:block; background:var(--errbg); color:var(--err); border:3px solid var(--err); }
   #feedback small { display:block; font-weight:400; font-size:16px; color:var(--ink); margin-top:4px; }
-  #reader { max-width:360px; margin-top:10px; }
+  #reader { max-width:360px; margin:10px auto 0; }
   .choices { display:grid; gap:6px; margin-top:8px; } .choices button { text-align:left; }
   .tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }
   .tools select { font:inherit; padding:6px 8px; border-radius:8px; border:1px solid var(--line); }
@@ -58,9 +58,9 @@
       <button id="cam">📷 กล้อง</button>
       <button id="undo" disabled>↶ ยกเลิกล่าสุด</button>
     </div>
+    <div id="reader" hidden></div>
     <div id="feedback"></div>
     <div id="choices" class="choices"></div>
-    <div id="reader" hidden></div>
   </section>
   <section class="card" id="listCard" hidden>
     <div class="tools">
@@ -265,7 +265,7 @@ async function act(id, verdict = null) {
   } catch (e) { fb('err', 'บันทึกไม่สำเร็จ', e.code === 'permission-denied' ? 'สถานะซองเปลี่ยนไปแล้ว (อาจมีเครื่องอื่นสแกนก่อน) หรือไม่มีสิทธิ์ขั้นนี้ - กด ↻ รีเฟรช' : e.message); }
 }
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') { const v = e.target.value; e.target.value = ''; handle(v); } });
-document.addEventListener('click', e => { if (!e.target.closest('button,input,select,a,#reader')) $('code').focus(); });
+document.addEventListener('click', e => { if (!cam && !e.target.closest('button,input,select,a,#reader')) $('code').focus(); });
 
 $('undo').addEventListener('click', async () => {
   const p = lastDone, bt = p?.batch || [];
@@ -282,7 +282,8 @@ $('undo').addEventListener('click', async () => {
 let cam = null;
 $('cam').addEventListener('click', async () => {
   if (cam) { await cam.stop(); cam = null; $('reader').hidden = true; $('cam').textContent = '📷 กล้อง'; return; }
-  audio(); $('reader').hidden = false; $('cam').textContent = '⏹ ปิดกล้อง'; cam = new Html5Qrcode('reader');
+  audio(); $('code').blur(); $('reader').hidden = false; $('cam').textContent = '⏹ ปิดกล้อง'; cam = new Html5Qrcode('reader');
+  setTimeout(() => $('scanCard').scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
   let last = '', at = 0;
   try { await cam.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, t => { if (t === last && Date.now() - at < 3000) return; last = t; at = Date.now(); handle(t); }); }
   catch { fb('err', 'เปิดกล้องไม่ได้', 'อนุญาตกล้องในเบราว์เซอร์ หรือใช้เครื่องยิง/พิมพ์รหัสแทน'); cam = null; $('reader').hidden = true; $('cam').textContent = '📷 กล้อง'; }
