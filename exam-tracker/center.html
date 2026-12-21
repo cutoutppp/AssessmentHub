@@ -53,37 +53,31 @@
   .al b { font-size:17px; display:block; } .al .rms { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
   .al .rms span { background:#0008; border:1px solid #fff3; border-radius:6px; padding:1px 7px; font-size:15px; font-weight:700; cursor:pointer; }
   h3.sec { font-size:15px; color:var(--muted); margin:12px 0 6px; }
-  /* ---------- หน้ามัดซอง ---------- */
-  .bk h2 { font-size:26px; margin:0 0 4px; } .bk .sub { color:var(--muted); margin:0 0 14px; }
-  .bk .tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:12px; }
-  .bk .tile { border-radius:14px; padding:14px 16px; border:1px solid var(--line); background:var(--panel); }
-  .bk .tile b { display:block; font-size:46px; line-height:1; font-weight:800; font-variant-numeric:tabular-nums; }
-  .bk .tile span { font-size:16px; color:var(--muted); }
-  .bk .tile.ok { background:linear-gradient(135deg,#14532d,#0f2a1c); border-color:#22c55e66; } .bk .tile.ok b { color:#4ade80; }
-  .bk .tile.go { background:linear-gradient(135deg,#78350f,#2a1c0c); border-color:#f59e0b66; } .bk .tile.go b { color:#fbbf24; }
-  .bk .tile.wt b { color:#cbd5e1; }
-  .bk .bar { height:12px; border-radius:99px; background:#1e293b; overflow:hidden; }
-  .bk .bar i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#f59e0b,#22c55e); transition:width .6s; }
-  .bk .total { display:flex; align-items:center; gap:12px; margin:0 0 18px; font-size:15px; color:var(--muted); } .bk .total .bar { flex:1; height:14px; }
-  .bk h3 { font-size:19px; margin:20px 0 10px; display:flex; align-items:baseline; gap:4px 8px; } .bk h3 small { color:var(--muted); font-weight:400; font-size:15px; }
-  .bk .grid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr)); }
-  .bk .grid.wide { grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr)); }
-  .bk .card { border-radius:12px; padding:12px 14px; border:1px solid var(--line); background:var(--panel); }
-  .bk .card.ok { background:linear-gradient(160deg,#166534,#0f2a1c 70%); border-color:#22c55e88; }
-  .bk .card .code { font-size:22px; font-weight:800; letter-spacing:.5px; } .bk .card .nm { font-size:15px; color:#cbd5e1; margin:2px 0 8px; }
-  .bk .card.ok .code::before { content:'✓ '; color:#4ade80; }
-  .bk .card .meta { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; color:var(--muted); margin-bottom:6px; }
-  .bk .card .meta b { font-size:20px; color:var(--ink); font-variant-numeric:tabular-nums; }
-  .bk .chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
-  .bk .chips span { font-size:14px; padding:2px 8px; border-radius:99px; background:#0006; border:1px solid #fff2; }
-  .bk .chips span[data-room] { cursor:pointer; font-weight:700; } .bk .chips span[data-room]:hover { border-color:#fff8; }
-  .bk .chips span.late { background:#7f1d1d; border-color:#ef4444; } .bk .chips span.inroom { background:#1e3a8a; border-color:#3b82f6; }
-  .bk .card.tied { background:#14532d33; border-color:#22c55e44; opacity:.7; } .bk .card.tied .code::before { content:'📦 '; }
-  .bk .tie { width:100%; margin-top:10px; font:inherit; font-size:16px; font-weight:700; padding:8px; border-radius:10px; cursor:pointer; border:2px dashed #4ade80; background:#0005; color:#bbf7d0; }
-  .bk .tie:hover { background:#166534; } .bk .card.tied .tie { border-style:solid; border-color:#22c55e55; color:#86efac; font-weight:400; font-size:14px; padding:5px; }
-  .bk .empty { color:var(--muted); padding:14px; border:1px dashed var(--line); border-radius:12px; text-align:center; }
-  .bk .wait span { color:#cbd5e1; }
-  @media (max-width:700px) { .bk .tiles { gap:6px; } .bk .tile { padding:10px; } .bk .tile b { font-size:32px; } .bk .tile span { font-size:13px; } .bk h3 { flex-wrap:wrap; } }
+  /* ---------- หน้ามัดซอง (ใช้หน้าตาเดียวกับจอกลาง: กล่องตัวเลข .count · แถบซ้ายสีสถานะ · ป้ายห้อง) ---------- */
+  .bk h2 { margin:0 0 2px; font-size:20px; } .bk .sub { color:var(--muted); font-size:14px; margin:0 0 12px; }
+  .bk .tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:10px; }
+  .bk .bar { height:8px; border-radius:99px; background:var(--line); overflow:hidden; }
+  .bk .bar i { display:block; height:100%; background:var(--green); }
+  .bk .total { display:flex; align-items:center; gap:10px; margin:0 0 6px; font-size:15px; color:var(--muted); } .bk .total .bar { flex:1; }
+  .bk h3 { margin:16px 0 8px; font-size:17px; } .bk h3 small { color:var(--muted); font-weight:400; font-size:14px; }
+  .bk .grid { display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr)); }
+  .bk .grid.wide { grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr)); }
+  .bk .card { background:var(--bg); border:1px solid var(--line); border-left:6px solid var(--c, var(--gray)); border-radius:8px; padding:8px 10px; }
+  .bk .card .code { font-size:18px; font-weight:800; } .bk .card .nm { font-size:14px; color:var(--muted); margin-bottom:6px; }
+  .bk .card .meta { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; color:var(--muted); margin-bottom:4px; }
+  .bk .card .meta b { font-size:17px; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .bk .chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+  .bk .chips span { background:#0008; border:1px solid #fff3; border-radius:6px; padding:1px 7px; font-size:14px; font-weight:700; }
+  .bk .chips span[data-room] { cursor:pointer; }
+  .bk .chips span.late { background:var(--red); border-color:transparent; } .bk .chips span.inroom { background:var(--blue); border-color:transparent; }
+  .bk .wait span { font-weight:400; color:var(--muted); }
+  .bk .tiedrow { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; font-size:14px; color:var(--muted); }
+  .bk .tiedrow button { font:inherit; font-size:14px; padding:1px 8px; border-radius:6px; border:1px solid var(--line); background:none; color:var(--muted); cursor:pointer; }
+  .bk .tiedrow button:hover { border-color:var(--muted); color:var(--ink); text-decoration:line-through; }
+  .bk .tie { width:100%; margin-top:8px; font:inherit; font-size:15px; padding:4px 10px; border-radius:8px; border:1px solid var(--green); background:none; color:var(--ink); cursor:pointer; }
+  .bk .tie:hover { background:var(--green); }
+  .bk .empty { color:var(--muted); font-size:14px; }
+  @media (max-width:700px) { .bk .tiles { gap:6px; } .bk .count { padding:8px; border-left-width:5px; } .bk .count b { font-size:30px; } .bk .count span { font-size:13px; } .bk .count small { display:none; } }
   .muted { color:var(--muted); }
   .vbtn { font:inherit; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:5px 10px; cursor:pointer; }
   .room.static { animation:none; box-shadow:0 0 0 3px var(--alert); }
@@ -530,7 +524,7 @@ function showBack() {
   const nb = g => g.ps.filter(isBack).length, cls = (a, b) => a.class_name.localeCompare(b.class_name, 'th', { numeric: true });
   const all = Object.values(subj).sort((a, b) => a.code.localeCompare(b.code));
   const done = all.filter(g => nb(g) === g.ps.length).sort((a, b) => tied.has(a.code) - tied.has(b.code));
-  const nTied = done.filter(g => tied.has(g.code)).length;
+  const toTie = done.filter(g => !tied.has(g.code)), isTied = done.filter(g => tied.has(g.code)), nTied = isTied.length;
   const part = all.filter(g => nb(g) && nb(g) < g.ps.length).sort((a, b) => nb(b) / b.ps.length - nb(a) / a.ps.length || a.code.localeCompare(b.code));
   const wait = all.filter(g => !nb(g)).map(g => ({ ...g, end: g.ps.map(p => p.end).sort().pop() })).sort((a, b) => a.end.localeCompare(b.end) || a.code.localeCompare(b.code));
   const tot = packets.length, back = packets.filter(isBack).length, pct = tot ? Math.round(back / tot * 100) : 0;
@@ -540,19 +534,20 @@ function showBack() {
     <h2>📥 มัดซอง · ${esc($('date').selectedOptions[0]?.text || '')}</h2>
     <p class="sub">วิชาที่คืนครบทุกห้องแล้ว มัดซองได้เลย · อัปเดตเองทุกครั้งที่รับคืน · แตะชื่อห้องเพื่อดูซอง</p>
     <div class="tiles">
-      <div class="tile ok"><b>${done.length - nTied}</b><span>วิชา คืนครบ รอมัด${nTied ? ` · มัดแล้ว ${nTied}` : ''}</span></div>
-      <div class="tile go"><b>${part.length}</b><span>วิชา กำลังคืน</span></div>
-      <div class="tile wt"><b>${wait.length}</b><span>วิชา ยังไม่มีซองคืน</span></div>
+      <div class="count" style="--c:var(--green)"><b>${done.length - nTied}</b><span>วิชา คืนครบ รอมัด</span><small>มัดแล้ว ${nTied} วิชา</small></div>
+      <div class="count" style="--c:var(--yellow)"><b>${part.length}</b><span>วิชา กำลังคืน</span><small>คืนแล้วบางห้อง</small></div>
+      <div class="count" style="--c:var(--gray)"><b>${wait.length}</b><span>วิชา ยังไม่มีซองคืน</span><small>ยังสอบอยู่ / ยังไม่ถึงคืน</small></div>
     </div>
     <div class="total"><span>คืนแล้ว <b style="color:var(--ink)">${back}/${tot}</b> ซอง</span><div class="bar"><i style="width:${pct}%"></i></div><span>${pct}%</span></div>
     <h3>✅ คืนครบ มัดได้ <small>รอมัด ${done.length - nTied} · มัดแล้ว ${nTied} วิชา</small></h3>
-    ${done.length ? `<div class="grid">${done.map(g => `<div class="card ok${tied.has(g.code) ? ' tied' : ''}"><div class="code">${esc(g.code)}</div><div class="nm">${esc(g.name)}</div>
+    ${toTie.length ? `<div class="grid">${toTie.map(g => `<div class="card" style="--c:var(--green)"><div class="code">${esc(g.code)}</div><div class="nm">${esc(g.name)}</div>
         <div class="meta"><span>ครบ</span><b>${g.ps.length} ซอง</b></div>
         <div class="chips">${g.ps.slice().sort(cls).map(p => `<span>${esc(p.class_name)}</span>`).join('')}</div>
-        <button type="button" class="tie" data-tie="${esc(g.code)}">${tied.has(g.code) ? '✔ มัดแล้ว · แตะเพื่อยกเลิก' : '☐ แตะเมื่อมัดแล้ว'}</button></div>`).join('')}</div>`
-      : '<div class="empty">ยังไม่มีวิชาที่คืนครบ</div>'}
-    <h3>⏳ กำลังคืน <small>${part.length} วิชา · <span style="color:#fca5a5">แดง = สอบจบแล้วยังไม่คืน</span> · <span style="color:#93c5fd">น้ำเงิน = ยังสอบอยู่</span></small></h3>
-    ${part.length ? `<div class="grid wide">${part.map(g => `<div class="card"><div class="code">${esc(g.code)}</div><div class="nm">${esc(g.name)}</div>
+        <button type="button" class="tie" data-tie="${esc(g.code)}">☐ มัดแล้ว</button></div>`).join('')}</div>`
+      : `<div class="empty">${done.length ? 'มัดครบทุกวิชาที่คืนแล้ว 👍' : 'ยังไม่มีวิชาที่คืนครบ'}</div>`}
+    ${isTied.length ? `<div class="tiedrow"><span class="lbl">📦 มัดแล้ว ${isTied.length} วิชา</span>${isTied.map(g => `<button type="button" data-tie="${esc(g.code)}" title="${esc(g.name)} · แตะเพื่อยกเลิกมัดแล้ว">✔ ${esc(g.code)} · ${g.ps.length} ซอง</button>`).join('')}</div>` : ''}
+    <h3>⏳ กำลังคืน <small>${part.length} วิชา · ป้ายแดง = สอบจบแล้วยังไม่คืน · ป้ายน้ำเงิน = ยังสอบอยู่</small></h3>
+    ${part.length ? `<div class="grid wide">${part.map(g => `<div class="card" style="--c:var(--yellow)"><div class="code">${esc(g.code)}</div><div class="nm">${esc(g.name)}</div>
         <div class="meta"><span>คืนแล้ว · ขาดอีก ${g.ps.length - nb(g)} ห้อง</span><b>${nb(g)}/${g.ps.length}</b></div>
         <div class="bar"><i style="width:${Math.round(nb(g) / g.ps.length * 100)}%"></i></div>
         <div class="chips">${g.ps.filter(p => !isBack(p)).sort(cls).map(chip).join('')}</div></div>`).join('')}</div>`
