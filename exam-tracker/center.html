@@ -9,7 +9,7 @@
   :root { --bg:#0f172a; --panel:#111c33; --line:#1e2b47; --ink:#e2e8f0; --muted:#94a3b8;
           --PENDING:#475569; --SUBMITTED:#64748b; --DISPATCHED:#2563eb; --ARRIVED_ROOM:#0d9488; --RETURNED_CENTER:#d97706;
           --FLAGGED:#dc2626; --VERIFIED:#16a34a; --DELIVERED_TEACHER:#7c3aed; --none:#1e293b; --alert:#ef4444;
-          --red:#dc2626; --yellow:#ca8a04; --green:#15803d; --blue:#1d4ed8; --gray:#334155; }
+          --red:#dc2626; --yellow:#ca8a04; --green:#15803d; --blue:#1d4ed8; --gray:#334155; --purple:#7c3aed; }
   * { box-sizing:border-box; } [hidden] { display:none !important; }
   body { margin:0; font-family:Sarabun,sans-serif; background:var(--bg); color:var(--ink); font-size:16px; }
   header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 16px; border-bottom:1px solid var(--line); }
@@ -217,7 +217,7 @@ const freshRed = (room, red) => {
   return Date.now() - redSince.get(room) < 5 * 60e3;
 };
 
-$('legend').innerHTML = [['red', 'ต้องจัดการเดี๋ยวนี้'], ['yellow', 'ใกล้เวลา / ตรวจไม่ผ่าน'], ['blue', 'ยังไม่จ่ายซอง'], ['green', 'จ่ายซองแล้ว'], ['gray', 'คืนซองครบแล้ว']]
+$('legend').innerHTML = [['red', 'ต้องจัดการเดี๋ยวนี้'], ['yellow', 'ใกล้เวลา / ตรวจไม่ผ่าน'], ['blue', 'ยังไม่จ่ายซอง'], ['green', 'จ่ายซองแล้ว'], ['purple', 'คืนแล้ว ไม่มีซองค้างในห้อง'], ['gray', 'คืนครบทั้งวัน']]
   .map(([c, t]) => `<span><i style="--c:var(--${c})"></i>${t}</span>`).join('');
 $('lunch').value = P.get('lunch') || '12:00';
 $('lunch').addEventListener('change', () => render());
@@ -293,9 +293,13 @@ function roomView(r, t) {
   else if (out(p)) word = t < st ? 'จ่ายแล้ว' : t < en ? `สอบถึง ${p.end}` : 'รอคืนซอง';
   else word = 'คืนแล้ว';
   const left = r.list.filter(out).length;
-  // สีบอกสถานะซองของห้อง: น้ำเงิน = ยังไม่จ่าย · เขียว = จ่ายแล้ว (ยังไม่คืน) · เทา = คืนครบ
-  const allBack = r.list.every(x => rank(x.state) >= rank('RETURNED_CENTER'));
-  return { word: allBack ? 'คืนครบ' : word, c: lvl || (allBack ? 'gray' : rank(p.state) < rank('DISPATCHED') ? 'blue' : 'green'), left };
+  // สีบอกสถานะซองของห้อง: น้ำเงิน = ยังไม่จ่าย · เขียว = จ่ายแล้ว (ยังไม่คืน) · ม่วง = คืนครบแล้ว ไม่มีซองค้างในห้อง (ยังมีวิชาต่อ) · เทา = คืนครบทั้งวัน
+  const isBack = x => rank(x.state) >= rank('RETURNED_CENTER');
+  const allBack = r.list.every(isBack);
+  const clear = !allBack && !left && r.list.some(isBack);   // ซองที่จ่ายไปกลับมาครบ ห้องไม่มีซองค้าง
+  const next = clear && r.list.filter(x => !isBack(x)).sort((a, b) => toMin(a.start) - toMin(b.start))[0];
+  return { word: allBack ? 'คืนครบ' : clear && !top ? `ว่าง ถึง ${next.start}` : word,
+    c: lvl || (allBack ? 'gray' : clear ? 'purple' : rank(p.state) < rank('DISPATCHED') ? 'blue' : 'green'), left };
 }
 
 function render() {
@@ -414,7 +418,7 @@ const C = window.CAMPUS;
 // ห้องในตารางสอบ → บล็อกบนผัง: ฝ.N แยกหลัง · ชค.1–3 กับ ชค.4–10 คนละอาคาร
 const keyOf = r => r.building === 'ฝ' ? r.label.replace(/\s/g, '')
   : r.building === 'ชค' ? ((parseInt(r.label.replace(/\D/g, ''), 10) || 0) <= 3 ? 'ชค1' : 'ชค4') : r.building;
-const RANK = { red: 4, yellow: 3, blue: 2, green: 1, gray: 0 };
+const RANK = { red: 5, yellow: 4, blue: 3, green: 2, purple: 1, gray: 0 };
 function drawCampus(rv) {
   if (!C) { $('campus').hidden = true; return; }
   const agg = {};
