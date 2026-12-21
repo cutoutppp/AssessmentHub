@@ -48,6 +48,8 @@
   h2 { margin:0 0 8px; font-size:18px; }
   .al { border-left:6px solid var(--alert); background:#2a1420; border-radius:8px; padding:8px 10px; margin-bottom:8px; }
   .al.warn { border-color:#f59e0b; background:#2a2414; }
+  .al.next { border-color:#3b82f6; background:#14203a; } .al.next small { display:block; color:var(--muted); font-size:14px; margin-top:4px; }
+  .al.next button { font:inherit; font-size:14px; margin-top:6px; padding:3px 10px; border-radius:8px; border:1px solid #3b82f6; background:none; color:inherit; cursor:pointer; }
   .al b { font-size:17px; display:block; } .al .rms { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
   .al .rms span { background:#0008; border:1px solid #fff3; border-radius:6px; padding:1px 7px; font-size:15px; font-weight:700; cursor:pointer; }
   h3.sec { font-size:15px; color:var(--muted); margin:12px 0 6px; }
@@ -147,7 +149,7 @@ const ORDER = ['PENDING', 'SUBMITTED', 'DISPATCHED', 'ARRIVED_ROOM', 'RETURNED_C
 const SHORT = { PENDING: 'ยังไม่ส่ง', SUBMITTED: 'ในตู้', DISPATCHED: 'จ่ายแล้ว', ARRIVED_ROOM: 'ถึงห้อง', RETURNED_CENTER: 'รับคืน', FLAGGED: 'ไม่ผ่าน', VERIFIED: 'ตรวจผ่าน', DELIVERED_TEACHER: 'ครูรับแล้ว' };
 const BLD = { '-': 'ยังไม่ระบุห้อง (ตรวจตารางสอบ)', '1': 'อาคาร 1', '2': 'อาคาร 2', '3': 'อาคาร 3 (อาคารหลัก)', '4': 'อาคาร 4', 'ชค': 'ชั่วคราว (ชค)', 'ฝ': 'อาคารฝึกงาน (ฝ)' };
 // เกณฑ์แจ้งเตือน (นาที) · คืนซองเป็น 2 รอบ: ก่อนพักกลางวัน และหลังสอบวิชาสุดท้ายของวัน
-const WARN_BEFORE = 15, GRACE = 20;
+const WARN_BEFORE = 30, GRACE = 20;   // เหลืองก่อนเริ่มสอบ 30 นาที
 
 const toMin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + m; };
 const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -338,11 +340,26 @@ function render() {
       <div class="rms">${[...g.rooms].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([k, l]) => `<span data-room="${esc(k)}">${esc(l)}</span>`).join('')}</div></div>`).join('') : '';
   };
   const reds = alerts.some(x => x.a.lvl === 'red');
+  // รอบจ่ายถัดไป: ซองที่ยังไม่จ่ายและยังไม่ถึงเวลาเริ่ม — ขึ้นทันทีที่จ่ายรอบก่อนครบ
+  const pend = packets.filter(p => rank(p.state) < rank('DISPATCHED') && toMin(p.start) >= t);
+  const starts = [...new Set(pend.map(p => p.start))].sort((a, b) => toMin(a) - toMin(b));
+  NEXT_ROUND = starts[0] ? { start: starts[0], rooms: new Set(pend.filter(p => p.start === starts[0]).map(p => p.room || '-')) } : null;
+  const roundBox = (st, i) => {
+    const ps = pend.filter(p => p.start === st), mins = toMin(st) - t;
+    const by = {}; ps.forEach(p => { const k = BLD[p.building] || ('อาคาร ' + p.building); by[k] = (by[k] || 0) + 1; });
+    return `<div class="al next"><b>📦 ${i ? 'รอบถัดไปอีก' : 'รอบจ่ายถัดไป'} ${esc(st)} น. · ${ps.length} ซอง · อีก ${mins} นาที</b>
+      <small>${Object.entries(by).map(([k, n]) => `${esc(k.split(' (')[0])} ${n}`).join(' · ')}</small>
+      ${TV ? '' : `<div class="rms">${[...new Map(ps.map(p => [p.room || '-', p.room_label || p.room || 'ไม่ระบุ'])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([k, l]) => `<span data-room="${esc(k)}">${esc(l)}</span>`).join('')}</div>`}
+      ${i || TV ? '' : `<button data-walknext="1">🚶 จัดสายจ่ายรอบ ${esc(st)}</button>`}</div>`;
+  };
+  const nextHtml = starts.length ? '<h3 class="sec">📦 รอบจ่ายถัดไป</h3>' + starts.slice(0, TV ? 1 : 2).map(roundBox).join('')
+    : packets.length ? '<p class="muted">✅ จ่ายซองครบทุกรอบของวันนี้แล้ว</p>' : '';
   $('alerts').innerHTML = TV
     ? (reds ? sec('red', '🔴 ด่วน') : '<p style="font-size:22px">✅ ไม่มีเรื่องด่วน</p>')
       + (alerts.length - alerts.filter(x => x.a.lvl === 'red').length ? `<p class="muted">🟡 ติดตามอีก ${Object.values(groups).filter(g => g.lvl === 'warn').length} เรื่อง — ดูที่มุมมองแบบละเอียด</p>` : '')
-    : alerts.length ? sec('red', '🔴 ด่วน') + sec('warn', '🟡 ติดตาม')
-    : '<p class="muted">✅ ไม่มีรายการค้าง ณ เวลา ' + esc($('at').value) + '</p>';
+      + nextHtml
+    : (alerts.length ? sec('red', '🔴 ด่วน') + sec('warn', '🟡 ติดตาม')
+    : '<p class="muted">✅ ไม่มีรายการค้าง ณ เวลา ' + esc($('at').value) + '</p>') + nextHtml;
 }
 
 // จอติดผนัง: ย่อป้ายห้องจนพอดีกรอบ (ไม่มีใครเลื่อนจอ)
@@ -396,14 +413,16 @@ $('campus').addEventListener('click', e => {
 // ---------- แนะนำเส้นทางเดินจ่าย/เก็บซอง ----------
 // ห้องที่มีเรื่องค้าง (แดง/เหลือง) → รวมตามบล็อกบนผัง → เรียงบล็อกแบบ "ไปบล็อกที่ใกล้ที่สุดถัดไป" จากกองกลาง (ห้องวิชาการ อาคาร 1)
 // → แบ่งเป็นสายตามจำนวนคนเดิน (บล็อกติดกันอยู่สายเดียวกัน) · ในบล็อก: ชั้นล่างขึ้นบน
-let LAST_RV = [];
+let LAST_RV = [], NEXT_ROUND = null, WALK_NEXT = false;
 const WKEY = 'center_walk';
 const ACT = s => /จ่าย/.test(s) && !/ไม่มีบันทึก/.test(s) ? 'จ่าย' : /คืน/.test(s) ? 'เก็บ' : 'ตรวจ';
 const RC = ['#38bdf8', '#f472b6', '#a3e635', '#fb923c'];
 function walkPlan(from, n) {
   const cen = k => { const sh = C?.shapes.find(x => x.key === k); return sh ? [sh.r[0] + sh.r[2] / 2, sh.r[1] + sh.r[3] / 2] : null; };
   const blocks = {};
-  LAST_RV.filter(x => x.v.c === 'red' || x.v.c === 'yellow').forEach(({ r, v }) => (blocks[keyOf(r)] ||= []).push({ r, v }));
+  // WALK_NEXT: ห้องของรอบจ่ายถัดไป (จัดสายล่วงหน้า) · ปกติ: ห้องที่มีเรื่องค้าง (แดง/เหลือง)
+  (WALK_NEXT && NEXT_ROUND ? LAST_RV.filter(x => NEXT_ROUND.rooms.has(x.r.room)).map(x => ({ ...x, v: { ...x.v, word: 'จ่าย' } }))
+    : LAST_RV.filter(x => x.v.c === 'red' || x.v.c === 'yellow')).forEach(({ r, v }) => (blocks[keyOf(r)] ||= []).push({ r, v }));
   let at = cen(from) || [670, 120];
   const left = Object.keys(blocks), order = [];
   while (left.length) {   // ระยะตามถนน (เดินเป็นมุมฉาก)
@@ -441,17 +460,19 @@ function showWalk() {
       return `<li><b>${esc(lab(k))}</b> ${rs.map(({ r, v }) => `<span class="tag ${v.c === 'red' ? 'red' : ''}">${esc(r.label)} ${ACT(v.word)}</span>`).join('')}</li>`;
     }).join('')}</ol></div>`).join('');
   $('dlg').classList.add('wide');
-  $('dlgBody').innerHTML = `<h2>🚶 เส้นทางเดิน · ${esc($('at').value)} น. · ${total} ห้องที่ค้าง</h2>
+  $('dlgBody').innerHTML = `<h2>🚶 ${WALK_NEXT && NEXT_ROUND ? `จัดสายจ่ายรอบ ${esc(NEXT_ROUND.start)} น. · ${total} ห้อง` : `เส้นทางเดิน · ${esc($('at').value)} น. · ${total} ห้องที่ค้าง`}</h2>
     <p class="noprint">กองกลางอยู่ที่ <select id="wFrom">${keys.map(([k, l]) => `<option value="${esc(k)}" ${k === cfg.from ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      จัดสาย <select id="wMode"><option value="">ห้องที่ค้างตอนนี้</option>${NEXT_ROUND ? `<option value="1" ${WALK_NEXT ? 'selected' : ''}>รอบจ่ายถัดไป ${esc(NEXT_ROUND.start)}</option>` : ''}</select>
       คนเดิน <select id="wN">${[1, 2, 3, 4].map(x => `<option ${x == cfg.n ? 'selected' : ''}>${x}</option>`).join('')}</select> คน
       <button onclick="print()" style="font:inherit">🖨️ พิมพ์</button>
       <span class="muted">· แดง = ด่วน · จ่าย/เก็บ = งานที่ห้องนั้น · ในอาคารเดินจากชั้นล่างขึ้นบน</span></p>
     ${total ? `<div class="walk"><div>${svg}</div><div>${list}</div></div>` : '<p>✅ ไม่มีห้องค้าง ไม่ต้องเดิน</p>'}`;
   const save = () => { try { localStorage.setItem(WKEY, JSON.stringify({ from: $('wFrom').value, n: +$('wN').value })); } catch {} showWalk(); };
-  $('wFrom').onchange = save; $('wN').onchange = save;
+  $('wFrom').onchange = save; $('wN').onchange = save; $('wMode').onchange = e => { WALK_NEXT = !!e.target.value; showWalk(); };
   if (!$('dlg').open) $('dlg').showModal();
 }
-$('walkBtn').addEventListener('click', showWalk);
+$('walkBtn').addEventListener('click', () => { WALK_NEXT = !LAST_RV.some(x => x.v.c === 'red' || x.v.c === 'yellow') && !!NEXT_ROUND; showWalk(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-walknext]')) { WALK_NEXT = true; showWalk(); } });
 $('dlg').addEventListener('close', () => $('dlg').classList.remove('wide'));
 
 // ---------- ตารางสอบแบบละเอียด (วันที่เลือก): คาบ → วิชา → ห้อง/ชั้น/กรรมการ/สถานะซอง ----------
