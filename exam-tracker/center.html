@@ -79,6 +79,11 @@
   .tvb .room b { font-size:calc(24px * var(--k, 1)); } .tvb .room small { font-size:calc(13px * var(--k, 1)); }
   dialog { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:12px; max-width:720px; width:92vw; }
   dialog.wide { max-width:1100px; }
+  /* ปุ่มปิดลอยติดมุมขวาบนตลอด แม้เลื่อนลงไปไกล */
+  .dlgx { position:sticky; top:0; height:0; text-align:right; z-index:5; }
+  .dlgx button { font:inherit; font-size:15px; padding:6px 14px; border:1px solid var(--line); border-radius:8px; background:#334155; color:#fff; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.4); }
+  .dlgx button:hover { background:#475569; }
+  #dlgBody > h2:first-child { padding-right:90px; }
   .sub .row { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin:8px 0; }
   .sub .row.done { border-color:#15803d; background:#052e1a; }
   .sub .sg button { font:inherit; margin:3px 4px 0 0; padding:4px 10px; border-radius:8px; border:1px solid #475569; background:#1e293b; color:var(--ink); cursor:pointer; }
@@ -137,7 +142,7 @@
   </aside>
 </main>
 <section class="panel" id="backPage" style="margin:12px 16px;display:none"></section>
-<dialog id="dlg"><div id="dlgBody"></div><p style="text-align:right;margin:8px 0 0"><button onclick="dlg.close()" style="font:inherit">ปิด</button></p></dialog>
+<dialog id="dlg"><div class="dlgx noprint"><button type="button" onclick="dlg.close()" title="ปิด (หรือคลิกนอกกรอบ / กด Esc)">✕ ปิด</button></div><div id="dlgBody"></div></dialog>
 <script src="../assessment-plan/data/teacher_directory.js"></script>
 <script src="data/campus.js"></script>
 <script type="module">
@@ -675,6 +680,11 @@ async function doState(id, to, back) {
   } catch (e) { alert('บันทึกไม่สำเร็จ: ' + (e.code === 'permission-denied' ? 'สถานะซองเปลี่ยนไปแล้ว (อาจมีเครื่องอื่นสแกนก่อน) — รอจออัปเดตแล้วลองใหม่' : e.message)); }
 }
 $('dlgBody').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b) doState(b.dataset.st, b.dataset.to, !!b.dataset.back); });
+// คลิกนอกกรอบหน้าต่าง = ปิด (ต้องกดลงและปล่อยนอกกรอบทั้งคู่ กันปิดตอนลากเลือกข้อความ)
+{ const out = e => { const r = $('dlg').getBoundingClientRect(); return e.target === $('dlg') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+  let downOut = false;
+  $('dlg').addEventListener('mousedown', e => { downOut = out(e); });
+  $('dlg').addEventListener('click', e => { if (downOut && out(e)) $('dlg').close(); downOut = false; }); }
 document.addEventListener('click', e => { const el = e.target.closest('[data-room]'); if (el) showRoom(el.dataset.room); });
 
 await load();
