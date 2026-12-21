@@ -136,7 +136,7 @@
 <script src="../assessment-plan/data/teacher_directory.js"></script>
 <script src="data/campus.js"></script>
 <script type="module">
-import { watch, list, getSession, LOCAL, STATE_TH, login, swapProctor } from './exam-db.js';
+import { watch, list, getSession, LOCAL, STATE_TH, login, swapProctor, transition } from './exam-db.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P = new URLSearchParams(location.search);
@@ -570,15 +570,36 @@ $('dlgBody').addEventListener('click', e => {
 });
 $('dlgBody').addEventListener('change', e => { const s = e.target.closest('[data-pick]'); if (s?.value) doSwap(s.dataset.pick, s.value); });
 
-// รายละเอียดห้อง: ทุกซองของวันนั้น
-document.addEventListener('click', e => {
-  const el = e.target.closest('[data-room]'); if (!el) return;
-  const rs = packets.filter(p => (p.room || '-') === el.dataset.room).sort((a, b) => toMin(a.start) - toMin(b.start));
-  $('dlgBody').innerHTML = `<h2>ห้อง ${esc(rs[0]?.room_label || (el.dataset.room === "-" ? "ไม่ระบุ" : el.dataset.room))} · ${esc($('date').selectedOptions[0].text)}</h2><table><tr><th>เวลา</th><th>วิชา / ชั้น</th><th>กรรมการ</th><th>สถานะ</th></tr>${
+// รายละเอียดห้อง: ทุกซองของวันนั้น + เปลี่ยนสถานะจากจอได้ (จ่ายซอง / รับคืน / ย้อนกลับ 1 ขั้น)
+// ใช้สิทธิ์กองกลางเหมือนจุดสแกน (ลิงก์กองกลาง หรือล็อกอินฝ่ายวัดผล) · ตรวจสอบ/ครูรับไปตรวจ ทำที่จุดตรวจสอบเท่านั้น
+const NEXT = { SUBMITTED: ['DISPATCHED', '📦 จ่ายซอง'], DISPATCHED: ['RETURNED_CENTER', '📥 รับคืน'], ARRIVED_ROOM: ['RETURNED_CENTER', '📥 รับคืน'] };
+const BACK = { DISPATCHED: 'SUBMITTED', ARRIVED_ROOM: 'DISPATCHED', RETURNED_CENTER: 'DISPATCHED' };
+let ROOM = null, ME = null;
+function showRoom(room) {
+  ROOM = room;
+  const rs = packets.filter(p => (p.room || '-') === room).sort((a, b) => toMin(a.start) - toMin(b.start));
+  const btn = (p, to, txt, back) => `<button data-st="${esc(p.id)}" data-to="${to}"${back ? ' data-back="1"' : ''} style="font:inherit;margin:4px 4px 0 0;padding:${back ? '3px 8px' : '6px 12px'};border-radius:8px;cursor:pointer;${back ? 'background:none;border:1px solid var(--line);color:inherit' : 'font-weight:700;border:2px solid var(--blue,#2563eb)'}">${txt}</button>`;
+  $('dlgBody').innerHTML = `<h2>ห้อง ${esc(rs[0]?.room_label || (room === "-" ? "ไม่ระบุ" : room))} · ${esc($('date').selectedOptions[0].text)}</h2><table><tr><th>เวลา</th><th>วิชา / ชั้น</th><th>กรรมการ</th><th>สถานะ</th></tr>${
     rs.map(p => `<tr><td>${esc(p.start)}–${esc(p.end)}</td><td>${esc(p.subj_code)} ${esc(p.subj_name)}<br><span class="muted">${esc(p.class_name)}</span></td>
-      <td>${esc((p.proctor_codes || []).map(nm).join(', '))}</td><td><span class="st" style="--c:var(--${p.state})">${esc(STATE_TH[p.state] || p.state)}</span></td></tr>`).join('')}</table>`;
-  $('dlg').showModal();
-});
+      <td>${esc((p.proctor_codes || []).map(nm).join(', '))}</td><td><span class="st" style="--c:var(--${p.state})">${esc(STATE_TH[p.state] || p.state)}</span>
+      ${OFFLINE ? '' : `<br>${NEXT[p.state] ? btn(p, NEXT[p.state][0], NEXT[p.state][1]) : ''}${BACK[p.state] ? btn(p, BACK[p.state], '↶ ย้อน', true) : ''}`}</td></tr>`).join('')}</table>
+    ${OFFLINE ? '' : '<p class="muted" style="margin:8px 0 0">ตรวจสอบซอง และครูรับไปตรวจ ให้สแกนที่จุดตรวจสอบ</p>'}`;
+  if (!$('dlg').open) $('dlg').showModal();
+}
+async function doState(id, to, back) {
+  const p = packets.find(x => x.id === id); if (!p) return;
+  const off = to === 'DISPATCHED' && !back && p.date !== today;
+  const what = back ? `ย้อนสถานะเป็น "${STATE_TH[to]}"` : `บันทึก "${STATE_TH[to]}"`;
+  if (!confirm(`${off ? '⛔ ซองนี้ไม่ได้สอบวันนี้ (' + p.date + ')\n' : ''}${what}\n${p.subj_code} ${p.subj_name} · ${p.class_name}\n${p.start}–${p.end} ห้อง ${p.room_label || p.room} ?`)) return;
+  try {
+    const me = ME ||= await login({ allowStation: true }).catch(e => { throw new Error('ต้องเปิดจากลิงก์กองกลาง หรือล็อกอินฝ่ายวัดผล (' + e.message + ')'); });
+    if (!['admin', 'center'].includes(me.exam_role)) throw new Error('บัญชีนี้ไม่ใช่กองกลาง');
+    await transition(TERM, 'packets', p, to, back ? 'ย้อนจากจอกองกลาง' : off ? `จอกองกลาง · จ่ายนอกวันสอบ (สอบ ${p.date})` : 'จอกองกลาง', me.station ? `${me.station} · จอกองกลาง` : null);
+    p.state = to; render(); showRoom(ROOM);
+  } catch (e) { alert('บันทึกไม่สำเร็จ: ' + (e.code === 'permission-denied' ? 'สถานะซองเปลี่ยนไปแล้ว (อาจมีเครื่องอื่นสแกนก่อน) — รอจออัปเดตแล้วลองใหม่' : e.message)); }
+}
+$('dlgBody').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b) doState(b.dataset.st, b.dataset.to, !!b.dataset.back); });
+document.addEventListener('click', e => { const el = e.target.closest('[data-room]'); if (el) showRoom(el.dataset.room); });
 
 await load();
 </script>
