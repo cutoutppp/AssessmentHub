@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ข้อสอบของฉันถึงขั้นไหนแล้ว — งานวัดผล</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --accent:#0e7490;
+          --s0:#94a3b8; --s1:#0ea5e9; --s2:#16a34a; --s3:#d97706; --s4:#7c3aed; --s5:#334155; --bad:#dc2626; }
+  * { box-sizing:border-box; } [hidden] { display:none !important; }
+  body { margin:0; font-family:Sarabun,sans-serif; background:var(--bg); color:var(--ink); font-size:17px; }
+  header { background:var(--accent); color:#fff; padding:12px 16px; }
+  header h1 { margin:0; font-size:22px; } header p { margin:2px 0 0; font-size:14px; opacity:.9; }
+  main { max-width:760px; margin:0 auto; padding:14px; display:grid; gap:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  h2 { margin:0 0 8px; font-size:18px; }
+  .muted { color:var(--muted); font-size:14px; }
+  .steps { display:flex; gap:4px; flex-wrap:wrap; font-size:13px; margin:0 0 4px; }
+  .steps span { display:flex; align-items:center; gap:4px; color:var(--muted); }
+  .steps i, .cls i { display:inline-block; width:11px; height:11px; border-radius:50%; background:var(--c); flex:none; }
+  .subj { border:1px solid var(--line); border-left:6px solid var(--c); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+  .subj h3 { margin:0; font-size:18px; } .subj h3 small { font-weight:400; color:var(--muted); font-size:14px; }
+  .now { font-weight:800; margin:4px 0 6px; color:var(--c); }
+  .bar { display:flex; height:10px; border-radius:99px; overflow:hidden; background:#eef2f7; margin:6px 0 8px; }
+  .bar b { background:var(--c); }
+  .cls { display:flex; flex-wrap:wrap; gap:6px; }
+  .cls span { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:999px; padding:2px 10px 2px 7px; font-size:14px; background:#fff; }
+  .cls span.bad { border-color:var(--bad); color:var(--bad); font-weight:700; }
+  .when { font-size:14px; color:var(--muted); margin-top:6px; }
+  button.ghost { font:inherit; border:1px solid var(--line); background:#fff; border-radius:10px; padding:6px 12px; cursor:pointer; }
+</style>
+</head>
+<body>
+<header><h1>🔎 ข้อสอบของฉันถึงขั้นไหนแล้ว</h1><p id="who">กำลังโหลด…</p></header>
+<main>
+  <section class="card" id="gate" hidden></section>
+  <section class="card" id="whoCard" hidden>
+    <h2>คุณครูคือใคร</h2>
+    <div id="teacher"></div>
+    <p class="muted" style="margin:6px 0 0">พิมพ์หาแล้วแตะชื่อ · เครื่องนี้จะจำไว้ (ใช้ชื่อเดียวกับหน้าส่งข้อสอบ)</p>
+  </section>
+  <section class="card" id="mineCard" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2 style="margin:0">วิชาของฉัน</h2>
+      <span class="muted" id="upd"></span>
+    </div>
+    <div class="steps" id="legend" style="margin:8px 0 12px"></div>
+    <div id="mine"></div>
+  </section>
+  <p class="muted" style="text-align:center">หน้านี้ดูอย่างเดียว ไม่ต้องล็อกอิน · อัปเดตเองทุก 30 วินาที</p>
+</main>
+<script src="../assessment-plan/data/teacher_directory.js"></script>
+<script type="module">
+// หน้าครูดูสถานะซองข้อสอบของตัวเอง: อ่านอย่างเดียว (ข้อมูลจัดสอบอ่านได้สาธารณะ) ไม่ต้องล็อกอิน ไม่ต้องมีคีย์
+import { list, listWhere, getSession, LOCAL } from './exam-db.js';
+import { namePicker } from './name-picker.js';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TERM = new URLSearchParams(location.search).get('term') || '692';
+const dir = window.TEACHER_CODE_MAP || {};
+const nm = c => dir[c]?.name || (String(c).startsWith('N:') ? String(c).slice(2) : String(c));
+const store = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+const recall = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+
+// ขั้นของซอง (ตามลำดับงาน) · ตรวจไม่ผ่าน = อยู่ขั้นคืนกองกลาง แต่ขึ้นสีแดง
+const STAGES = [
+  ['ยังไม่ส่งเข้าตู้', 's0'], ['อยู่ในตู้ รอจ่าย', 's1'], ['อยู่ห้องสอบ', 's2'],
+  ['คืนกองกลางแล้ว รอตรวจ', 's3'], ['ตรวจผ่าน มารับได้', 's4'], ['รับไปตรวจแล้ว', 's5'],
+];
+const STAGE_OF = { PENDING: 0, SUBMITTED: 1, DISPATCHED: 2, ARRIVED_ROOM: 2, RETURNED_CENTER: 3, FLAGGED: 3, VERIFIED: 4, DELIVERED_TEACHER: 5 };
+const clsSort = (a, b) => String(a.class_name).localeCompare(String(b.class_name), 'th', { numeric: true });
+const dateTH = d => d ? new Date(d + 'T00:00').toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+$('legend').innerHTML = STAGES.map(([t, c]) => `<span><i style="--c:var(--${c})"></i>${t}</span>`).join('<span>›</span>');
+
+const session = await getSession(TERM).catch(() => null);
+if (!session) { $('gate').innerHTML = `<p>ยังไม่มีตารางสอบของภาค ${esc(TERM)}</p>`; $('gate').hidden = false; $('who').textContent = ''; throw new Error('no session'); }
+const all = (await list(TERM, 'bundles').catch(() => [])).filter(b => !b.outside);
+// เลือกชื่อได้เฉพาะครูที่มีวิชาสอบในภาคนี้
+const codes = [...new Set(all.flatMap(b => (b.teacher_codes || []).map(String)))];
+const teachers = codes.map(c => ({ value: c, name: nm(c), code: c })).sort((a, b) => a.name.localeCompare(b.name, 'th'));
+let mine = recall('exam_submitter');
+if (mine && !codes.includes(mine)) mine = '';
+const header = () => $('who').textContent = `${mine ? nm(mine) : '— ยังไม่เลือกชื่อ —'} · ภาค ${TERM}${LOCAL ? ' · 🧪 ระบบทดสอบ' : ''}`;
+namePicker($('teacher'), { items: teachers, value: mine, onPick: v => { mine = v; store('exam_submitter', mine || null); header(); load(); } });
+$('whoCard').hidden = false; header();
+
+let timer = null;
+async function load() {
+  clearTimeout(timer);
+  if (!mine) { $('mineCard').hidden = true; return; }
+  const bs = all.filter(b => (b.teacher_codes || []).map(String).includes(mine));
+  $('mineCard').hidden = false;
+  if (!bs.length) { $('mine').innerHTML = '<p class="muted">ไม่พบวิชาสอบของครูท่านนี้ในภาคนี้</p>'; return; }
+  const rows = await Promise.all(bs.map(async b => ({ b, ps: (await listWhere(TERM, 'packets', 'bundle_id', '==', b.id).catch(() => [])).sort(clsSort) })));
+  rows.sort((x, y) => String(x.ps[0]?.date || '').localeCompare(String(y.ps[0]?.date || '')) || String(x.ps[0]?.start || '').localeCompare(String(y.ps[0]?.start || '')));
+  $('mine').innerHTML = rows.map(({ b, ps }) => {
+    const n = ps.length || 1, cnt = Array(6).fill(0); ps.forEach(p => cnt[STAGE_OF[p.state] ?? 0]++);
+    const low = ps.length ? Math.min(...ps.map(p => STAGE_OF[p.state] ?? 0)) : 0;   // ขั้นของซองที่ช้าที่สุด
+    const bad = ps.filter(p => p.state === 'FLAGGED');
+    const ready = cnt[4], took = cnt[5];
+    const now = bad.length ? `⚠️ ตรวจไม่ผ่าน ${bad.length} ซอง — ติดต่อกองกลาง`
+      : took === ps.length && ps.length ? '✅ รับไปตรวจครบทุกซองแล้ว'
+      : ready ? `📦 มารับไปตรวจได้ ${ready} ซอง${ready + took < ps.length ? ` · ที่เหลือ ${ps.length - ready - took} ซองยังไม่พร้อม` : ''}`
+      : STAGES[low][0];
+    const col = bad.length ? 'bad' : ready ? 's4' : STAGES[low][1];
+    const days = [...new Set(ps.map(p => `${dateTH(p.date)} ${p.start || ''}–${p.end || ''}`))];
+    return `<div class="subj" style="--c:var(--${col})">
+      <h3>${esc(b.subj_code)} ${esc(b.subj_name || '')} <small>· ${ps.length} ซอง</small></h3>
+      <div class="now">${esc(now)}</div>
+      <div class="bar">${cnt.map((k, i) => k ? `<b style="width:${k / n * 100}%;--c:var(--${STAGES[i][1]})" title="${STAGES[i][0]} ${k}"></b>` : '').join('')}</div>
+      <div class="cls">${ps.map(p => `<span class="${p.state === 'FLAGGED' ? 'bad' : ''}" title="${esc(STAGES[STAGE_OF[p.state] ?? 0][0])}"><i style="--c:var(--${p.state === 'FLAGGED' ? 'bad' : STAGES[STAGE_OF[p.state] ?? 0][1]})"></i>${esc(p.class_name)}${p.state === 'FLAGGED' ? ' ไม่ผ่าน' : ''}</span>`).join('')}</div>
+      <div class="when">สอบ ${esc(days.join(' · '))}</div>
+    </div>`;
+  }).join('');
+  $('upd').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+  timer = setTimeout(load, 30000);
+}
+load();
+</script>
+</body>
+</html>
