@@ -209,6 +209,23 @@ export async function swapProctor(term, packet, fromCode, toCode, note = '') {
   return codes;
 }
 
+/** กองกลางดึงกรรมการออกจากซองที่มีกรรมการเกิน 2 คน (ไปคุมแทนห้องอื่น) — บันทึกใน proctor_swaps เป็น moved: true */
+export async function removeProctor(term, packet, code, note = '') {
+  if (!me) throw new Error('NOT_LOGGED_IN');
+  const codes = (packet.proctor_codes || []).filter(c => c !== code);
+  if (codes.length < 2) throw new Error('ห้องนี้จะเหลือกรรมการไม่ถึง 2 คน');
+  const evRef = doc(collection(db, 'exam_sessions', term, 'events'));
+  const b = writeBatch(db);
+  b.update(doc(db, 'exam_sessions', term, 'packets', packet.id), {
+    proctor_codes: codes, updated_by: me.teaccode, updated_at: serverTimestamp(), last_event_id: evRef.id,
+    proctor_swaps: [...(packet.proctor_swaps || []), { from: code, to: '', moved: true, at: new Date().toISOString(), by: me.teaccode, note }] });
+  b.set(evRef, { target_id: `packets/${packet.id}`, from: packet.state, to: packet.state, kind: 'PROCTOR_MOVE',
+    swap_from: code, swap_to: '', by_teaccode: me.teaccode, by_name: me.name || '', at: serverTimestamp(),
+    device: navigator.userAgent.slice(0, 120), note });
+  await b.commit();
+  return codes;
+}
+
 /** ฟังประวัติล่าสุด n รายการ (จอกองกลาง) */
 export function watchRecent(term, cb, n = 15) {
   const q = query(collection(db, 'exam_sessions', term, 'events'), orderBy('at', 'desc'), limit(n));

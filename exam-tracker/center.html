@@ -136,7 +136,7 @@
 <script src="../assessment-plan/data/teacher_directory.js"></script>
 <script src="data/campus.js"></script>
 <script type="module">
-import { watch, list, getSession, LOCAL, STATE_TH, login, swapProctor, transition } from './exam-db.js';
+import { watch, list, getSession, LOCAL, STATE_TH, login, swapProctor, removeProctor, transition } from './exam-db.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P = new URLSearchParams(location.search);
@@ -496,20 +496,33 @@ function subPool() {   // ครูทุกคนในรายชื่อ (�
   return m;   // key → code
 }
 // ผู้ที่ลา = คนที่เลือก + ทุกคนที่ถูกแทนออกไปแล้ววันนี้ (ไม่แนะนำให้กลับมาคุมคาบอื่น)
-const onLeave = () => new Set([SUB_WHO && pk(SUB_WHO), ...packets.flatMap(p => (p.proctor_swaps || []).map(x => pk(x.from)))].filter(Boolean));
+const onLeave = () => new Set([SUB_WHO && pk(SUB_WHO), ...packets.flatMap(p => (p.proctor_swaps || []).filter(x => !x.moved).map(x => pk(x.from)))].filter(Boolean));
+// ลำดับแนะนำ: ① ดึงจากห้องที่มีกรรมการ 3 คนขึ้นไปในคาบนั้น (ห้องเดิมยังเหลือ ≥ 2) ② คนที่ว่างคาบนั้น ③ กรรมการกองกลาง (ไม่มีคาบคุม)
+// ในแต่ละกลุ่ม: อยู่อาคารเดียวกันก่อน → คุมน้อยก่อน → คาบติดกันในอาคารเดียวกัน
+const bldName = b => b === '-' || !b ? 'ไม่ระบุอาคาร' : /^\d$/.test(b) ? 'อาคาร ' + b : b;
 function suggest(p) {
   const leave = onLeave(), teach = new Set((p.teacher_codes || []).map(pk)), here = new Set((p.proctor_codes || []).map(pk));
-  const load = {}, busy = new Set(), near = new Set();
+  const load = {}, busy = {}, near = new Set(), blds = {};
   packets.forEach(q => (q.proctor_codes || []).forEach(c => {
-    const k = pk(c); load[k] = (load[k] || 0) + 1;
-    if (overlap(p, q)) busy.add(k);
+    const k = pk(c); load[k] = (load[k] || 0) + 1; (blds[k] ||= new Set()).add(q.building);
+    if (overlap(p, q)) (busy[k] ||= []).push({ q, c });
     if (q.building === p.building && (q.end === p.start || q.start === p.end)) near.add(k);   // คุมอาคารเดียวกันคาบติดกัน
   }));
-  return [...subPool()].filter(([k]) => !leave.has(k) && !busy.has(k) && !teach.has(k) && !here.has(k))
-    .map(([k, code]) => ({ k, code, load: load[k] || 0, near: near.has(k) }))
-    // ไม่มีคาบคุมเลยวันนี้ = กรรมการกองกลาง → ไว้ท้ายสุด · ที่เหลือ: คุมน้อยก่อน แล้วคนที่อยู่อาคารเดียวกันคาบติดกัน
-    .sort((a, b) => !a.load - !b.load || a.load - b.load || b.near - a.near || nm(a.code).localeCompare(nm(b.code), 'th'));
+  return [...subPool()].filter(([k]) => !leave.has(k) && !teach.has(k) && !here.has(k))
+    .map(([k, code]) => {
+      const b = busy[k] || [];
+      // ติดคุมคาบนี้: ดึงได้เฉพาะเมื่อทุกห้องที่คุมอยู่มีกรรมการ ≥ 3 คน
+      if (b.length && !b.every(x => (x.q.proctor_codes || []).length >= 3)) return null;
+      const from = b.map(x => x.q);
+      return { k, code, load: load[k] || 0, near: near.has(k), from, src: b.map(x => ({ id: x.q.id, code: x.c })),
+        same: from.length ? from.some(q => q.building === p.building) : (blds[k] || new Set()).has(p.building),
+        grp: from.length ? 0 : load[k] ? 1 : 2,
+        where: from.length ? [...new Set(from.map(q => q.room_label || q.room))].join(', ') : [...(blds[k] || [])].map(bldName).join(', ') };
+    }).filter(Boolean)
+    .sort((a, b) => a.grp - b.grp || b.same - a.same || a.load - b.load || b.near - a.near || nm(a.code).localeCompare(nm(b.code), 'th'));
 }
+const sgNote = c => c.grp === 0 ? `ดึงจากห้อง ${c.where} (มี 3 คน)` : c.grp === 2 ? 'ไม่มีคาบคุม (กรรมการ)'
+  : `ว่าง · คุมวันนี้ ${c.load} ห้อง · ${c.where}${c.near ? ' · คาบติดกันอาคารนี้' : ''}`;
 function showSub(msg = '') {
   const day = $('date').value;
   const who = [...new Map(packets.flatMap(p => (p.proctor_codes || []).map(c => [pk(c), c]))).values()].sort((a, b) => nm(a).localeCompare(nm(b), 'th'));
@@ -520,24 +533,25 @@ function showSub(msg = '') {
     const sg = suggest(p), co = (p.proctor_codes || []).filter(c => pk(c) !== pk(SUB_WHO)).map(nm).join(', ') || '—';
     return `<div class="row"><b>${esc(p.start)}–${esc(p.end)} · ห้อง ${esc(p.room_label || p.room || '-')}</b> · ${esc(p.subj_code)} ${esc(p.subj_name)} · ${esc(p.class_name)}
       <br><span class="muted">คุมร่วม: ${esc(co)}</span>
-      <div class="sg">${sg.length ? 'แนะนำ: ' + sg.slice(0, 3).map(c => `<button data-swap="${esc(p.id)}" data-to="${esc(c.code)}">${esc(nm(c.code))} <small>· ${c.load ? `คุมวันนี้ ${c.load} ห้อง` : 'ไม่มีคาบคุม (กรรมการ)'}${c.near ? ' · อยู่อาคารนี้คาบติดกัน' : ''}</small></button>`).join('')
-        + ` <select data-pick="${esc(p.id)}"><option value="">คนอื่น… (${sg.length} คนว่าง)</option>${sg.map(c => `<option value="${esc(c.code)}">${esc(nm(c.code))} · ${c.load ? c.load + ' ห้อง' : 'ไม่มีคาบคุม (กรรมการ)'}</option>`).join('')}</select>`
+      <div class="sg">${sg.length ? 'แนะนำ: ' + sg.slice(0, 3).map(c => `<button data-swap="${esc(p.id)}" data-to="${esc(c.code)}">${esc(nm(c.code))} <small>· ${esc(sgNote(c))}${c.same ? ' · อาคารเดียวกัน' : ''}</small></button>`).join('')
+        + ` <select data-pick="${esc(p.id)}"><option value="">คนอื่น… (${sg.length} คน)</option>${[[0, 'ดึงจากห้องที่มี 3 คน'], [1, 'ว่างคาบนี้'], [2, 'กรรมการ (ไม่มีคาบคุม)']].map(([g, t]) => {
+            const xs = sg.filter(c => c.grp === g); return xs.length ? `<optgroup label="${t}">${xs.map(c => `<option value="${esc(c.code)}">${esc(nm(c.code))} · ${esc(c.grp === 2 ? 'กรรมการ' : c.grp === 0 ? 'ห้อง ' + c.where : c.where)}${c.same ? ' ★' : ''}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>`
         : '<span style="color:#f87171">ไม่มีครูว่างในคาบนี้</span>'}</div></div>`;
   }).join('');
   // คนเดียวแทนทั้งวัน: ว่างทุกคาบที่ครูคนนี้ต้องคุม (เรียงคนที่คุมน้อยสุด)
   let whole = [];
   if (mine.length > 1) {
-    const lists = mine.map(p => new Map(suggest(p).map(c => [c.k, c])));
+    const lists = mine.map(p => new Map(suggest(p).filter(c => !c.from.length).map(c => [c.k, c])));   // ทั้งวัน: เฉพาะคนที่ว่างทุกคาบ (ไม่ดึงจากห้องอื่น)
     whole = [...lists[0].values()].filter(c => lists.every(l => l.has(c.k))).slice(0, 4);
   }
   const wholeHtml = mine.length > 1 ? `<div class="row" style="border-color:#6366f1"><b>⭐ ให้คนเดียวคุมแทนทั้งวัน (${mine.length} คาบ)</b>
-    <div class="sg">${whole.length ? whole.map(c => `<button data-whole="${esc(c.code)}">${esc(nm(c.code))} <small>· ${c.load ? `คุมวันนี้ ${c.load} ห้อง` : 'ไม่มีคาบคุม (กรรมการ)'}</small></button>`).join('')
+    <div class="sg">${whole.length ? whole.map(c => `<button data-whole="${esc(c.code)}">${esc(nm(c.code))} <small>· ${esc(sgNote(c))}</small></button>`).join('')
       : '<span class="muted">ไม่มีใครว่างครบทุกคาบ — เลือกรายคาบด้านล่าง</span>'}</div></div>` : '';
-  const msgTxt = done.map(p => (p.proctor_swaps || []).map(x => `• ${p.start}–${p.end} ห้อง ${p.room_label || p.room} ${p.subj_code} ${p.subj_name}: ${nm(x.to)} คุมแทน ${nm(x.from)}`).join('\n')).join('\n');
+  const msgTxt = done.map(p => (p.proctor_swaps || []).map(x => x.moved ? `• ${p.start}–${p.end} ห้อง ${p.room_label || p.room}: ${nm(x.from)} ย้ายออกไปคุมแทนห้องอื่น` : `• ${p.start}–${p.end} ห้อง ${p.room_label || p.room} ${p.subj_code} ${p.subj_name}: ${nm(x.to)} คุมแทน ${nm(x.from)}`).join('\n')).join('\n');
   $('dlg').classList.add('wide');
   $('dlgBody').innerHTML = `<div class="sub"><h2>🙋 ครูลา / คุมสอบแทน · ${esc($('date').selectedOptions[0]?.text || day)}</h2>
     <p>ครูที่ลา <select id="subWho"><option value="">— เลือกครู —</option>${who.map(c => `<option value="${esc(c)}" ${pk(c) === pk(SUB_WHO) ? 'selected' : ''}>${esc(nm(c))}</option>`).join('')}</select>
-      <span class="muted">แนะนำครูที่คุมสอบวันนี้แต่ว่างคาบนั้น · ไม่ได้สอนวิชานั้น · คุมน้อยที่สุดก่อน · กรรมการ (ไม่มีคาบคุม) อยู่ท้ายสุด</span></p>
+      <span class="muted">แนะนำ: ① ดึงจากห้องที่มีกรรมการ 3 คน ② คนที่ว่างคาบนั้น ③ กรรมการกองกลาง · อาคารเดียวกันก่อน (★) · ไม่แนะนำครูที่สอนวิชานั้น</span></p>
     ${msg ? `<p style="color:#4ade80;font-weight:700">${esc(msg)}</p>` : ''}
     ${SUB_WHO ? wholeHtml + (rows || '<p class="muted">ครูคนนี้ไม่มีคาบคุมสอบในวันนี้แล้ว ✅</p>') : ''}
     ${done.length ? `<h3>แทนแล้ววันนี้ (${done.reduce((n, p) => n + p.proctor_swaps.length, 0)})</h3><textarea id="subMsg" readonly>${esc(msgTxt)}</textarea>
@@ -554,13 +568,20 @@ async function doWhole(to) {
 async function doSwap(id, to, quiet = false) {
   const p = packets.find(x => x.id === id); if (!p || !to) return false;
   const from = (p.proctor_codes || []).find(c => pk(c) === pk(SUB_WHO));
-  if (!from || (!quiet && !confirm(`ให้ ${nm(to)} คุมสอบแทน ${nm(from)}\n${p.start}–${p.end} ห้อง ${p.room_label || p.room} · ${p.subj_code} ${p.subj_name} ?`))) return false;
+  const c = suggest(p).find(x => x.code === to), src = c ? c.src : [];
+  const moveTxt = src.length ? `\n(ย้ายออกจากห้อง ${c.where} ซึ่งจะเหลือกรรมการ ${Math.min(...c.from.map(q => q.proctor_codes.length)) - 1} คน)` : '';
+  if (!from || (!quiet && !confirm(`ให้ ${nm(to)} คุมสอบแทน ${nm(from)}\n${p.start}–${p.end} ห้อง ${p.room_label || p.room} · ${p.subj_code} ${p.subj_name} ?${moveTxt}`))) return false;
   try {
     if (OFFLINE) throw new Error('เปิดจากไฟล์สำรอง (อ่านอย่างเดียว) — บันทึกได้เมื่อต่อฐานข้อมูล');
     await login({ allowStation: true }).catch(e => { throw new Error('ต้องเปิดจากลิงก์กองกลาง หรือล็อกอินฝ่ายวัดผล (' + e.message + ')'); });
-    p.proctor_codes = await swapProctor(TERM, p, from, to, 'ครูลา');
+    for (const s0 of src) {   // เอาออกจากห้องเดิมก่อน ถ้าไม่สำเร็จจะยังไม่แทน
+      const q = packets.find(x => x.id === s0.id);
+      q.proctor_codes = await removeProctor(TERM, q, s0.code, `ย้ายไปคุมแทน ${nm(from)} ห้อง ${p.room_label || p.room}`);
+      (q.proctor_swaps ||= []).push({ from: s0.code, to: '', moved: true, at: new Date().toISOString() });
+    }
+    p.proctor_codes = await swapProctor(TERM, p, from, to, src.length ? `ครูลา · ดึงจากห้อง ${c.where}` : 'ครูลา');
     (p.proctor_swaps ||= []).push({ from, to, at: new Date().toISOString() });
-    showSub(`บันทึกแล้ว: ${nm(to)} คุมแทน ${nm(from)} (${p.start} ห้อง ${p.room_label || p.room})`);
+    showSub(`บันทึกแล้ว: ${nm(to)} คุมแทน ${nm(from)} (${p.start} ห้อง ${p.room_label || p.room})${src.length ? ` · ย้ายออกจากห้อง ${c.where}` : ''}`);
     return true;
   } catch (e) { alert('บันทึกไม่สำเร็จ: ' + e.message); return false; }
 }
