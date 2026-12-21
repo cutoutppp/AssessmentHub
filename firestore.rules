@@ -83,7 +83,7 @@ service cloud.firestore {
     //   ③ รับคืน       DISPATCHED|ARRIVED_ROOM → RETURNED_CENTER   กองกลาง
     //   ③.5 ตรวจสอบ   RETURNED_CENTER → VERIFIED (ผ่าน) | FLAGGED (ไม่ผ่าน)   กองกลาง
     //                  FLAGGED → VERIFIED (แก้แล้ว)                            กองกลาง
-    //   ④ ครูรับไปตรวจ VERIFIED → DELIVERED_TEACHER                   กองกลาง
+    //   ④ ครูรับไปตรวจ VERIFIED → DELIVERED_TEACHER                   ใครก็ได้ที่ล็อกอิน (ครูกดรับเองจากลิงก์ส่งข้อสอบ)
     // กองกลาง = exam_role 'center'|'admin' (ครูที่กำหนด หรือ "ลิงก์จุดสแกน" ที่ backend ออกให้)
     // ย้อนกลับ (กดผิด) 1 ขั้น: กองกลาง ได้ตลอด · คนที่บันทึกขั้นนั้นเอง ภายใน 15 นาที
     // (ลิงก์ส่งข้อสอบใช้รหัสร่วมกัน: กันคนถือ QR ไปยกเลิกของคนอื่นย้อนหลัง)
@@ -96,7 +96,7 @@ service cloud.firestore {
         || (stFrom() in ['DISPATCHED', 'ARRIVED_ROOM'] && stTo() == 'RETURNED_CENTER' && isCenter())
         || (stFrom() == 'RETURNED_CENTER' && stTo() in ['VERIFIED', 'FLAGGED'] && isCenter())
         || (stFrom() == 'FLAGGED' && stTo() == 'VERIFIED' && isCenter())
-        || (stFrom() == 'VERIFIED' && stTo() == 'DELIVERED_TEACHER' && isCenter());
+        || (stFrom() == 'VERIFIED' && stTo() == 'DELIVERED_TEACHER' && signedIn());   // ครูรับไปตรวจเองจากลิงก์ส่งข้อสอบ (เลือกเป็นรายวิชา)
     }
     function undoOk() {
       let mine = resource.data.get('updated_by', '') == myCode();

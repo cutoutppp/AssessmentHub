@@ -93,7 +93,7 @@
     <h2>ลิงก์จุดสแกน (ไม่ต้องล็อกอิน)</h2>
     <p class="muted">1 จุด = 1 ลิงก์ · เปิดบนเครื่องประจำจุด แล้วเห็นเฉพาะขั้นของจุดนั้น (กันกดผิดขั้น) · เฉพาะแอดมินสร้างได้ · ลิงก์หลุดไปใครก็สแกนได้ — เก็บไว้เฉพาะเครื่องที่จุด</p>
     <div class="row">
-      <span>ประเภท:</span><select id="stKind"><option value="handoff">📦 จุดรับ–ส่งซอง (จ่ายออก + รับคืน) · วันสอบ</option><option value="verify">🔎 จุดตรวจสอบ + ครูรับคืนไปตรวจ</option><option value="submit">📥 ส่งข้อสอบเข้าตู้ (ครู)</option><option value="all">จุดกองกลาง ทุกขั้น (สำรอง)</option></select>
+      <span>ประเภท:</span><select id="stKind"><option value="handoff">📦 จุดรับ–ส่งซอง (จ่ายออก + รับคืน) · วันสอบ</option><option value="verify">🔎 จุดตรวจสอบ + ครูรับคืนไปตรวจ</option><option value="submit">📥 ส่งข้อสอบเข้าตู้ (ครู)</option><option value="deliver">📤 ครูรับข้อสอบไปตรวจ (ครู)</option><option value="all">จุดกองกลาง ทุกขั้น (สำรอง)</option></select>
       <span>ชื่อจุด:</span><input type="text" id="stName" value="จุดรับส่ง1" maxlength="40">
       <span>ใช้ได้</span><input type="number" id="stDays" value="30" min="1" max="120" style="width:70px"><span>วัน</span>
       <button id="stMake">สร้างลิงก์</button>
@@ -117,6 +117,8 @@ const ST_TYPES = {
     title: 'สแกนจุดตรวจสอบซองข้อสอบ', poster: ['สแกน QR นี้ด้วยมือถือ/แท็บเล็ตประจำจุด (ครั้งเดียว)', 'เลือกชื่อผู้สแกน', 'ตรวจซองที่รับคืน → แท็บ "③.5 ตรวจสอบ" สแกนแล้วกด ผ่าน/ไม่ผ่าน', 'ครูมารับซองไปตรวจ → แท็บ "④ ครูรับไปตรวจ" แล้วสแกน'] },
   submit: { kind: 'submit', steps: '', name: 'ส่งข้อสอบ', label: 'ลิงก์ส่งข้อสอบ (ทำได้แค่ส่งเข้าตู้)',
     title: 'สแกนส่งข้อสอบเข้าตู้', poster: ['สแกน QR ด้วยกล้องมือถือ', 'เลือกชื่อตัวเอง (ครั้งแรกครั้งเดียว)', 'กดวิชาที่จะส่ง ใส่จำนวนซอง แล้วกดยืนยัน', 'วางซองในตู้ — ส่งแทนครูท่านอื่นได้โดยพิมพ์รหัสวิชา'] },
+  deliver: { kind: 'submit', mode: 'deliver', steps: '', name: 'รับไปตรวจ', label: 'ลิงก์ครูรับข้อสอบไปตรวจ (ทำได้แค่รับซองที่ตรวจสอบแล้ว)',
+    title: 'สแกนรับข้อสอบไปตรวจ', poster: ['สแกน QR ด้วยกล้องมือถือ', 'เลือกชื่อตัวเอง (ครั้งแรกครั้งเดียว)', 'แตะวิชา แล้วกด "ยืนยันรับไปตรวจ" — รับทั้งวิชาในครั้งเดียว'] },
   all: { kind: 'center', steps: '', name: 'กองกลาง1', label: 'จุดกองกลาง ทุกขั้น',
     title: 'สแกนจุดรับ–ส่งซองข้อสอบ (กองกลาง)', poster: ['สแกน QR ด้วยมือถือของจุดสแกน', 'เลือกชื่อผู้สแกน', 'เลือกขั้นตอน แล้วสแกน QR บนซอง'] },
 };
@@ -134,7 +136,7 @@ document.getElementById('stMake').addEventListener('click', async () => {
   const t = await r.json();
   const T = stType();
   const url = new URL((t.kind === 'submit' ? 'submit.html' : 'scan.html') + '?term=' + encodeURIComponent(document.getElementById('term').value)
-    + (t.kind === 'submit' || !T.steps ? '' : '&steps=' + T.steps) + '&key=' + encodeURIComponent(t.key), location.href).href;
+    + (t.kind === 'submit' || !T.steps ? '' : '&steps=' + T.steps) + (T.mode ? '&mode=' + T.mode : '') + '&key=' + encodeURIComponent(t.key), location.href).href;
   document.getElementById('stUrl').value = url;
   document.getElementById('stQr').innerHTML = ''; new QRCode(document.getElementById('stQr'), { text: url, width: 180, height: 180 });
   note.textContent = `${T.label} "${t.station}" · หมดอายุ ${new Date(t.expires_at).toLocaleString('th-TH')}`;

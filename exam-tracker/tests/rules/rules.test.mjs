@@ -118,9 +118,13 @@ test('ลิงก์จุดสแกน (ST:…) ทำหน้าที่�
   await setState('SUBMITTED');
   await assertSucceeds(move(as('ST:กองกลาง1', 'center'), 'ST:กองกลาง1', `packets/${PKT}`, 'DISPATCHED'));
 });
-test('④ ครูรับไปตรวจ บันทึกโดยกองกลาง', async () => {
+test('④ ครูรับไปตรวจ: ครูที่ล็อกอิน/ลิงก์ส่งข้อสอบกดรับเองได้ · กองกลางก็ได้ · ไม่ล็อกอินไม่ได้', async () => {
   await setState('VERIFIED');
-  await assertFails(move(as('601'), '601', `packets/${PKT}`, 'DELIVERED_TEACHER'));
+  await assertFails(move(env.unauthenticatedContext().firestore(), '', `packets/${PKT}`, 'DELIVERED_TEACHER'));
+  await assertSucceeds(move(as('SUB:ตู้ข้อสอบ'), 'SUB:ตู้ข้อสอบ', `packets/${PKT}`, 'DELIVERED_TEACHER'));
+  await setState('VERIFIED');
+  await assertSucceeds(move(as('601'), '601', `packets/${PKT}`, 'DELIVERED_TEACHER'));
+  await setState('VERIFIED');
   await assertSucceeds(move(as('440', 'center'), '440', `packets/${PKT}`, 'DELIVERED_TEACHER'));
 });
 test('เปลี่ยนสถานะโดยไม่เขียน event ไม่ได้', async () => {

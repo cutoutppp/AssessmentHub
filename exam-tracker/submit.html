@@ -35,10 +35,12 @@
   .muted { color:var(--muted); font-size:14px; }
   .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   #gate a { color:var(--accent); font-weight:700; }
+  body.deliver header { background:#7c3aed; }
+  body.deliver .subj:hover { border-color:#7c3aed; } .subj .cls { display:block; font-size:13px; color:var(--muted); }
 </style>
 </head>
 <body>
-<header><h1>📥 ส่งข้อสอบเข้าตู้</h1><p id="who">กำลังเชื่อมต่อ…</p></header>
+<header><h1 id="ttl">📥 ส่งข้อสอบเข้าตู้</h1><p id="who">กำลังเชื่อมต่อ…</p></header>
 <main>
   <section class="card" id="gate" hidden></section>
 
@@ -54,12 +56,13 @@
   <section class="card" id="confirm" hidden>
     <h2 id="cTitle"></h2>
     <div class="muted" id="cInfo"></div>
-    <div class="row" style="margin:14px 0">
+    <div id="cDeliver" hidden style="margin:12px 0"></div>
+    <div class="row" id="cCountRow" style="margin:14px 0">
       <label for="cCount" style="font-weight:700">จำนวนซองที่ส่ง</label>
       <input type="number" id="cCount" min="1" max="200" inputmode="numeric" placeholder="0">
       <span>ซอง</span>
     </div>
-    <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:12px">
+    <label id="cAllRow" style="display:flex;gap:8px;align-items:flex-start;margin-bottom:12px">
       <input type="checkbox" id="cAll" style="width:auto;margin-top:5px">
       <span>ซองครบทุกห้องที่สอบ เย็บและปิดซองเรียบร้อย</span>
     </label>
@@ -71,7 +74,7 @@
   <section class="card" id="pick" hidden>
     <h2 id="mineTitle">วิชาของฉัน</h2>
     <div id="mine"><p class="muted">กำลังโหลด…</p></div>
-    <h2 style="margin-top:14px">ฝากส่งแทนครูท่านอื่น</h2>
+    <h2 style="margin-top:14px" id="otherTitle">ฝากส่งแทนครูท่านอื่น</h2>
     <input id="q" placeholder="พิมพ์รหัสวิชา เช่น ว23101 แล้วกด Enter" autocomplete="off">
     <div id="other" style="margin-top:8px"></div>
   </section>
@@ -121,10 +124,31 @@ if (LINK) {
 }
 header();
 
+// ---------- โหมด: ส่งเข้าตู้ (①) / รับไปตรวจ (④ ลิงก์เฉพาะ &mode=deliver: ครูรับซองที่ตรวจสอบแล้วไปตรวจ เป็นรายวิชา) ----------
+let DELIVER = new URLSearchParams(location.search).get('mode') === 'deliver';
+function setMode(d) {
+  DELIVER = d; document.body.classList.toggle('deliver', d);
+  $('ttl').textContent = d ? '📤 รับข้อสอบไปตรวจ' : '📥 ส่งข้อสอบเข้าตู้';
+  $('otherTitle').textContent = d ? 'รับแทนครูท่านอื่น' : 'ฝากส่งแทนครูท่านอื่น';
+  $('confirm').hidden = true; $('msg').hidden = true; $('other').innerHTML = ''; loadMine();
+}
+const pkOf = {};   // bundle id → ซองรายห้อง (โหมดรับไปตรวจ)
+const clsSort = (a, b) => a.class_name.localeCompare(b.class_name, 'th', { numeric: true });
+
 // ---------- รายวิชา (มัดรายวิชา: 1 วิชา = 1 รายการ ไม่ต้องรอตารางสอบ) ----------
 let cache = {};
 const teachOf = b => (b.teacher_codes || []).map(nm).join(', ');
+function deliverBtn(b) {
+  const ps = pkOf[b.id] || [], ready = ps.filter(p => p.state === 'VERIFIED'), got = ps.filter(p => p.state === 'DELIVERED_TEACHER');
+  const wait = ps.length - ready.length - got.length;
+  const tag = ready.length ? `<span class="tag" style="color:#7c3aed">รับได้ ${ready.length} ซอง ›</span>`
+    : got.length && !wait ? '<span class="tag" style="color:var(--ok)">✅ รับครบแล้ว</span>' : `<span class="tag" style="color:var(--muted)">ยังไม่พร้อม</span>`;
+  const sub = [got.length && `รับแล้ว ${got.length}`, wait && `ยังไม่ผ่านตรวจ ${wait}`].filter(Boolean).join(' · ');
+  return `<button class="subj${ready.length ? '' : ' done'}" data-id="${esc(b.id)}" ${ready.length ? '' : 'disabled'}${!ready.length && !(got.length && !wait) ? ' style="background:#f8fafc;border-color:var(--line)"' : ''}>
+    <span><b>${esc(b.subj_code)}</b> ${esc(b.subj_name || '')}<small>${esc([b.grade, teachOf(b)].filter(Boolean).join(' · '))}${sub ? ' · ' + esc(sub) : ''}</small></span>${tag}</button>`;
+}
 function subjBtn(b) {
+  if (DELIVER) return deliverBtn(b);
   if (b.outside) return `<button class="subj done" disabled style="background:#f1f5f9;border-color:var(--line)">
     <span><b>${esc(b.subj_code)}</b> ${esc(b.subj_name || '')}<small>${esc([b.grade, teachOf(b)].filter(Boolean).join(' · '))}</small></span><span class="tag" style="color:var(--muted)">สอบนอกตาราง · ไม่ต้องส่ง</span></button>`;
   const done = b.state !== 'PENDING';
@@ -132,8 +156,15 @@ function subjBtn(b) {
   return `<button class="subj${done ? ' done' : ''}" data-id="${esc(b.id)}" ${done ? 'disabled' : ''}>
     <span><b>${esc(b.subj_code)}</b> ${esc(b.subj_name || '')}<small>${esc([b.grade, teachOf(b)].filter(Boolean).join(' · '))}</small></span>${tag}</button>`;
 }
-function renderList(el, rows, empty = 'ไม่พบรายวิชาของคุณครู — ใช้ช่อง "ฝากส่งแทน" ด้านล่าง หรือแจ้งงานวัดผล') {
+async function renderList(el, rows, empty = 'ไม่พบรายวิชาของคุณครู — ใช้ช่อง "ฝากส่งแทน" ด้านล่าง หรือแจ้งงานวัดผล') {
   rows.forEach(b => (cache[b.id] = b));
+  if (DELIVER) {
+    rows = rows.filter(b => !b.outside);
+    await Promise.all(rows.map(async b => { pkOf[b.id] = await listWhere(TERM, 'packets', 'bundle_id', '==', b.id).catch(() => []); }));
+    const rk = b => { const ps = pkOf[b.id] || []; return ps.some(p => p.state === 'VERIFIED') ? 0 : ps.length && ps.every(p => p.state === 'DELIVERED_TEACHER') ? 2 : 1; };
+    rows.sort((a, b) => rk(a) - rk(b) || a.subj_code.localeCompare(b.subj_code, 'th'));
+    el.innerHTML = rows.length ? rows.map(subjBtn).join('') : `<p class="muted">${esc(empty)}</p>`; return;
+  }
   rows.sort((a, b) => (a.state !== 'PENDING') - (b.state !== 'PENDING') || a.subj_code.localeCompare(b.subj_code, 'th'));
   el.innerHTML = rows.length ? rows.map(subjBtn).join('') : `<p class="muted">${esc(empty)}</p>`;
 }
@@ -141,7 +172,7 @@ async function loadMine() {
   $('pick').hidden = false;
   if (!mine) { $('mine').innerHTML = '<p class="muted">เลือกชื่อด้านบนก่อน</p>'; return; }
   $('mine').innerHTML = '<p class="muted">กำลังโหลด…</p>';
-  try { renderList($('mine'), await listWhere(TERM, 'bundles', 'teacher_codes', 'array-contains', String(mine))); }
+  try { await renderList($('mine'), await listWhere(TERM, 'bundles', 'teacher_codes', 'array-contains', String(mine))); }
   catch (e) { $('mine').innerHTML = `<p style="color:var(--err)">โหลดไม่สำเร็จ (${esc(e.message)}) — ลองรีเฟรช</p>`; }
 }
 $('q').addEventListener('keydown', async e => {
@@ -149,7 +180,7 @@ $('q').addEventListener('keydown', async e => {
   const code = $('q').value.replace(/\s/g, '');
   if (!code) return;
   $('other').innerHTML = '<p class="muted">กำลังค้นหา…</p>';
-  try { renderList($('other'), await listWhere(TERM, 'bundles', 'subj_code', '==', code), `ไม่พบวิชา ${code} ในภาค ${TERM} — ตรวจรหัสวิชา`); }
+  try { await renderList($('other'), await listWhere(TERM, 'bundles', 'subj_code', '==', code), `ไม่พบวิชา ${code} ในภาค ${TERM} — ตรวจรหัสวิชา`); }
   catch (err) { $('other').innerHTML = `<p style="color:var(--err)">ค้นหาไม่สำเร็จ (${esc(err.message)})</p>`; }
 });
 document.addEventListener('click', e => { const b = e.target.closest('button.subj'); if (b && !b.disabled) openConfirm(cache[b.dataset.id]); });
@@ -185,15 +216,24 @@ function openConfirm(b) {
   $('cInfo').textContent = [b.grade && `ชั้น ${b.grade}${b.classrooms && !b.classrooms.startsWith(b.grade) ? ' · ' + b.classrooms : ''}`,
     'ครูผู้สอน: ' + teachOf(b), b.packet_count ? `ตามตารางสอบ ${b.packet_count} ห้อง` : ''].filter(Boolean).join(' · ');
   $('cCount').value = b.packet_count || ''; $('cAll').checked = false; check();
+  $('cCountRow').hidden = $('cAllRow').hidden = DELIVER; $('cDeliver').hidden = !DELIVER; $('cGps').hidden = DELIVER || !SCHOOL;
+  if (DELIVER) {
+    const ps = pkOf[b.id] || [], ready = ps.filter(p => p.state === 'VERIFIED').sort(clsSort), wait = ps.filter(p => !['VERIFIED', 'DELIVERED_TEACHER'].includes(p.state)).sort(clsSort);
+    $('cDeliver').innerHTML = `<p style="margin:0 0 6px;font-size:20px;font-weight:800;color:#7c3aed">รับไปตรวจ ${ready.length} ซอง</p>
+      <p style="margin:0">${ready.map(p => esc(p.class_name)).join(', ')}</p>
+      ${wait.length ? `<p class="muted" style="margin:8px 0 0">ยังไม่ผ่านตรวจสอบ (ยังรับไม่ได้): ${wait.map(p => esc(p.class_name)).join(', ')}</p>` : ''}`;
+    $('cGo').disabled = !ready.length; $('cGo').textContent = `ยืนยันรับไปตรวจ ${ready.length} ซอง`;
+  } else $('cGo').textContent = 'ยืนยันส่งเข้าตู้';
   $('pick').hidden = true; $('confirm').hidden = false; scrollTo(0, 0); $('cCount').focus();
 }
 const count = () => parseInt($('cCount').value, 10);
-function check() { const n = count(); $('cGo').disabled = !($('cAll').checked && n >= 1 && n <= 200); }
+function check() { if (DELIVER) return; const n = count(); $('cGo').disabled = !($('cAll').checked && n >= 1 && n <= 200); }
 $('cCount').addEventListener('input', check);
 $('cAll').addEventListener('change', check);
 $('cBack').addEventListener('click', () => { $('confirm').hidden = true; $('pick').hidden = false; });
 $('cGps').hidden = !SCHOOL;
 $('cGo').addEventListener('click', async () => {
+  if (DELIVER) return deliver();
   const n = count(); if (!(n >= 1 && n <= 200)) return;
   $('cGo').disabled = true; $('cGo').textContent = SCHOOL ? 'กำลังตรวจตำแหน่ง…' : 'กำลังบันทึก…'; $('msg').hidden = true;
   $('cBack').disabled = $('teacher').inert = true;   // ระหว่างรอ GPS ห้ามเปลี่ยนวิชา/ผู้ส่ง
@@ -219,6 +259,33 @@ $('cGo').addEventListener('click', async () => {
   $('confirm').hidden = true; $('pick').hidden = false; $('other').innerHTML = '';
   await loadMine(); scrollTo(0, 0);
 });
+// ④ รับไปตรวจ: ซองที่ตรวจสอบแล้ว (VERIFIED) ของวิชานี้ทั้งหมด → ครูรับไปตรวจ ในครั้งเดียว
+let lastDel = null;
+async function deliver() {
+  const ready = (await listWhere(TERM, 'packets', 'bundle_id', '==', cur.id).catch(() => [])).filter(p => p.state === 'VERIFIED');
+  if (!ready.length) { show('err', 'ยังไม่มีซองที่รับได้<small>ซองต้องผ่านการตรวจสอบที่กองกลางก่อน</small>'); $('confirm').hidden = true; $('pick').hidden = false; return loadMine(); }
+  $('cGo').disabled = true; $('cGo').textContent = 'กำลังบันทึก…';
+  try {
+    const [first, ...rest] = ready;
+    await transition(TERM, 'packets', first, 'DELIVERED_TEACHER', `รับไปตรวจทั้งวิชา ${ready.length} ซอง`, LINK ? `${senderName()} (ลิงก์ ${me.station})` : null, {}, rest.map(p => ['packets', p.id]));
+    lastDel = ready;
+    show('ok', `✅ รับไปตรวจแล้ว — ${esc(cur.subj_code)} ${esc(cur.subj_name || '')}<small>${ready.length} ซอง: ${ready.sort(clsSort).map(p => esc(p.class_name)).join(', ')} · ผู้รับ ${esc(senderName())} · ${fmtTime(new Date())}</small>
+      <button class="ghost" id="undoDel">↶ กดผิด ยกเลิก</button>`);
+  } catch (e) {
+    show('err', `บันทึกไม่สำเร็จ<small>${esc(e.code === 'permission-denied' ? 'ซองอาจถูกรับไปแล้ว — กดรีเฟรช' : e.message)}</small>`);
+  }
+  $('confirm').hidden = true; $('pick').hidden = false; $('other').innerHTML = '';
+  await loadMine(); scrollTo(0, 0);
+}
+document.addEventListener('click', async e => {
+  if (e.target.id !== 'undoDel' || !lastDel) return;
+  if (!confirm(`ยกเลิกการรับ ${lastDel[0].subj_code} ${lastDel.length} ซอง?`)) return;
+  try {
+    const [first, ...rest] = lastDel.map(p => ({ ...p, state: 'DELIVERED_TEACHER' }));
+    await transition(TERM, 'packets', first, 'VERIFIED', 'ยกเลิกรายการ', LINK ? `${senderName()} (ลิงก์ ${me.station})` : null, {}, rest.map(p => ['packets', p.id]));
+    lastDel = null; show('ok', 'ยกเลิกแล้ว<small>ซองกลับไปรอรับที่กองกลาง</small>'); await loadMine();
+  } catch (err) { show('err', `ยกเลิกไม่สำเร็จ<small>${esc(err.message)}</small>`); }
+});
 document.addEventListener('click', async e => {
   if (e.target.id !== 'undo' || !last) return;
   if (!confirm(`ยกเลิกการส่ง ${last.subj_code}?`)) return;
@@ -231,7 +298,7 @@ document.addEventListener('click', async e => {
   } catch (err) { show('err', `ยกเลิกไม่สำเร็จ<small>${esc(err.message)}</small>`); }
 });
 
-await loadMine();
+if (DELIVER) setMode(true); else await loadMine();
 </script>
 <script src="../assets/help.js" data-page="submit" defer></script>
 </body>
