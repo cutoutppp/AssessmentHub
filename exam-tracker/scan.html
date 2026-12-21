@@ -87,7 +87,7 @@ const STEPS = {
   dispatch: { title: '② จ่ายซองออกจากกองกลาง', who: 'กองกลาง · วันสอบ', color: '#0369a1', from: ['SUBMITTED'], to: 'DISPATCHED', group: 'bld', perDay: true, todo: 'ยังไม่จ่าย', center: true },
   arrive:   { title: 'ถึงห้องสอบ (ไม่บังคับ)', who: 'กรรมการคุมสอบ', color: '#0f766e', from: ['DISPATCHED'], to: 'ARRIVED_ROOM', group: 'bld', perDay: true, todo: 'ยังไม่ยืนยัน' },
   return:   { title: '③ รับซองคืน', who: 'กองกลาง · วันสอบ', color: '#b45309', from: ['DISPATCHED', 'ARRIVED_ROOM'], to: 'RETURNED_CENTER', group: 'bld', perDay: true, todo: 'ยังไม่คืน', center: true },
-  verify:   { title: '③.5 ตรวจสอบก่อนเก็บ', who: 'กองกลาง · ผ่าน/ไม่ผ่าน', color: '#be185d', from: ['RETURNED_CENTER', 'FLAGGED'], to: 'VERIFIED', group: 'dept', perDay: false, todo: 'ยังไม่ตรวจ', center: true, verify: true, empty: 'ยังไม่มีซองรับคืนเข้ามา — รอกรรมการนำซองมาคืนที่จุดรับ–ส่ง' },
+  verify:   { title: '③.5 ตรวจสอบก่อนเก็บ', who: 'กองกลาง · สแกน = ผ่าน', color: '#be185d', from: ['RETURNED_CENTER', 'FLAGGED'], to: 'VERIFIED', group: 'dept', perDay: false, todo: 'ยังไม่ตรวจ', center: true, verify: true, empty: 'ยังไม่มีซองรับคืนเข้ามา — รอกรรมการนำซองมาคืนที่จุดรับ–ส่ง' },
   deliver:  { title: '④ ครูรับไปตรวจ', who: 'กองกลาง ยิงตอนครูมารับ', color: '#7c3aed', from: ['VERIFIED'], to: 'DELIVERED_TEACHER', group: 'dept', perDay: false, todo: 'ยังไม่มารับ', center: true, empty: 'ยังไม่มีซองที่ตรวจผ่าน — รอจุดตรวจสอบ' },
 };
 const STATION = !!stationKey();   // เปิดจากลิงก์จุดสแกน (ไม่ต้องล็อกอิน) → เฉพาะขั้นของกองกลาง
@@ -228,13 +228,7 @@ async function act(id, verdict = null) {
     if (!p) return fb('err', 'ไม่พบซองนี้ในระบบ', id);
     if (p.state === S.to || rank(p.state) > rank(S.to)) return fb('warn', `ซองนี้${STATE_TH[S.to]}ไปแล้ว`, `${label(p)} · ตอนนี้: ${STATE_TH[p.state]}`);
     if (!S.from.includes(p.state)) return fb('err', 'ยังทำขั้นนี้ไม่ได้', `${label(p)} · ตอนนี้: ${STATE_TH[p.state]} — ต้องผ่านขั้นก่อนหน้าก่อน`);
-    // ③.5 ตรวจสอบ: ถาม ผ่าน/ไม่ผ่าน ก่อนบันทึก
-    if (S.verify && !verdict) {
-      fb('warn', `ตรวจสอบ ${label(p)}`, `${p.subj_name}${p.state === 'FLAGGED' ? ' · เคยตรวจไม่ผ่าน' : ''}`);
-      $('choices').innerHTML = `<button data-id="${esc(id)}" data-v="pass" style="background:var(--okbg);border:3px solid var(--ok);font-size:22px;font-weight:800;color:var(--ok)">✅ ผ่าน</button>`
-        + (p.state === 'FLAGGED' ? '' : `<button data-id="${esc(id)}" data-v="fail" style="background:var(--errbg);border:3px solid var(--err);font-size:22px;font-weight:800;color:var(--err)">❌ ไม่ผ่าน</button>`);
-      return;
-    }
+    // ③.5 ตรวจสอบ: สแกน = ผ่านทันที (สแกนต่อเนื่องได้ทั้งชุด) · ซองไหนไม่ผ่าน → กด "ยกเลิกรายการล่าสุด" แล้วกด ❌ ไม่ผ่าน
     // ② จ่ายซองที่ไม่ได้สอบวันนี้ (หยิบผิดวัน) → ยังไม่บันทึก ต้องกดยืนยันก่อน · คิดวันตอนสแกน เผื่อเปิดหน้าค้างข้ามคืน
     const offDay = KEY === 'dispatch' && p.date !== new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
     if (offDay && verdict !== 'offday') {
@@ -266,7 +260,9 @@ document.addEventListener('click', e => { if (!e.target.closest('button,input,se
 $('undo').addEventListener('click', async () => {
   const p = lastDone; if (!p || !confirm(`ยกเลิก "${STATE_TH[p.to || S.to]}" ของ ${label(p)}?`)) return;
   try { await transition(TERM, 'packets', p, p.prev, 'ยกเลิกรายการ', byName()); packets[p.id] = { ...p, state: p.prev };
-    fb('warn', 'ยกเลิกแล้ว', label(p)); lastDone = null; $('undo').disabled = true; render(); }
+    fb('warn', 'ยกเลิกแล้ว', label(p)); lastDone = null; $('undo').disabled = true; render();
+    // ขั้นตรวจสอบ: ยกเลิกแล้วให้เลือกบันทึกว่า "ไม่ผ่าน" ได้ทันที
+    if (S.verify && p.prev === 'RETURNED_CENTER') $('choices').innerHTML = `<button data-id="${esc(p.id)}" data-v="fail" style="background:var(--errbg);border:3px solid var(--err);font-size:22px;font-weight:800;color:var(--err)">❌ ซองนี้ไม่ผ่าน</button>`; }
   catch (e) { fb('err', 'ยกเลิกไม่สำเร็จ', e.message); }
 });
 
