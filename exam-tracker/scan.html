@@ -169,21 +169,23 @@ $('date').addEventListener('change', load);
 $('refresh').addEventListener('click', load);
 await load();
 
-// ---------- เสียง: ติ๊ด (ดังสุด) = อ่าน QR ติดแล้ว · ตื้ด ตื้ด (เสียงต่ำ) = บันทึกไม่ได้/ผิด ----------
+// ---------- เสียง: ติ๊ด = อ่าน QR ติดแล้ว · ติ๊ด-ต๊อด = บันทึกสำเร็จ · บึ้บ บึ้บ = ผิด/บันทึกไม่ได้ · ทู้ดู้ดู้ดู๊ = ครบวิชาแล้ว ----------
 // มือถือต้องแตะหน้าจอก่อนหนึ่งครั้งเสียงถึงจะออก (กดปุ่มกล้องก็นับ) · iPhone ที่เปิดโหมดเงียบจะไม่มีเสียง
 let AC = null;
 const audio = () => { try { AC ||= new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch {} return AC; };
-function tone(freq, ms, delay = 0) {
+function tone(freq, ms, delay = 0, type = 'square') {
   const c = audio(); if (!c) return;
   try {
     const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + delay / 1000;
-    o.type = 'square'; o.frequency.value = freq;
+    o.type = type; o.frequency.value = freq;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
     o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + ms / 1000 + 0.02);
   } catch {}
 }
 const beep = () => tone(2800, 180);
-const buzz = () => { tone(400, 220); tone(400, 220, 280); };
+const buzz = () => { tone(180, 230, 0, 'sawtooth'); tone(180, 230, 300, 'sawtooth'); };   // บึ้บ บึ้บ
+const chime = () => { tone(1800, 110, 120); tone(2700, 170, 240); };                     // ติ๊ด-ต๊อด (ต่อจากติ๊ดตอนอ่าน)
+const fanfare = () => [[1047, 0], [1319, 130], [1568, 260], [2093, 390]].forEach(([f, d], i) => tone(f, i === 3 ? 450 : 140, 150 + d));  // ครบวิชา
 document.addEventListener('pointerdown', audio, { once: true });
 
 // ---------- สแกน ----------
@@ -252,7 +254,9 @@ async function act(id, verdict = null) {
     sibRows.forEach(x => { if (x.id !== id) packets[x.id] = x; });
     const sib = Object.values(packets).filter(x => x.subj_code === p.subj_code);
     const done = sib.filter(x => rank(x.state) >= rank(S.to)).length;
-    fb('ok', `✅ ${STATE_TH[S.to]} — ${label(p)}`, `${p.subj_name} · วิชานี้ ${done}/${sib.length} ซอง${done < sib.length ? ' · ยังขาด: ' + sib.filter(x => rank(x.state) < rank(S.to)).map(x => x.class_name).join(', ') : ' ครบแล้ว'}`);
+    const all = done === sib.length;
+    fb('ok', `${all ? '🎉 ครบวิชาแล้ว · ' : '✅ '}${STATE_TH[S.to]} — ${label(p)}`, `${p.subj_name} · วิชานี้ ${done}/${sib.length} ซอง${done < sib.length ? ' · ยังขาด: ' + sib.filter(x => rank(x.state) < rank(S.to)).map(x => x.class_name).join(', ') : ' ครบแล้ว'}`);
+    all ? fanfare() : chime();
     render();
   } catch (e) { fb('err', 'บันทึกไม่สำเร็จ', e.code === 'permission-denied' ? 'สถานะซองเปลี่ยนไปแล้ว (อาจมีเครื่องอื่นสแกนก่อน) หรือไม่มีสิทธิ์ขั้นนี้ - กด ↻ รีเฟรช' : e.message); }
 }
