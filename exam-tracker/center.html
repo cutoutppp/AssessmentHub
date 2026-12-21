@@ -25,9 +25,15 @@
   .count b { display:block; font-size:44px; line-height:1.05; font-variant-numeric:tabular-nums; } .count span { color:var(--ink); font-size:17px; }
   .count small { display:block; color:var(--muted); font-size:14px; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
-  .split { display:grid; grid-template-columns:minmax(260px, 36%) minmax(0,1fr); gap:14px; align-items:start; }
+  .split { display:grid; grid-template-columns:minmax(200px, 24%) minmax(0,1fr); gap:14px; align-items:start; }
   @media (max-width:800px) { .split { grid-template-columns:minmax(0,1fr); } }
-  .campus { position:sticky; top:8px; } .campus svg { width:100%; height:auto; max-height:calc(100vh - 24px); display:block; margin:0 auto; }
+  .campus { position:sticky; top:8px; } .campus svg { width:100%; height:auto; max-height:62vh; display:block; margin:0 auto; }
+  .cleg { margin-top:8px; font-size:13px; color:var(--muted); display:grid; gap:3px; }
+  .cleg b { color:var(--ink); font-weight:700; } .cleg div { display:flex; align-items:center; gap:6px; }
+  .cleg i { flex:none; width:14px; height:14px; border-radius:3px; background:var(--c); } .cleg i.none { background:none; border:2px dashed #475569; }
+  .cleg em { margin-left:auto; font-style:normal; color:var(--ink); }
+  @media (max-width:800px) { .campus svg { max-height:240px; } .cleg { grid-template-columns:1fr 1fr; } }
+  body.tv .cleg { display:none; }
   .campus .ctx { fill:#1b2740; stroke:#26344f; stroke-width:1.5; } .campus .ctx.field { fill:#14261c; stroke:#1d3a28; }
   .campus .ctx.road { fill:#3a475e; stroke:none; } .campus .ex.none { fill:none; stroke:#475569; stroke-width:2; stroke-dasharray:6 5; }
   .campus .ex { stroke:#0f172a; stroke-width:2; cursor:pointer; } .campus .ex:hover { stroke:#fff; }
@@ -217,8 +223,8 @@ const freshRed = (room, red) => {
   return Date.now() - redSince.get(room) < 5 * 60e3;
 };
 
-$('legend').innerHTML = [['red', 'ต้องจัดการเดี๋ยวนี้'], ['yellow', 'ใกล้เวลา / ตรวจไม่ผ่าน'], ['blue', 'ยังไม่จ่ายซอง'], ['green', 'จ่ายซองแล้ว'], ['purple', 'คืนแล้ว ไม่มีซองค้างในห้อง'], ['gray', 'คืนครบทั้งวัน']]
-  .map(([c, t]) => `<span><i style="--c:var(--${c})"></i>${t}</span>`).join('');
+const LEGEND = [['red', 'ต้องจัดการเดี๋ยวนี้'], ['yellow', 'ใกล้เวลา / ตรวจไม่ผ่าน'], ['blue', 'ยังไม่จ่ายซอง'], ['green', 'จ่ายซองแล้ว'], ['purple', 'คืนแล้ว ไม่มีซองค้างในห้อง'], ['gray', 'คืนครบทั้งวัน']]
+$('legend').innerHTML = LEGEND.map(([c, t]) => `<span><i style="--c:var(--${c})"></i>${t}</span>`).join('');
 $('lunch').value = P.get('lunch') || '12:00';
 $('lunch').addEventListener('change', () => render());
 
@@ -437,7 +443,12 @@ function drawCampus(rv) {
       labels += `<text class="ctxl" x="${cx}" y="${cy + 6}" font-size="${sh.kind === 'road' ? 20 : 18}">${esc(sh.label)}</text>`;
     }
   });
-  $('campus').innerHTML = `<svg viewBox="${x0} ${y0} ${w} ${h}" role="img" aria-label="ผังโรงเรียน">${body}${labels}</svg>`;
+  const nB = {}; Object.values(agg).forEach(a => nB[a.c] = (nB[a.c] || 0) + 1);
+  const nNone = C.shapes.filter(sh => sh.key && !agg[sh.key]).length;
+  const leg = `<div class="cleg"><b>สีอาคาร = ห้องที่ต้องดูก่อนในอาคารนั้น</b>`
+    + LEGEND.map(([c, t]) => `<div><i style="--c:var(--${c})"></i>${t}<em>${nB[c] ? nB[c] + ' อาคาร' : ''}</em></div>`).join('')
+    + `<div><i class="none"></i>ไม่มีห้องสอบวันนี้<em>${nNone ? nNone + ' อาคาร' : ''}</em></div></div>`;
+  $('campus').innerHTML = `<svg viewBox="${x0} ${y0} ${w} ${h}" role="img" aria-label="ผังโรงเรียน">${body}${labels}</svg>${leg}`;
 }
 
 // กดอาคารบนผัง → เลื่อนไปที่รายการห้องของอาคารนั้น
