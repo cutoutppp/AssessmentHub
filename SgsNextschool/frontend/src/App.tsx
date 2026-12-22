@@ -1188,7 +1188,7 @@ function App() {
               <p className="mb-2 text-lg text-slate-600">
                 <span className="font-semibold text-blue-600">คลิกที่นี่</span> หรือลากไฟล์หลายๆ ไฟล์มาวางพร้อมกัน
               </p>
-              <p className="text-sm text-slate-500">PDF จาก SGS (เลือกกลุ่ม/ห้อง "ทั้งหมด" ได้ ระบบแยกห้องให้) + Excel จาก NextSchool (กรอกคะแนน → เครื่องมือช่วย → ลงคะแนนจาก Excel → "ดาวน์โหลดคะแนนปัจจุบัน" ทีละห้อง)</p>
+              <p className="text-sm text-slate-500">PDF จาก SGS (เลือกกลุ่ม/ห้อง "ทั้งหมด" ได้ ระบบแยกห้องให้) + Excel จาก NextSchool (ตารางสอน → เลือกวิชา → รายงาน → "ป.พ.5 คะแนน" → กด Excel ทีละห้อง)</p>
             </div>
             <input 
               type="file" 
