@@ -12,7 +12,7 @@
   * { box-sizing:border-box; } [hidden] { display:none !important; }
   body { margin:0; font-family:Sarabun,sans-serif; background:var(--bg); color:var(--ink); }
   header { color:#fff; padding:12px 16px; }
-  header h1 { margin:0; font-size:22px; } header p { margin:2px 0 0; font-size:14px; opacity:.85; }
+  header h1 { margin:0; font-size:22px; touch-action:manipulation; user-select:none; -webkit-user-select:none; } header p { margin:2px 0 0; font-size:14px; opacity:.85; }
   main { max-width:1000px; margin:0 auto; padding:14px; display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
   .steps { display:flex; gap:6px; flex-wrap:wrap; }
@@ -59,6 +59,10 @@
       <button id="undo" disabled>↶ ยกเลิกล่าสุด</button>
     </div>
     <div id="reader" hidden></div>
+    <div id="funBox" hidden style="margin-top:10px">
+      <label>🔊 เสียงสแกน: <select id="funSel" style="font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:#fff">
+        <option value="">ปกติ</option><option value="kom">😎 น้าค้อม</option></select></label>
+    </div>
     <div id="feedback"></div>
     <div id="choices" class="choices"></div>
   </section>
@@ -188,11 +192,50 @@ const chime = () => { tone(1800, 110, 120); tone(2700, 170, 240); };            
 const fanfare = () => [[1047, 0], [1319, 130], [1568, 260], [2093, 390]].forEach(([f, d], i) => tone(f, i === 3 ? 450 : 140, 150 + d));  // ครบวิชา
 document.addEventListener('pointerdown', audio, { once: true });
 
+// ---------- โหมดเสียงลับ: แตะชื่อหน้า (แถบสีบนสุด) 5 ครั้งติดกัน = เปิด/ซ่อนช่องเลือกเสียง · จำไว้เฉพาะเครื่องนี้ ----------
+// เปลี่ยนเฉพาะเสียงตอนบันทึกสำเร็จ · เสียงผิดยังเป็น บึ้บ บึ้บ เสมอ · โหลดไฟล์เสียงไม่ได้ → ใช้เสียงปกติแทน
+const FUN = { kom: { scan: 'sounds/fun-scan.mp3', done: 'sounds/fun-done.mp3' } };
+const FUN_SLOT = 'exam_scan_sound';   // ไม่มี = ยังไม่ปลดล็อก · '' = ปลดล็อกแล้ว ใช้เสียงปกติ · 'kom'
+const funSave = v => { try { v === null ? localStorage.removeItem(FUN_SLOT) : localStorage.setItem(FUN_SLOT, v); } catch {} };
+let funMode = '', funBuf = {}, funSrc = null;
+const funStop = () => { try { funSrc?.stop(); } catch {} funSrc = null; };
+async function funSet(mode) {
+  funStop(); funMode = FUN[mode] ? mode : ''; funBuf = {}; $('funSel').value = funMode;
+  if (!funMode) return;
+  const buf = {};
+  await Promise.all(Object.entries(FUN[funMode]).map(async ([k, url]) => {
+    try { const r = await fetch(url); if (r.ok) buf[k] = await audio().decodeAudioData(await r.arrayBuffer()); } catch {}
+  }));
+  if (funMode === mode) funBuf = buf;
+}
+function funPlay(k, delay = 120) {   // คืน false = ให้ใช้เสียงปกติแทน
+  if (!funMode || !funBuf[k]) return false;
+  try {
+    funStop(); const c = audio(); funSrc = c.createBufferSource();
+    funSrc.buffer = funBuf[k]; funSrc.connect(c.destination); funSrc.start(c.currentTime + delay / 1000);
+    return true;
+  } catch { return false; }
+}
+try { const v = localStorage.getItem(FUN_SLOT); if (v !== null) { $('funBox').hidden = false; funSet(v); } } catch {}
+let taps = 0, tapAt = 0;
+$('title').addEventListener('click', e => {
+  e.stopPropagation();   // ไม่ให้เด้งไปช่องพิมพ์ (คีย์บอร์ดมือถือจะโผล่)
+  taps = Date.now() - tapAt < 800 ? taps + 1 : 1; tapAt = Date.now();
+  if (taps < 5) return;
+  taps = 0; const open = $('funBox').hidden; $('funBox').hidden = !open;
+  if (open) { funSave(''); fb('ok', '🎉 เจอโหมดเสียงลับแล้ว', 'เลือกเสียงได้ที่ช่อง "เสียงสแกน"'); }
+  else { funSave(null); funSet(''); fb('warn', 'ซ่อนโหมดเสียงลับแล้ว', 'กลับไปใช้เสียงปกติ'); }
+});
+$('funSel').addEventListener('change', async e => {
+  const v = e.target.value; e.target.blur(); funSave(v); await funSet(v);
+  if (!funPlay('scan', 0)) chime();   // ให้ฟังตัวอย่าง
+});
+
 // ---------- สแกน ----------
 function fb(kind, title, detail = '') {
   $('feedback').className = kind; $('feedback').innerHTML = esc(title) + (detail ? `<small>${esc(detail)}</small>` : '');
   if (navigator.vibrate) navigator.vibrate(kind === 'ok' ? 60 : [90, 60, 90]);
-  if (kind === 'err') buzz();
+  if (kind === 'err') { funStop(); buzz(); }
 }
 const label = p => `${p.subj_code} ${p.class_name} · ห้องสอบ ${p.room_label || p.room}`;
 let busy = false;
@@ -260,7 +303,7 @@ async function act(id, verdict = null) {
     const done = sib.filter(x => rank(x.state) >= rank(S.to)).length;
     const all = done === sib.length;
     fb('ok', `${all ? '🎉 ครบวิชาแล้ว · ' : '✅ '}${STATE_TH[S.to]}${batch.length ? ` ${batch.length + 1} ซอง (ทั้งวิชาที่คืนแล้ว)` : ''} — ${label(p)}`, `${p.subj_name} · วิชานี้ ${done}/${sib.length} ซอง${done < sib.length ? ' · ยังขาด: ' + sib.filter(x => rank(x.state) < rank(S.to)).map(x => x.class_name).join(', ') : ' ครบแล้ว'}`);
-    all ? fanfare() : chime();
+    if (!funPlay(all ? 'done' : 'scan')) all ? fanfare() : chime();
     render();
   } catch (e) { fb('err', 'บันทึกไม่สำเร็จ', e.code === 'permission-denied' ? 'สถานะซองเปลี่ยนไปแล้ว (อาจมีเครื่องอื่นสแกนก่อน) หรือไม่มีสิทธิ์ขั้นนี้ - กด ↻ รีเฟรช' : e.message); }
 }
