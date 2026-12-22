@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { HOW_TO_VIDEO_URL } from './howToVideoUrl';
 import { 
   Bot, 
   X, 
@@ -95,6 +96,7 @@ export const AssistantChatbot: React.FC<AssistantChatbotProps> = ({
    • กด **[ ยืนยันข้อมูลและบันทึก ]**
    • ไปที่แท็บ **แดชบอร์ด** เพื่อดาวน์โหลดบันทึกข้อความ **วผ.25** (กลางภาค) หรือ **วผ.16** (ปลายภาค)`,
       actions: [
+        { label: "▶ ดูวิดีโอวิธีใช้ (2 นาที)", topicId: "video" },
         { label: "📘 แนะนำการใช้ระบบ วผ.16", topicId: "wp16" },
         { label: "📥 วิธีโหลดไฟล์จาก SGS & NextSchool", topicId: "download_files" },
         { label: "🔴 แก้ปัญหาการ์ดสีแดง", topicId: "red_card" }
@@ -120,6 +122,7 @@ export const AssistantChatbot: React.FC<AssistantChatbotProps> = ({
 
 💡 *ทิปเด็ด:* คุณครูสามารถดาวน์โหลดไฟล์ของทุกห้องเก็บไว้ในโฟลเดอร์เดียวกัน แล้วลากไฟล์ทั้งหมดมาวางในระบบพร้อมกันได้เลย ระบบจะจับคู่รหัสวิชาและห้องเรียนให้อัตโนมัติครับ!`,
       actions: [
+        { label: "▶ ดูวิดีโอวิธีใช้ (2 นาที)", topicId: "video" },
         { label: "🚀 ขั้นตอนการใช้งานระบบ", topicId: "steps" },
         { label: "📘 แนะนำการใช้ระบบ วผ.16", topicId: "wp16" }
       ]
@@ -295,6 +298,10 @@ export const AssistantChatbot: React.FC<AssistantChatbotProps> = ({
   }, [messages, isOpen]);
 
   const handleSelectTopic = (topicId: string) => {
+    if (topicId === 'video') {
+      window.open(HOW_TO_VIDEO_URL, '_blank', 'noopener');
+      return;
+    }
     const topic = KNOWLEDGE_BASE[topicId];
     if (!topic) return;
 

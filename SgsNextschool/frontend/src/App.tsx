@@ -3,6 +3,7 @@ import NextSchoolExcelViewer from './NextSchoolExcelViewer'
 import Swal from 'sweetalert2'
 import Dashboard from './Dashboard'
 import AssistantChatbot from './AssistantChatbot'
+import HowToVideo from './HowToVideo'
 
 function escapeHtml(str: any): string {
   if (str == null) return '';
@@ -1172,6 +1173,7 @@ function App() {
           <>
         {/* Upload Section - Unlimited Dropzone */}
         <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
+          <HowToVideo />
           <div 
             className={`relative flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-xl transition-colors cursor-pointer
               ${isDragging ? 'border-blue-500 bg-blue-50' : 'border-slate-300 bg-slate-50 hover:bg-slate-100'}
