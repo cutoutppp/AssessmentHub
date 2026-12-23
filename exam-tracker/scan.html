@@ -61,7 +61,7 @@
     <div id="reader" hidden></div>
     <div id="funBox" hidden style="margin-top:10px">
       <label>🔊 เสียงสแกน: <select id="funSel" style="font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:#fff">
-        <option value="">ปกติ</option><option value="kom">😎 น้าค่อม</option><option value="cat">🐱 แมว</option><option value="first">🌍 ครั้งแรกของโลก</option></select></label>
+        <option value="">ปกติ</option><option value="kom">😎 น้าค่อม</option><option value="cat">🐱 แมว</option><option value="first">🌍 ครั้งแรกของโลก</option><option value="nurat">🎤 หนูรัตน์</option></select></label>
     </div>
     <div id="feedback"></div>
     <div id="choices" class="choices"></div>
@@ -195,8 +195,8 @@ document.addEventListener('pointerdown', audio, { once: true });
 // ---------- โหมดเสียงลับ: แตะชื่อหน้า (แถบสีบนสุด) 5 ครั้งติดกัน = เปิด/ซ่อนช่องเลือกเสียง · จำไว้เฉพาะเครื่องนี้ ----------
 // เปลี่ยนเฉพาะเสียงตอนบันทึกสำเร็จ · เสียงผิดยังเป็น บึ้บ บึ้บ เสมอ · โหลดไฟล์เสียงไม่ได้ → ใช้เสียงปกติแทน
 const FUN = { kom: { scan: 'sounds/fun-scan.mp3', done: 'sounds/fun-done.mp3' }, cat: { scan: 'sounds/cat-scan.mp3', done: 'sounds/cat-done.mp3' },
-  first: { scan: 'sounds/first-scan.mp3', done: 'sounds/first-done.mp3' } };
-const FUN_SLOT = 'exam_scan_sound';   // ไม่มี = ยังไม่ปลดล็อก · '' = ปลดล็อกแล้ว ใช้เสียงปกติ · 'kom' · 'cat' · 'first'
+  first: { scan: 'sounds/first-scan.mp3', done: 'sounds/first-done.mp3' }, nurat: { scan: 'sounds/nurat-scan.mp3', done: 'sounds/nurat-done.mp3' } };
+const FUN_SLOT = 'exam_scan_sound';   // ไม่มี = ยังไม่ปลดล็อก · '' = ปลดล็อกแล้ว ใช้เสียงปกติ · 'kom' · 'cat' · 'first' · 'nurat'
 const funSave = v => { try { v === null ? localStorage.removeItem(FUN_SLOT) : localStorage.setItem(FUN_SLOT, v); } catch {} };
 let funMode = '', funBuf = {}, funSrc = null;
 const funStop = () => { try { funSrc?.stop(); } catch {} funSrc = null; };
